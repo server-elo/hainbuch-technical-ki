@@ -35,7 +35,11 @@ function createServer() {
     const rawUrl = (req.url || "").split("?")[0];
 
     // 1. Status & Health
-    if (req.method === "GET" && (rawUrl === "/api/status" || rawUrl === "/health")) {
+    if ((req.method === "GET" || req.method === "HEAD") && (rawUrl === "/api/status" || rawUrl === "/health")) {
+      if (req.method === "HEAD") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end();
+      }
       return handleStatus(req, res);
     }
 
