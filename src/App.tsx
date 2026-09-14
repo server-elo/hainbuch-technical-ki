@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, Suspense } from 'react';
 import { motion } from 'motion/react';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown, X, ExternalLink } from 'lucide-react';
 import type { ChatMessage } from './types';
 import WaitingPanel, { FactCarousel } from './components/WaitingPanel';
 import type { SetupSheetData } from './components/SetupSheetModal';
@@ -45,16 +45,19 @@ export default function App() {
   // Modals & UI state
   const [activeSetupSheet, setActiveSetupSheet] = useState<SetupSheetData | null>(null);
   const [showRoiModal, setShowRoiModal] = useState(false);
-  const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{ url: string; type: 'image' | 'pdf'; name?: string } | null>(null);
   const [inputValue, setInputValue] = useState('');
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
-  const [pendingSubmit, setPendingSubmit] = useState<{ text: string; file: File | null } | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [dragging, setDragging] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleTriggerFile = () => {
+    fileInputRef.current?.click();
+  };
 
   // Profile and Auth
   const {
@@ -152,12 +155,14 @@ export default function App() {
           stopGeneration();
         } else if (attachedFile) {
           setAttachedFile(null);
+        } else if (previewDoc) {
+          setPreviewDoc(null);
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isLoading, attachedFile, stopGeneration]);
+  }, [isLoading, attachedFile, previewDoc, stopGeneration]);
 
   // Auto-scroll
   useEffect(() => {
@@ -185,11 +190,6 @@ export default function App() {
   // Submit handler
   const executeSubmit = async (text: string, file: File | null) => {
     if (!text.trim() && !file) return;
-    if (!isAuth()) {
-      setPendingSubmit({ text, file });
-      setShowAuth(true);
-      return;
-    }
     const parts: ChatMessage['parts'] = [];
     if (file) {
       try {
@@ -226,15 +226,7 @@ export default function App() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputValue.trim() && !attachedFile) {
-      if (!isAuth()) setShowAuth(true);
-      return;
-    }
-    if (!isAuth()) {
-      setPendingSubmit({ text: inputValue, file: attachedFile });
-      setShowAuth(true);
-      return;
-    }
+    if (!inputValue.trim() && !attachedFile) return;
     if (isLoading) {
       setQueuedMessages(prev => [...prev, { text: inputValue, file: attachedFile }]);
       setInputValue('');
@@ -251,13 +243,6 @@ export default function App() {
   const onAuthSaved = (r: { email: string; displayName: string; country: string; token: string }) => {
     handleAuthSaved(r);
     void refreshHistList();
-    if (pendingSubmit) {
-      const ps = pendingSubmit;
-      setPendingSubmit(null);
-      setInputValue('');
-      setAttachedFile(null);
-      setTimeout(() => { void executeSubmit(ps.text, ps.file); }, 50);
-    }
   };
 
   const acceptDrop = (f: File | undefined) => {
@@ -265,14 +250,10 @@ export default function App() {
     const ext = '.' + (f.name.split('.').pop() || '').toLowerCase();
     if (
       f.type.startsWith('image/') ||
+      f.type === 'application/pdf' ||
       ['image/*'].includes(f.type) ||
       ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.avif', '.heic', '.heif', '.jfif', '.svg', '.dxf', '.pdf'].includes(ext)
     ) {
-      if (!isAuth()) {
-        setPendingSubmit({ text: '', file: f });
-        setShowAuth(true);
-        return;
-      }
       if (messages.length === 1 && !isLoading) {
         void executeSubmit('', f);
       } else {
@@ -285,6 +266,19 @@ export default function App() {
 
   return (
     <div className="app-root h-[100dvh] bg-white text-neutral-800 flex flex-col overflow-hidden font-sans">
+      {/* Hidden file input shared between EmptyChatView and ChatInputBar */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*,.dxf,.pdf"
+        className="hidden"
+        onChange={e => {
+          const file = e.target.files?.[0] ?? null;
+          if (file) acceptDrop(file);
+          e.target.value = '';
+        }}
+      />
+
       <div
         className="chat-column w-full flex flex-col flex-1 min-h-0 mobile-chat relative"
         onDragOver={e => { e.preventDefault(); if (!dragging) setDragging(true); }}
@@ -298,7 +292,7 @@ export default function App() {
         {dragging && (
           <div className="absolute inset-0 z-50 no-print flex items-center justify-center bg-red-600/10 backdrop-blur-[2px] border-4 border-dashed border-red-600 rounded-lg m-2 pointer-events-none">
             <div className="bg-white rounded-xl px-5 py-3 shadow-lg font-semibold text-red-600 text-sm">
-              Bild / Zeichnung hier ablegen
+              Bild / Zeichnung / PDF hier ablegen
             </div>
           </div>
         )}
@@ -376,7 +370,7 @@ export default function App() {
                   uiLang={uiLang}
                   conversationId={conversationId}
                   onRetryLast={retryLast}
-                  onPreviewImage={setPreviewImage}
+                  onPreviewDoc={setPreviewDoc}
                   onOpenSetupSheet={setActiveSetupSheet}
                 />
               ))}
@@ -384,13 +378,7 @@ export default function App() {
             {isEmpty && !isLoading && (
               <EmptyChatView
                 t={t}
-                onUploadClick={() => {
-                  if (!isAuth()) {
-                    setShowAuth(true);
-                    return;
-                  }
-                  fileInputRef.current?.click();
-                }}
+                onUploadClick={handleTriggerFile}
               />
             )}
 
@@ -424,7 +412,7 @@ export default function App() {
           onInputChange={setInputValue}
           onSubmit={handleSubmit}
           onStopGeneration={stopGeneration}
-          onAttachFile={acceptDrop}
+          onAttachClick={handleTriggerFile}
           onOpenAuth={() => setShowAuth(true)}
           dragging={dragging}
           setDragging={setDragging}
@@ -472,25 +460,51 @@ export default function App() {
         </Suspense>
       )}
 
-      {previewImage && (
+      {previewDoc && (
         <div
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-fade-in"
-          onClick={() => setPreviewImage(null)}
+          onClick={() => setPreviewDoc(null)}
         >
-          <div className="relative max-w-5xl max-h-[90vh] flex flex-col items-center" onClick={e => e.stopPropagation()}>
-            <button
-              type="button"
-              onClick={() => setPreviewImage(null)}
-              className="absolute -top-11 right-0 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 rounded-full p-2 transition-colors cursor-pointer"
-              title="Schließen"
-            >
-              <X size={20} />
-            </button>
-            <img
-              src={previewImage}
-              alt="Technische Zeichnung vergrößert"
-              className="max-h-[85vh] max-w-full rounded-xl shadow-2xl object-contain bg-white border border-neutral-800"
-            />
+          <div className="relative max-w-5xl w-full max-h-[90vh] flex flex-col items-center" onClick={e => e.stopPropagation()}>
+            <div className="w-full flex items-center justify-between mb-2">
+              <span className="text-xs text-white/70 font-medium truncate">
+                {previewDoc.name || (previewDoc.type === 'pdf' ? 'PDF Dokument' : 'Technische Zeichnung')}
+              </span>
+              <div className="flex items-center gap-2">
+                {previewDoc.type === 'pdf' && (
+                  <a
+                    href={previewDoc.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1 text-xs font-semibold text-white bg-white/15 hover:bg-white/25 rounded-lg transition-colors flex items-center gap-1.5"
+                  >
+                    <span>In neuem Tab öffnen</span>
+                    <ExternalLink size={12} />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewDoc(null)}
+                  className="text-white/80 hover:text-white bg-white/10 hover:bg-white/20 rounded-full p-1.5 transition-colors cursor-pointer"
+                  title="Schließen"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            {previewDoc.type === 'image' ? (
+              <img
+                src={previewDoc.url}
+                alt="Technische Zeichnung vergrößert"
+                className="max-h-[85vh] max-w-full rounded-xl shadow-2xl object-contain bg-white border border-neutral-800"
+              />
+            ) : (
+              <iframe
+                src={previewDoc.url}
+                title="PDF Dokument Vorschau"
+                className="w-full h-[82vh] rounded-xl shadow-2xl bg-white border border-neutral-700"
+              />
+            )}
           </div>
         </div>
       )}

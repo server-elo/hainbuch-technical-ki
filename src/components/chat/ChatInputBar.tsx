@@ -1,8 +1,8 @@
 import React, { useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  Send, Loader2, FileText, Image as ImageIcon, Paperclip, X,
-  Square, ListPlus, ShieldCheck, Lock, LogIn, ArrowDown
+  Send, FileText, Image as ImageIcon, Paperclip, X,
+  Square, ListPlus, ShieldCheck, LogIn, ArrowDown
 } from 'lucide-react';
 import { T, type UiLang } from '../../i18n';
 
@@ -21,7 +21,7 @@ export interface ChatInputBarProps {
   onInputChange: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   onStopGeneration: () => void;
-  onAttachFile: (file: File) => void;
+  onAttachClick: () => void;
   onOpenAuth: () => void;
   dragging: boolean;
   setDragging: (d: boolean) => void;
@@ -42,12 +42,11 @@ export function ChatInputBar({
   onInputChange,
   onSubmit,
   onStopGeneration,
-  onAttachFile,
+  onAttachClick,
   onOpenAuth,
   dragging,
   setDragging,
 }: ChatInputBarProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Auto-grow textarea up to CSS max-height
@@ -57,18 +56,6 @@ export function ChatInputBar({
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   }, [inputValue]);
-
-  const acceptDrop = (f: File | undefined) => {
-    if (!f) return;
-    const ext = '.' + (f.name.split('.').pop() || '').toLowerCase();
-    if (
-      f.type.startsWith('image/') ||
-      ['image/*'].includes(f.type) ||
-      ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.avif', '.heic', '.heif', '.jfif', '.svg', '.dxf', '.pdf'].includes(ext)
-    ) {
-      onAttachFile(f);
-    }
-  };
 
   return (
     <div className="composer-wrap relative px-3 sm:px-6 pt-3 sm:pt-4 bg-white border-t border-neutral-200 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-4">
@@ -113,17 +100,20 @@ export function ChatInputBar({
 
       {attachedFile && (
         <div className="measure mb-2 flex">
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-neutral-50 border border-neutral-200 rounded-lg text-xs text-neutral-600 w-fit max-w-full">
-            {/\.pdf$/i.test(attachedFile.name) ? (
-              <FileText size={13} className="text-red-600 shrink-0" />
+          <div className="flex items-center gap-2 px-3 py-1.5 bg-neutral-50 border border-neutral-200 rounded-lg text-xs text-neutral-600 w-fit max-w-full shadow-xs">
+            {/\.pdf$/i.test(attachedFile.name) || attachedFile.type === 'application/pdf' ? (
+              <FileText size={14} className="text-red-600 shrink-0" />
             ) : (
-              <ImageIcon size={13} className="text-red-600 shrink-0" />
+              <ImageIcon size={14} className="text-red-600 shrink-0" />
             )}
-            <span className="truncate">{attachedFile.name}</span>
+            <span className="truncate font-medium text-neutral-800">{attachedFile.name}</span>
+            <span className="text-[10px] text-neutral-400 font-mono">
+              ({(attachedFile.size / 1024).toFixed(0)} KB)
+            </span>
             <button
               type="button"
               onClick={onRemoveAttachedFile}
-              className="text-neutral-400 hover:text-red-600 transition-colors shrink-0"
+              className="text-neutral-400 hover:text-red-600 transition-colors shrink-0 cursor-pointer p-0.5"
               title={t.remove}
             >
               <X size={13} />
@@ -135,29 +125,16 @@ export function ChatInputBar({
       {!isAuth && (
         <div
           onClick={onOpenAuth}
-          className="measure no-print mb-2 px-3.5 py-2 bg-gradient-to-r from-red-50/80 via-white to-neutral-50 border border-red-200/80 hover:border-red-300 rounded-xl flex items-center justify-between gap-3 shadow-xs cursor-pointer transition-all hover:shadow-sm group"
+          className="measure no-print mb-2 px-3.5 py-1.5 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition-all group"
         >
-          <div className="flex items-center gap-2.5 text-xs text-neutral-700 min-w-0">
-            <div className="w-6 h-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <Lock size={12} />
-            </div>
-            <span className="font-medium truncate">
-              {uiLang === 'de'
-                ? 'Anmelden oder registrieren, um dem Technical Advisor zu schreiben'
-                : 'Log in or register to message the Technical Advisor'}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenAuth();
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors shrink-0 cursor-pointer"
-          >
-            <LogIn size={12} />
-            <span>{t.login} / {t.register}</span>
-          </button>
+          <span className="text-[11px] text-neutral-500 truncate">
+            {uiLang === 'de'
+              ? 'Tipp: Anmelden, um Chatverläufe dauerhaft zu speichern'
+              : 'Tip: Sign in to save and access your chat history anytime'}
+          </span>
+          <span className="text-[11px] font-semibold text-red-600 group-hover:underline shrink-0 flex items-center gap-1">
+            <LogIn size={11} /> {t.login}
+          </span>
         </div>
       )}
 
@@ -168,33 +145,11 @@ export function ChatInputBar({
           if (!dragging) setDragging(true);
         }}
         onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          acceptDrop(e.dataTransfer.files?.[0]);
-        }}
         className={`composer measure no-print relative flex items-end gap-1 px-2 py-1.5 ${dragging ? 'dragging' : ''}`}
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*,.dxf,.pdf"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0] ?? null;
-            if (file) onAttachFile(file);
-            e.target.value = '';
-          }}
-        />
         <button
           type="button"
-          onClick={() => {
-            if (!isAuth) {
-              onOpenAuth();
-              return;
-            }
-            fileInputRef.current?.click();
-          }}
+          onClick={onAttachClick}
           title={t.drawingAttached}
           className={`flex items-center justify-center w-9 h-9 rounded-full transition-colors shrink-0 mb-0.5 cursor-pointer ${
             attachedFile ? 'text-red-600 bg-red-50' : 'text-neutral-400 hover:text-red-600 hover:bg-neutral-100'
@@ -216,13 +171,9 @@ export function ChatInputBar({
           placeholder={
             dragging
               ? t.dropHint
-              : !isAuth
-                ? (uiLang === 'de'
-                    ? 'Nachricht an den Technical Advisor schreiben (Anmeldung erforderlich)...'
-                    : 'Message the Technical Advisor (Sign in required)...')
-                : isLoading
-                  ? 'Nachricht eingeben (wird in die Warteschlange gestellt)...'
-                  : t.inputPlaceholder
+              : isLoading
+                ? 'Nachricht eingeben (wird in die Warteschlange gestellt)...'
+                : t.inputPlaceholder
           }
           className="composer-input flex-1 bg-transparent text-sm placeholder:text-neutral-400 focus:outline-none px-2 py-2 mobile-input overflow-y-auto scroll-thin"
         />
@@ -239,12 +190,12 @@ export function ChatInputBar({
         )}
         <button
           type="submit"
-          disabled={isAuth && !inputValue.trim() && !attachedFile}
-          aria-label={!isAuth ? `${t.login} / ${t.register}` : (isLoading ? 'In Warteschlange einreihen' : 'Senden')}
-          title={!isAuth ? `${t.login} / ${t.register}` : (isLoading ? 'In Warteschlange einreihen' : 'Senden')}
+          disabled={!inputValue.trim() && !attachedFile}
+          aria-label={isLoading ? 'In Warteschlange einreihen' : 'Senden'}
+          title={isLoading ? 'In Warteschlange einreihen' : 'Senden'}
           className="send-btn flex items-center justify-center w-9 h-9 rounded-full bg-red-600 text-white hover:bg-red-700 disabled:opacity-30 transition-colors shrink-0 mb-0.5 cursor-pointer"
         >
-          {!isAuth ? <Lock size={15} /> : (isLoading ? <ListPlus size={16} /> : <Send size={16} className="ml-0.5" />)}
+          {isLoading ? <ListPlus size={16} /> : <Send size={16} className="ml-0.5" />}
         </button>
       </form>
 

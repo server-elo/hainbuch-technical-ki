@@ -18,7 +18,7 @@ export interface ChatMessageItemProps {
   uiLang: UiLang;
   conversationId?: string | null;
   onRetryLast: () => void;
-  onPreviewImage: (src: string) => void;
+  onPreviewDoc: (doc: { url: string; type: 'image' | 'pdf'; name?: string }) => void;
   onOpenSetupSheet: (sheet: SetupSheetData) => void;
 }
 
@@ -29,7 +29,7 @@ export function ChatMessageItem({
   uiLang,
   conversationId,
   onRetryLast,
-  onPreviewImage,
+  onPreviewDoc,
   onOpenSetupSheet,
 }: ChatMessageItemProps) {
   return (
@@ -73,11 +73,11 @@ export function ChatMessageItem({
                         src={`data:${part.inlineData.mimeType};base64,${part.inlineData.data}`}
                         alt="Hochgeladene technische Zeichnung"
                         className="w-full max-h-64 object-contain bg-neutral-50/60 cursor-pointer group-hover:scale-[1.01] transition-transform duration-200"
-                        onClick={() => onPreviewImage(`data:${part.inlineData!.mimeType};base64,${part.inlineData!.data}`)}
+                        onClick={() => onPreviewDoc({ url: `data:${part.inlineData!.mimeType};base64,${part.inlineData!.data}`, type: 'image' })}
                       />
                       <div
                         className="px-3 py-1.5 bg-white border-t border-neutral-100 flex items-center justify-between text-xs text-neutral-600 cursor-pointer"
-                        onClick={() => onPreviewImage(`data:${part.inlineData!.mimeType};base64,${part.inlineData!.data}`)}
+                        onClick={() => onPreviewDoc({ url: `data:${part.inlineData!.mimeType};base64,${part.inlineData!.data}`, type: 'image' })}
                       >
                         <span className="flex items-center gap-1.5 font-medium text-neutral-700">
                           <ImageIcon size={14} className="text-red-600 shrink-0" />
@@ -89,13 +89,30 @@ export function ChatMessageItem({
                       </div>
                     </div>
                   ) : (
-                    <div className="mt-2.5 p-3 bg-white rounded-xl flex items-center justify-between gap-3 border border-neutral-200/90 shadow-sm max-w-sm">
+                    <div
+                      onClick={() => {
+                        try {
+                          const byteCharacters = atob(part.inlineData!.data);
+                          const byteNumbers = new Array(byteCharacters.length);
+                          for (let i = 0; i < byteCharacters.length; i++) {
+                            byteNumbers[i] = byteCharacters.charCodeAt(i);
+                          }
+                          const byteArray = new Uint8Array(byteNumbers);
+                          const blob = new Blob([byteArray], { type: 'application/pdf' });
+                          const blobUrl = URL.createObjectURL(blob);
+                          onPreviewDoc({ url: blobUrl, type: 'pdf', name: 'Technische Zeichnung (PDF)' });
+                        } catch (e) {
+                          console.error('Failed to open PDF:', e);
+                        }
+                      }}
+                      className="mt-2.5 p-3 bg-white hover:bg-neutral-50 rounded-xl flex items-center justify-between gap-3 border border-neutral-200/90 hover:border-red-300 shadow-sm max-w-sm cursor-pointer transition-all group"
+                    >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                           <FileText size={18} />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-neutral-800 truncate">
+                          <p className="text-xs font-semibold text-neutral-800 truncate group-hover:text-red-600 transition-colors">
                             {part.inlineData.mimeType === 'application/pdf' ? (t.pdfAttached || 'PDF-Zeichnung') : (t.drawingAttached || 'Zeichnung')}
                           </p>
                           <p className="text-[10px] text-neutral-400 font-mono uppercase">
@@ -103,29 +120,9 @@ export function ChatMessageItem({
                           </p>
                         </div>
                       </div>
-                      {part.inlineData.mimeType === 'application/pdf' && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            try {
-                              const byteCharacters = atob(part.inlineData!.data);
-                              const byteNumbers = new Array(byteCharacters.length);
-                              for (let i = 0; i < byteCharacters.length; i++) {
-                                byteNumbers[i] = byteCharacters.charCodeAt(i);
-                              }
-                              const byteArray = new Uint8Array(byteNumbers);
-                              const blob = new Blob([byteArray], { type: 'application/pdf' });
-                              const url = URL.createObjectURL(blob);
-                              window.open(url, '_blank');
-                            } catch (e) {
-                              console.error('Failed to open PDF:', e);
-                            }
-                          }}
-                          className="px-2.5 py-1 text-[11px] font-medium text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors shrink-0 cursor-pointer"
-                        >
-                          Öffnen ↗
-                        </button>
-                      )}
+                      <span className="px-2.5 py-1 text-[11px] font-semibold text-red-600 group-hover:bg-red-100 bg-red-50 rounded-lg transition-colors shrink-0">
+                        Vorschau 🔍
+                      </span>
                     </div>
                   )
                 )}
