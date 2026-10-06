@@ -15,7 +15,6 @@ export const apiHeaders = (): Record<string, string> => {
     const raw = localStorage.getItem('hb-profile-v1');
     if (raw) {
       const p = JSON.parse(raw);
-      if (p && typeof p.email === 'string' && p.email) h['x-user-email'] = p.email;
       if (p && typeof p.token === 'string' && p.token) h['Authorization'] = `Bearer ${p.token}`;
       if (p && typeof p.uiLangOverride === 'string' && p.uiLangOverride) h['x-ui-lang'] = p.uiLangOverride;
       else {

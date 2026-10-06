@@ -1,6 +1,7 @@
 // Authentication endpoint (/api/auth/sync)
 const { APP_KEY } = require("../config.cjs");
 const { readJsonBody } = require("../services/llmService.cjs");
+const { checkAuthLimit } = require("../middleware/rateLimiter.cjs");
 
 let histDb = null;
 let histAuth = null;
@@ -14,6 +15,7 @@ async function handleAuthSync(req, res) {
     res.writeHead(401, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({ error: "unauthorized" }));
   }
+  if (checkAuthLimit(req, res)) return;
 
   const p = await readJsonBody(req);
   if (p.__tooLarge || p.__invalid || !histDb || !histDb.ok()) {
@@ -45,13 +47,14 @@ async function handleAuthSync(req, res) {
       res.writeHead(404, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ error: "not-registered" }));
     }
-    if (prev.password_hash) {
-      if (!password || !histDb.verifyPassword(password, prev.password_hash)) {
-        res.writeHead(401, { "Content-Type": "application/json" });
-        return res.end(JSON.stringify({ error: "wrong-password" }));
-      }
-    } else if (password && password.length >= 6) {
-      histDb.upsertUser({ email, password });
+    if (!prev.password_hash) {
+      // Legacy passwordless row: never issue a session without a password.
+      res.writeHead(404, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ error: "not-registered" }));
+    }
+    if (!password || !histDb.verifyPassword(password, prev.password_hash)) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ error: "wrong-password" }));
     }
   } else {
     // Register mode

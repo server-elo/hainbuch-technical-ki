@@ -47,14 +47,12 @@ function emit(res, obj) {
 async function persistChatTurn(req, parsed, questionText, cleaned, durationMs, model) {
   try {
     if (!histDb || !histDb.ok()) return null;
+    // Only verified sessions get server-side history; guests are logged to
+    // chats.jsonl only. Never trust a claimed email (body or header).
     const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
-    const claimed = (parsed && parsed.email) || req.headers["x-user-email"];
-    const email = histDb.normalizeEmail((auth && auth.email) || (!firebaseMode() ? claimed : ""));
-    let userId = (auth && auth.uid) || "";
-    let user = userId ? histDb.getUserById(userId) : null;
-    if (!user && email) user = histDb.getUserByEmail(email) || histDb.upsertUser({ email });
-    if (!user && !email) return null;
-    if (user) userId = user.id;
+    const user = auth && auth.uid ? histDb.getUserById(auth.uid) : null;
+    if (!user) return null;
+    const userId = user.id;
     const uiLang = String((parsed && parsed.uiLang) || req.headers["x-ui-lang"] || "").slice(0, 8);
     const country = String((parsed && parsed.country) || req.headers["cf-ipcountry"] || "").slice(0, 4);
     let convId = parsed && parsed.conversationId;

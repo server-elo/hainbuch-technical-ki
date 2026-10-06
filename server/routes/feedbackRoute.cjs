@@ -5,7 +5,9 @@ const { APP_KEY, ROOT_DIR } = require("../config.cjs");
 const { checkFeedbackLimit } = require("../middleware/rateLimiter.cjs");
 
 let histDb = null;
+let histAuth = null;
 try { histDb = require("../../lib/db.cjs"); } catch {}
+try { histAuth = require("../../lib/auth.cjs"); } catch {}
 
 const FEEDBACK_FILE = path.join(ROOT_DIR, "feedback.jsonl");
 
@@ -58,20 +60,21 @@ function handleFeedback(req, res) {
       if (err) console.error("[Feedback]", err);
     });
 
-    try {
-      if (histDb && histDb.ok()) {
-        const em = histDb.normalizeEmail(req.headers["x-user-email"]);
-        const u = em ? (histDb.getUserByEmail(em) || null) : null;
-        histDb.saveFeedback({
-          userId: u ? u.id : "",
-          conversationId: String(conversationId).slice(0, 64),
-          rating,
-          message: entry.message,
-        });
+    (async () => {
+      try {
+        if (histDb && histDb.ok()) {
+          const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
+          histDb.saveFeedback({
+            userId: (auth && auth.uid) || "",
+            conversationId: String(conversationId).slice(0, 64),
+            rating,
+            message: entry.message,
+          });
+        }
+      } catch (e) {
+        console.warn("[Feedback] db mirror failed:", e.message);
       }
-    } catch (e) {
-      console.warn("[Feedback] db mirror failed:", e.message);
-    }
+    })();
 
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ ok: true }));
