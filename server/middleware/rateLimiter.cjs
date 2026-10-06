@@ -99,10 +99,39 @@ function checkFeedbackLimit(req, res) {
   return false;
 }
 
+// Login/register brute-force guard: per-IP attempts per 15 min.
+const authBuckets = new Map();
+const AUTH_MAX_PER_15MIN = Number(process.env.AUTH_MAX_PER_15MIN || 20);
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, hits] of authBuckets) {
+    const fresh = hits.filter((t) => now - t < 900_000);
+    if (fresh.length === 0) authBuckets.delete(ip);
+    else authBuckets.set(ip, fresh);
+  }
+}, 10 * 60 * 1000).unref?.();
+
+function checkAuthLimit(req, res) {
+  if (TRUST_LOOPBACK && isLoopback(req)) return false;
+  const ip = clientIp(req);
+  const now = Date.now();
+  const hits = (authBuckets.get(ip) || []).filter((t) => now - t < 900_000);
+  if (hits.length >= AUTH_MAX_PER_15MIN) {
+    const retryAfter = Math.max(1, Math.ceil((hits[0] + 900_000 - now) / 1000));
+    res.writeHead(429, { "Content-Type": "application/json", "Retry-After": String(retryAfter) });
+    res.end(JSON.stringify({ error: "too-many-attempts" }));
+    return true;
+  }
+  hits.push(now);
+  authBuckets.set(ip, hits);
+  return false;
+}
+
 module.exports = {
   isLoopback,
   clientIp,
   hashIp,
   checkRateLimit,
   checkFeedbackLimit,
+  checkAuthLimit,
 };

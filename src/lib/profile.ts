@@ -62,12 +62,16 @@ export function loadProfile(): Profile {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { ...EMPTY };
     const p = JSON.parse(raw);
+    const token = typeof p.token === 'string' ? p.token : '';
+    // Email without a session token = legacy/unverified → treat as logged out
+    // (the server only trusts the Bearer token).
+    const email = token && typeof p.email === 'string' ? p.email : '';
     return {
-      email: typeof p.email === 'string' ? p.email : '',
-      displayName: typeof p.displayName === 'string' ? p.displayName : '',
+      email,
+      displayName: token && typeof p.displayName === 'string' ? p.displayName : '',
       country: typeof p.country === 'string' ? p.country : '',
       uiLangOverride: typeof p.uiLangOverride === 'string' ? p.uiLangOverride : '',
-      token: typeof p.token === 'string' ? p.token : '',
+      token,
       consentMarketing: !!p.consentMarketing,
     };
   } catch {

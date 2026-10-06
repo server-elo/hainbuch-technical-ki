@@ -13,8 +13,12 @@ process.on("unhandledRejection", (reason) => {
 
 const server = createServer();
 
-server.listen(PORT, () => {
-  console.log(`HAINBUCH Gemini-only API auf http://localhost:${PORT}`);
+// Loopback only: public traffic arrives via cloudflared on 127.0.0.1. Binding
+// all interfaces let LAN clients skip Cloudflare and spoof CF-Connecting-IP.
+const HOST = process.env.HOST || "127.0.0.1";
+
+server.listen(PORT, HOST, () => {
+  console.log(`HAINBUCH Gemini-only API auf http://${HOST}:${PORT}`);
   if (!process.env.BASE_URL) {
     console.warn("[Config] BASE_URL not set — photo URLs fall back to localhost and will be broken on the live site. Set BASE_URL=https://<tunnel-url>");
   }

@@ -10,10 +10,9 @@ try { histAuth = require("../../lib/auth.cjs"); } catch {}
 
 async function resolveHistoryUser(req) {
   if (!histDb || !histDb.ok()) return { err: "history db disabled" };
+  // Verified identity only (session token / Firebase ID token) — see lib/auth.cjs.
   const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
-  let user = auth && auth.uid ? histDb.getUserById(auth.uid) : null;
-  const email = histDb.normalizeEmail((auth && auth.email) || (!firebaseMode() ? req.headers["x-user-email"] : ""));
-  if (!user && email) user = histDb.getUserByEmail(email) || (!firebaseMode() ? histDb.upsertUser({ email }) : null);
+  const user = auth && auth.uid ? histDb.getUserById(auth.uid) : null;
   if (!user) return { err: "login required" };
   return { user };
 }
