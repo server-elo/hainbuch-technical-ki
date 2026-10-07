@@ -67,7 +67,7 @@ export function ChatInputBar({
             exit={{ opacity: 0, y: 6 }}
             onClick={onScrollToBottom}
             className="no-print absolute -top-11 left-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-white border border-neutral-200 shadow-md flex items-center justify-center text-neutral-500 hover:text-red-600 hover:border-red-300 transition-colors"
-            aria-label="↓"
+            aria-label={t.scrollDown || '↓'}
           >
             <ArrowDown size={16} />
           </motion.button>
@@ -82,7 +82,7 @@ export function ChatInputBar({
               className="flex items-center justify-between px-3 py-1.5 bg-neutral-100 border border-neutral-200 rounded-lg text-xs text-neutral-600 shadow-sm"
             >
               <div className="flex items-center gap-2 truncate">
-                <span className="font-semibold text-red-600 shrink-0">#{idx + 1} In Warteschlange:</span>
+                <span className="font-semibold text-red-600 shrink-0">#{idx + 1} {t.queuedLabel}:</span>
                 <span className="truncate text-neutral-800">{qm.text || qm.file?.name || 'Zeichnung'}</span>
               </div>
               <button
@@ -128,9 +128,7 @@ export function ChatInputBar({
           className="measure no-print mb-2 px-3.5 py-1.5 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition-all group"
         >
           <span className="text-[11px] text-neutral-500 truncate">
-            {uiLang === 'de'
-              ? 'Tipp: Anmelden, um Chatverläufe dauerhaft zu speichern'
-              : 'Tip: Sign in to save and access your chat history anytime'}
+            {t.loginTip}
           </span>
           <span className="text-[11px] font-semibold text-red-600 group-hover:underline shrink-0 flex items-center gap-1">
             <LogIn size={11} /> {t.login}
@@ -172,7 +170,7 @@ export function ChatInputBar({
             dragging
               ? t.dropHint
               : isLoading
-                ? 'Nachricht eingeben (wird in die Warteschlange gestellt)...'
+                ? t.queuePlaceholder
                 : t.inputPlaceholder
           }
           className="composer-input flex-1 bg-transparent text-sm placeholder:text-neutral-400 focus:outline-none px-2 py-2 mobile-input overflow-y-auto scroll-thin"
@@ -181,8 +179,8 @@ export function ChatInputBar({
           <button
             type="button"
             onClick={onStopGeneration}
-            title="Generierung stoppen (Esc)"
-            aria-label="Generierung stoppen (Esc)"
+            title={t.stopGen}
+            aria-label={t.stopGen}
             className="flex items-center justify-center w-9 h-9 rounded-full bg-neutral-100 text-neutral-600 hover:bg-red-50 hover:text-red-600 transition-colors shrink-0 mb-0.5 cursor-pointer"
           >
             <Square size={13} className="fill-current" />
@@ -191,19 +189,22 @@ export function ChatInputBar({
         <button
           type="submit"
           disabled={!inputValue.trim() && !attachedFile}
-          aria-label={isLoading ? 'In Warteschlange einreihen' : 'Senden'}
-          title={isLoading ? 'In Warteschlange einreihen' : 'Senden'}
+          aria-label={isLoading ? t.enqueue : t.send}
+          title={isLoading ? t.enqueue : t.send}
           className="send-btn flex items-center justify-center w-9 h-9 rounded-full bg-red-600 text-white hover:bg-red-700 disabled:opacity-30 transition-colors shrink-0 mb-0.5 cursor-pointer"
         >
           {isLoading ? <ListPlus size={16} /> : <Send size={16} className="ml-0.5" />}
         </button>
       </form>
 
-      {/* Trust + legal footer (desktop only) */}
-      <div className="measure no-print mt-1.5 hidden sm:flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[10px] text-neutral-400">
+      {/* Trust + legal footer + desktop shortcut hint */}
+      <div className="measure no-print mt-1.5 hidden sm:flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[10px] text-neutral-400">
         <span className="inline-flex items-center gap-1">
           <ShieldCheck size={10} className="shrink-0" />
           {t.trustLine}
+        </span>
+        <span className="hidden md:inline text-neutral-400/80">
+          {t.enterHint}
         </span>
         <span className="flex items-center gap-3">
           <a href="https://shop.hainbuch.com" target="_blank" rel="noopener noreferrer" className="hover:text-red-600 transition-colors">

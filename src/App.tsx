@@ -187,6 +187,22 @@ export default function App() {
       : 'HAINBUCH Technical Advisor';
   }, [answerCount]);
 
+  // Keep <html lang> in sync with the UI language (screen readers, hyphenation, SEO)
+  useEffect(() => {
+    document.documentElement.lang = uiLang;
+  }, [uiLang]);
+
+  const handlePickExample = (text: string) => {
+    setInputValue(text);
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLTextAreaElement>('.composer-input');
+      if (el) {
+        el.focus();
+        el.setSelectionRange(text.length, text.length);
+      }
+    });
+  };
+
   // Submit handler
   const executeSubmit = async (text: string, file: File | null) => {
     if (!text.trim() && !file) return;
@@ -292,7 +308,7 @@ export default function App() {
         {dragging && (
           <div className="absolute inset-0 z-50 no-print flex items-center justify-center bg-red-600/10 backdrop-blur-[2px] border-4 border-dashed border-red-600 rounded-lg m-2 pointer-events-none">
             <div className="bg-white rounded-xl px-5 py-3 shadow-lg font-semibold text-red-600 text-sm">
-              Bild / Zeichnung / PDF hier ablegen
+              {t.dropOverlay}
             </div>
           </div>
         )}
@@ -358,8 +374,8 @@ export default function App() {
           </div>
         )}
 
-        <div ref={scrollRef} className="scroll-thin flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 bg-neutral-50" style={{ minHeight: 0 }}>
-          <div className="measure space-y-5">
+        <div ref={scrollRef} className="scroll-thin flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-6 py-4 sm:py-6 bg-neutral-50 flex flex-col" style={{ minHeight: 0 }}>
+          <div className={`measure space-y-5 ${isEmpty ? 'flex-1 flex flex-col' : ''}`}>
             {!isEmpty &&
               messages.map((msg, index) => (
                 <ChatMessageItem
@@ -379,6 +395,7 @@ export default function App() {
               <EmptyChatView
                 t={t}
                 onUploadClick={handleTriggerFile}
+                onPickExample={handlePickExample}
               />
             )}
 
@@ -465,10 +482,16 @@ export default function App() {
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-fade-in"
           onClick={() => setPreviewDoc(null)}
         >
-          <div className="relative max-w-5xl w-full max-h-[90vh] flex flex-col items-center" onClick={e => e.stopPropagation()}>
+          <div
+            className="relative max-w-5xl w-full max-h-[90vh] flex flex-col items-center"
+            role="dialog"
+            aria-modal="true"
+            aria-label={previewDoc.name || (previewDoc.type === 'pdf' ? t.pdfDoc : t.drawingDoc)}
+            onClick={e => e.stopPropagation()}
+          >
             <div className="w-full flex items-center justify-between mb-2">
               <span className="text-xs text-white/70 font-medium truncate">
-                {previewDoc.name || (previewDoc.type === 'pdf' ? 'PDF Dokument' : 'Technische Zeichnung')}
+                {previewDoc.name || (previewDoc.type === 'pdf' ? t.pdfDoc : t.drawingDoc)}
               </span>
               <div className="flex items-center gap-2">
                 {previewDoc.type === 'pdf' && (
@@ -478,7 +501,7 @@ export default function App() {
                     rel="noopener noreferrer"
                     className="px-3 py-1 text-xs font-semibold text-white bg-white/15 hover:bg-white/25 rounded-lg transition-colors flex items-center gap-1.5"
                   >
-                    <span>In neuem Tab öffnen</span>
+                    <span>{t.openNewTab}</span>
                     <ExternalLink size={12} />
                   </a>
                 )}
@@ -486,7 +509,8 @@ export default function App() {
                   type="button"
                   onClick={() => setPreviewDoc(null)}
                   className="text-white/80 hover:text-white bg-white/10 hover:bg-white/20 rounded-full p-1.5 transition-colors cursor-pointer"
-                  title="Schließen"
+                  title={t.close}
+                  aria-label={t.close}
                 >
                   <X size={18} />
                 </button>
@@ -495,13 +519,13 @@ export default function App() {
             {previewDoc.type === 'image' ? (
               <img
                 src={previewDoc.url}
-                alt="Technische Zeichnung vergrößert"
+                alt={previewDoc.name || t.drawingDoc}
                 className="max-h-[85vh] max-w-full rounded-xl shadow-2xl object-contain bg-white border border-neutral-800"
               />
             ) : (
               <iframe
                 src={previewDoc.url}
-                title="PDF Dokument Vorschau"
+                title={previewDoc.name || t.pdfDoc}
                 className="w-full h-[82vh] rounded-xl shadow-2xl bg-white border border-neutral-700"
               />
             )}
