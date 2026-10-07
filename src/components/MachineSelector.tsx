@@ -116,9 +116,10 @@ const TUTORIAL_DISMISSED_KEY = 'hainbuch_machine_tutorial_dismissed';
 interface Props {
   selected: MachineProfile;
   onSelect: (m: MachineProfile) => void;
+  machineLabel?: string;
 }
 
-export default function MachineSelector({ selected, onSelect }: Props) {
+export default function MachineSelector({ selected, onSelect, machineLabel = 'Maschine' }: Props) {
   const [open, setOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<'all' | 'lathe' | 'mill' | 'millturn'>('all');
   const [showAddForm, setShowAddForm] = useState(false);
@@ -249,7 +250,7 @@ export default function MachineSelector({ selected, onSelect }: Props) {
 
         <div className="min-w-0 pr-0.5">
           <div className="flex items-center gap-1">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-neutral-400 hidden xs:inline">Maschine:</span>
+            <span className="text-[9px] font-bold uppercase tracking-wider text-neutral-400 hidden xs:inline">{machineLabel}:</span>
             <span className="text-[11px] font-bold text-neutral-900 truncate max-w-[80px] xs:max-w-[110px] sm:max-w-[140px]">
               {selected.name.replace(/\s*\(.*\)/, '')}
             </span>

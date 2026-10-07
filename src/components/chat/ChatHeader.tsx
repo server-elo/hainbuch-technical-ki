@@ -206,7 +206,7 @@ export function ChatHeader({
       {/* Context toolbar: machine profile + ROI calculator + catalog mode toggle */}
       <div className="no-print shrink-0 border-b border-neutral-100 bg-white/95 backdrop-blur relative z-30 overflow-visible">
         <div className="measure flex items-center gap-2 px-3 sm:px-6 py-1.5 relative overflow-visible">
-          <MachineSelector selected={selectedMachine} onSelect={onSelectMachine} />
+          <MachineSelector selected={selectedMachine} onSelect={onSelectMachine} machineLabel={t.machineLabel} />
           {machineHint && (
             <div className="flex items-center gap-1.5 px-2.5 h-9 rounded-xl bg-red-50 border border-red-200 text-xs shrink-0 max-w-[70vw] sm:max-w-none">
               <Sparkles size={13} className="text-red-600 shrink-0" />
@@ -224,10 +224,10 @@ export function ChatHeader({
           <button
             onClick={onOpenRoiModal}
             className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-neutral-50 border border-neutral-300/90 hover:border-red-600 shadow-sm hover:shadow text-xs font-semibold text-neutral-800 hover:text-red-700 transition-all group h-9 shrink-0 cursor-pointer"
-            title="Wirtschaftlichkeits- & Zeitrechner öffnen"
+            title={t.timeCalcHint}
           >
             <Clock size={14} className="text-red-600 group-hover:rotate-45 transition-transform shrink-0" />
-            <span className="hidden xs:inline">Zeitrechner</span>
+            <span className="hidden xs:inline">{t.timeCalc}</span>
           </button>
           <button
             onClick={onToggleCatalogMode}
