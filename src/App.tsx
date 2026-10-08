@@ -101,10 +101,13 @@ export default function App() {
     setConversationId,
   });
 
+  const isEmpty = messages.length === 1;
+
   const resetChat = () => {
     hookResetChat();
     setInputValue('');
     setAttachedFile(null);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
   };
 
   const handleLogout = () => {
@@ -164,10 +167,12 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isLoading, attachedFile, previewDoc, stopGeneration]);
 
-  // Auto-scroll
+  // Auto-scroll (active conversation only, never scroll start screen away)
   useEffect(() => {
-    if (atBottom) messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isLoading, atBottom]);
+    if (!isEmpty && atBottom) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, isLoading, atBottom, isEmpty]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -277,8 +282,6 @@ export default function App() {
       }
     }
   };
-
-  const isEmpty = messages.length === 1;
 
   return (
     <div className="app-root h-[100dvh] bg-white text-neutral-800 flex flex-col overflow-hidden font-sans">

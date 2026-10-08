@@ -98,20 +98,20 @@ export function ChatHeader({
 
   return (
     <>
-      <header className="app-header header-compact px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between z-10 shrink-0 sticky top-0">
+      <header className="app-header header-compact px-2.5 sm:px-6 py-2 sm:py-3 flex items-center justify-between z-10 shrink-0 sticky top-0">
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <ColletMark size={22} className="text-red-600 shrink-0" />
           <span className="hainbuch-brand text-lg sm:text-xl font-black tracking-tight text-red-600">HAINBUCH</span>
           <span className="h-4 sm:h-5 w-px bg-neutral-200 shrink-0 hidden xs:inline" />
           <span className="subtitle text-xs sm:text-sm text-neutral-500 truncate hidden sm:inline">{t.subtitle}</span>
         </div>
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
           <StatusDot onlineLabel={t.online} limitedLabel={t.limited} />
           <button
             onClick={onOpenHistory}
             title={t.history}
             aria-label={t.history}
-            className="flex items-center gap-1 text-xs text-neutral-600 hover:text-red-600 transition-colors rounded-xl px-2.5 py-1.5 bg-white border border-neutral-200/90 hover:border-red-300 shadow-sm h-9"
+            className="flex items-center justify-center text-xs text-neutral-600 hover:text-red-600 transition-colors rounded-xl px-2 sm:px-2.5 py-1.5 bg-white border border-neutral-200/90 hover:border-red-300 shadow-sm h-9"
           >
             <History size={14} className="shrink-0" />
           </button>
@@ -119,7 +119,7 @@ export function ChatHeader({
             onClick={onOpenCountry}
             title={`${t.country} / ${t.language}`}
             aria-label={`${t.country} / ${t.language}`}
-            className="flex items-center gap-1 text-xs text-neutral-600 hover:text-red-600 transition-colors rounded-xl px-2.5 py-1.5 bg-white border border-neutral-200/90 hover:border-red-300 shadow-sm h-9"
+            className="flex items-center gap-1 text-xs text-neutral-600 hover:text-red-600 transition-colors rounded-xl px-2 sm:px-2.5 py-1.5 bg-white border border-neutral-200/90 hover:border-red-300 shadow-sm h-9"
           >
             <Globe size={14} className="shrink-0" />
             {profile.country && <span className="font-mono font-semibold">{profile.country}</span>}
@@ -132,7 +132,7 @@ export function ChatHeader({
                 aria-label={profile.email}
                 aria-haspopup="menu"
                 aria-expanded={showAccount}
-                className="flex items-center gap-1 text-xs text-neutral-600 hover:text-red-600 transition-colors rounded-xl px-2.5 py-1.5 bg-white border border-neutral-200/90 hover:border-red-300 shadow-sm h-9"
+                className="flex items-center gap-1 text-xs text-neutral-600 hover:text-red-600 transition-colors rounded-xl px-2 sm:px-2.5 py-1.5 bg-white border border-neutral-200/90 hover:border-red-300 shadow-sm h-9"
               >
                 <User size={14} className="shrink-0" />
                 <span className="hidden sm:inline font-medium max-w-[120px] truncate">{profile.displayName || profile.email}</span>
@@ -182,10 +182,10 @@ export function ChatHeader({
               onClick={onOpenAuth}
               title={t.login}
               aria-label={t.login}
-              className="flex items-center gap-1 text-xs text-neutral-600 hover:text-red-600 transition-colors rounded-xl px-2.5 py-1.5 bg-white border border-neutral-200/90 hover:border-red-300 shadow-sm h-9"
+              className="flex items-center gap-1 text-xs text-neutral-600 hover:text-red-600 transition-colors rounded-xl px-2 sm:px-2.5 py-1.5 bg-white border border-neutral-200/90 hover:border-red-300 shadow-sm h-9"
             >
               <LogIn size={14} className="shrink-0" />
-              <span className="hidden sm:inline font-medium">{t.login}</span>
+              <span className="hidden xs:inline font-medium">{t.login}</span>
             </button>
           )}
           {!isEmpty && (
@@ -194,7 +194,7 @@ export function ChatHeader({
               disabled={isLoading}
               title={t.newChat}
               aria-label={t.newChat}
-              className="flex items-center gap-1.5 text-xs text-neutral-600 hover:text-red-600 disabled:opacity-30 transition-colors rounded-xl px-2.5 py-1.5 bg-white border border-neutral-200/90 hover:border-red-300 shadow-sm h-9"
+              className="flex items-center gap-1.5 text-xs text-neutral-600 hover:text-red-600 disabled:opacity-30 transition-colors rounded-xl px-2 sm:px-2.5 py-1.5 bg-white border border-neutral-200/90 hover:border-red-300 shadow-sm h-9"
             >
               <PenLine size={14} className="shrink-0" />
               <span className="hidden sm:inline font-medium">{t.newChat}</span>
@@ -205,7 +205,7 @@ export function ChatHeader({
 
       {/* Context toolbar: machine profile + ROI calculator + catalog mode toggle */}
       <div className="no-print shrink-0 border-b border-neutral-100 bg-white/95 backdrop-blur relative z-30 overflow-visible">
-        <div className="measure flex items-center gap-2 px-3 sm:px-6 py-1.5 relative overflow-visible">
+        <div className="measure flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-6 py-1.5 relative overflow-x-auto scroll-thin sm:overflow-visible">
           <MachineSelector selected={selectedMachine} onSelect={onSelectMachine} machineLabel={t.machineLabel} />
           {machineHint && (
             <div className="flex items-center gap-1.5 px-2.5 h-9 rounded-xl bg-red-50 border border-red-200 text-xs shrink-0 max-w-[70vw] sm:max-w-none">
