@@ -2,42 +2,8 @@ import React, { useState } from 'react';
 import { Copy, Check, ExternalLink, Maximize2 } from 'lucide-react';
 import { resolveImgUrl } from '../../utils';
 
-/** Lightweight CNC / G-Code syntax highlighting for Sinumerik, Fanuc & Heidenhain blocks. */
-function highlightGcodeLine(line: string, key: number): React.ReactNode {
-  // Split comment (;... or (...)) from code portion
-  const commentIdx = line.search(/;|\(/);
-  const codePart = commentIdx >= 0 ? line.slice(0, commentIdx) : line;
-  const commentPart = commentIdx >= 0 ? line.slice(commentIdx) : '';
-
-  const tokens = codePart.split(/(\b(?:G\d{1,3}(?:\.\d)?|M\d{1,3}|CYCLE\d+|N\d+|[XYZIJKRFSUTD][+-]?\d*(?:\.\d+)?)\b)/g);
-
-  return (
-    <div key={key} className="leading-relaxed">
-      {tokens.map((tok, i) => {
-        if (!tok) return null;
-        if (/^(?:G\d|CYCLE\d)/i.test(tok)) {
-          return <span key={i} className="text-amber-300 font-semibold">{tok}</span>;
-        }
-        if (/^M\d/i.test(tok)) {
-          return <span key={i} className="text-rose-400 font-semibold">{tok}</span>;
-        }
-        if (/^N\d/i.test(tok)) {
-          return <span key={i} className="text-neutral-500">{tok}</span>;
-        }
-        if (/^[XYZIJKRFSUTD][+-]?\d/i.test(tok)) {
-          return <span key={i} className="text-sky-300">{tok}</span>;
-        }
-        return <span key={i}>{tok}</span>;
-      })}
-      {commentPart && <span className="text-emerald-400/80 italic">{commentPart}</span>}
-    </div>
-  );
-}
-
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [copied, setCopied] = useState(false);
-  const isCnc = /^(gcode|nc|cnc|iso|sinumerik|heidenhain|fanuc)$/i.test(lang)
-    || /\b(G0[0123]|G7[016]|G9[067]|M0[3458]|CYCLE\d+)\b/.test(code);
 
   const handleCopy = async () => {
     try {
@@ -61,7 +27,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
       <div className="flex items-center justify-between px-3 py-1.5 bg-neutral-900 border-b border-neutral-800 text-[10px] font-mono text-neutral-400">
         <span className="uppercase tracking-wider flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-          {lang || (isCnc ? 'CNC / G-Code' : 'code')}
+          {lang || 'text'}
         </span>
         <button
           type="button"
@@ -73,11 +39,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
         </button>
       </div>
       <div className="overflow-x-auto p-3 font-mono text-xs scroll-thin">
-        {isCnc ? (
-          <pre className="whitespace-pre">{code.split('\n').map(highlightGcodeLine)}</pre>
-        ) : (
-          <pre className="whitespace-pre leading-relaxed">{code}</pre>
-        )}
+        <pre className="whitespace-pre leading-relaxed">{code}</pre>
       </div>
     </div>
   );
