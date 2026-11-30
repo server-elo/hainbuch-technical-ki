@@ -14,7 +14,9 @@ let histDb = null;
 try { histDb = require("../../lib/db.cjs"); } catch {}
 
 const LLM_URLS = (process.env.LLM_URLS || LLM_URL).split(",").map((s) => s.trim()).filter(Boolean);
-const FALLBACK_CHAIN = [MODEL_FALLBACK, "gemini-3.8-flash-high", "gemini-3.1-flash-lite"].filter(Boolean);
+const FALLBACK_CHAIN = [MODEL_FALLBACK, "gemini-3.5-flash-lite", "gemini-4-argon-high", "gemini-3.1-flash-lite"].filter(Boolean);
+const FIRST_TOKEN_TIMEOUT_MS = Number(process.env.LLM_FIRST_TOKEN_TIMEOUT_MS || 25000);
+const NON_STREAM_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS || 40000);
 
 function modelOrderFor(requested) {
   const out = [];
@@ -38,11 +40,14 @@ async function llmFetch(payload, signal, kind) {
       for (let t = 0; t < 2; t++) {
         const started = Date.now();
         try {
+          const attemptSig = signal
+            ? AbortSignal.any([signal, AbortSignal.timeout(NON_STREAM_TIMEOUT_MS)])
+            : AbortSignal.timeout(NON_STREAM_TIMEOUT_MS);
           const r = await fetch(u, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ ...payload, model: m, stream: false }),
-            signal,
+            signal: attemptSig,
           });
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           const j = await r.json();
@@ -51,8 +56,9 @@ async function llmFetch(payload, signal, kind) {
         } catch (e) {
           lastErr = e;
           statLlm(kind, m, Date.now() - started, null, String((e && e.message) || e).slice(0, 120));
-          if (e && e.name === "AbortError") throw e;
-          await new Promise((r) => setTimeout(r, 400 * (t + 1)));
+          if (signal && signal.aborted) throw e;
+          if (e && e.name === "TimeoutError") break; // Move immediately to next model in fallback chain
+          await new Promise((r) => setTimeout(r, 350 * (t + 1)));
         }
       }
     }
@@ -62,8 +68,7 @@ async function llmFetch(payload, signal, kind) {
 
 /**
  * Stream chat completions via OpenAI SSE format and invoke `onDelta(text)` as chunks arrive.
- * Falls back cleanly across models/URLs before any chunk has been emitted, and also handles
- * non-SSE JSON responses transparently if an upstream proxy ignores `stream: true`.
+ * Includes a first-token watchdog so a stalled model fails over automatically before any chunk is emitted.
  */
 async function llmFetchStream(payload, signal, kind, onDelta) {
   const models = modelOrderFor(payload.model);
@@ -73,17 +78,28 @@ async function llmFetchStream(payload, signal, kind, onDelta) {
       for (let t = 0; t < 2; t++) {
         const started = Date.now();
         let emittedAny = false;
+        const attemptAborter = new AbortController();
+        const onOuterAbort = () => attemptAborter.abort(signal.reason);
+        if (signal) {
+          if (signal.aborted) throw signal.reason || new DOMException("Aborted", "AbortError");
+          signal.addEventListener("abort", onOuterAbort, { once: true });
+        }
+        let firstTokenTimer = setTimeout(() => {
+          if (!emittedAny) attemptAborter.abort(new DOMException("First-token timeout", "TimeoutError"));
+        }, FIRST_TOKEN_TIMEOUT_MS);
+
         try {
           const r = await fetch(u, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ ...payload, model: m, stream: true }),
-            signal,
+            signal: attemptAborter.signal,
           });
           if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
           const ct = String(r.headers.get("content-type") || "").toLowerCase();
           if (ct.includes("application/json") && !ct.includes("event-stream")) {
             const j = await r.json();
+            clearTimeout(firstTokenTimer);
             const content = String(j.choices?.[0]?.message?.content || "");
             if (content && onDelta) onDelta(content);
             statLlm(kind, m, Date.now() - started, j.usage, null);
@@ -112,20 +128,29 @@ async function llmFetchStream(payload, signal, kind, onDelta) {
               if (ev.usage) usage = ev.usage;
               const delta = ev.choices?.[0]?.delta?.content ?? ev.choices?.[0]?.message?.content ?? "";
               if (delta) {
-                emittedAny = true;
+                if (!emittedAny) {
+                  emittedAny = true;
+                  clearTimeout(firstTokenTimer);
+                }
                 full += delta;
                 if (onDelta) onDelta(delta);
               }
             }
           }
+          clearTimeout(firstTokenTimer);
           statLlm(kind, m, Date.now() - started, usage, null);
           return { text: full, model: m, usage };
         } catch (e) {
+          clearTimeout(firstTokenTimer);
           lastErr = e;
           statLlm(kind, m, Date.now() - started, null, String((e && e.message) || e).slice(0, 120));
-          if (e && e.name === "AbortError") throw e;
+          if (signal && signal.aborted) throw e;
           if (emittedAny) throw e; // Never retry mid-stream after sending partial tokens
-          await new Promise((r) => setTimeout(r, 400 * (t + 1)));
+          if (attemptAborter.signal.reason && attemptAborter.signal.reason.name === "TimeoutError") break; // Move immediately to next fallback model
+          await new Promise((r) => setTimeout(r, 350 * (t + 1)));
+        } finally {
+          clearTimeout(firstTokenTimer);
+          if (signal) signal.removeEventListener("abort", onOuterAbort);
         }
       }
     }

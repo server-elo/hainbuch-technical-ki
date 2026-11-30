@@ -295,7 +295,7 @@ async function handleChat(req, res) {
       emit(res, { type: "status", stage: "retrieval-catalog", label: getStatusLabel("searching", uiLang) });
 
       const context = buildKbContext(combinedQuery);
-      const shopHits = retrieveShop(combinedQuery);
+      const shopHits = retrieveShop(combinedQuery, 10);
       let shopContext = "";
       if (shopHits.length) {
         const lines = shopHits.map(
@@ -305,7 +305,7 @@ async function handleChat(req, res) {
         shopContext = `\n\nKONKRETE HAINBUCH-SHOP-PRODUKTE MIT MAT-NUMMERN & FOTO ZU DIESER ANFRAGE (übernimm diese realen Artikelnummern in Stücklisten und Einrichteblatt):\n${lines.join("\n")}`;
       }
 
-      const catalogHits = retrieveCatalog(combinedQuery);
+      const catalogHits = retrieveCatalog(combinedQuery, 8);
       const fitsContext = precomputeFits(combinedQuery);
       let catalogContext = "";
       if (catalogHits.length) {
@@ -342,7 +342,6 @@ async function handleChat(req, res) {
         : "";
 
       const rawMode = parsed?.mode === "raw";
-      const tools = !rawMode && !hasImages ? [{ google_search: {} }] : undefined;
 
       // Stage 3: Primary LLM Generation with real-time token streaming
       emit(res, {
@@ -375,7 +374,6 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
           { role: "system", content: sysPrompt },
           ...messages,
         ],
-        ...(tools ? { tools } : {}),
       }, llmSignal(), rawMode ? "raw" : "main", (delta) => {
         emit(res, { type: "delta", text: delta });
       });
@@ -385,20 +383,10 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
         BASE_URL
       );
 
-      // Stage 4: Optional QA & deterministic ISO 286 fit verification
+      // Stage 4: Optional QA pass (for uploaded drawings/PDFs where dimensional audit adds maximum value)
+      // Text-only turns stream in a single fast pass + deterministic ISO 286 fit verification below.
       let finalAnswer = answer;
-      const needsQa = answer.length > 400 && (
-        answer.includes("OP 10") ||
-        answer.includes("OP 20") ||
-        answer.includes("Arbeitsplan") ||
-        answer.includes("Spannmittel") ||
-        answer.includes("Abstechen") ||
-        answer.includes("Reiben") ||
-        answer.includes("Bohrstange") ||
-        answer.includes("Lösung") ||
-        hasImages ||
-        answer.length > 1500
-      );
+      const needsQa = hasImages && answer.length > 400;
 
       if (needsQa && !rawMode) {
         emit(res, { type: "status", stage: "calc", label: getStatusLabel("qa", uiLang) });
@@ -410,7 +398,6 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
               { role: "system", content: qaSysPrompt },
               { role: "user", content: `NUTZERFRAGE:\n${questionText}\n\nVORBEBERECHNETE PASSUNGEN:\n${fitsContext || "—"}\n\nKATALOG-KONTEXT:\n${catalogContext || "—"}\n\nSHOP-KONTEXT:\n${shopContext || "—"}\n\nZEICHNUNGS-TRANSKRIPT (verbindlich, wörtlich abgelesen):\n${drawingTranscript || "—"}\n\nENTWURF ZU PRÜFEN:\n${answer}` },
             ],
-            ...(tools ? { tools } : {}),
           }, llmSignal(), "qa");
           const fixed = qj.choices?.[0]?.message?.content;
           if (fixed && fixed.length > 500) finalAnswer = fixed;
