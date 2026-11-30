@@ -25,9 +25,11 @@ export interface ChatMessageItemProps {
 }
 
 /** Auto-extract 1–3 high-signal KPI badges (system, material, ISO fit) from a technical dossier. */
-function extractKpiBadges(text: string): { icon: 'sys' | 'mat' | 'fit'; label: string }[] {
+function extractKpiBadges(text: string): { icon: 'op' | 'sys' | 'mat' | 'fit'; label: string }[] {
   if (!text || text.length < 350) return [];
-  const badges: { icon: 'sys' | 'mat' | 'fit'; label: string }[] = [];
+  const badges: { icon: 'op' | 'sys' | 'mat' | 'fit'; label: string }[] = [];
+
+  if (/\bOP\s*10\b/i.test(text)) badges.push({ icon: 'op', label: 'OP 10' });
 
   const sysMatch = text.match(/\b(TOPlus\s+(?:premium|IQ|AC|mini|Kombi)|SPANNTOP\s+(?:nova|mini)|MAXXOS\s+T21[12]|Microspanndorn|MANDO\s+(?:Adapt|G211|T21[12]|IQ)|InoFlex\s*(?:VD|VF|VT-S)?|B-teX|B-Top3?|MANOK\s*plus|HYDROK|TOROK|DockLock(?:\s+AC)?|centroteX(?:\s+(?:S4|S|M|AC))?)\b/i);
   if (sysMatch) badges.push({ icon: 'sys', label: sysMatch[1] });
@@ -38,7 +40,7 @@ function extractKpiBadges(text: string): { icon: 'sys' | 'mat' | 'fit'; label: s
   const fitMatch = text.match(/[Øø]\s*(\d{1,3}(?:[.,]\d+)?\s*(?:H[5-9]|h[5-9]|g[5-7]|f[6-8]|k[4-7]|js[5-8])(?:\/[a-zA-Z]+\d)?)/);
   if (fitMatch) badges.push({ icon: 'fit', label: `Ø ${fitMatch[1].trim()}` });
 
-  return badges.slice(0, 3);
+  return badges.slice(0, 4);
 }
 
 export function ChatMessageItem({
@@ -190,11 +192,14 @@ export function ChatMessageItem({
                   <span
                     key={ki}
                     className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold font-mono ${
-                      k.icon === 'sys'
-                        ? 'bg-red-50 text-red-700 border border-red-200/70'
-                        : 'bg-neutral-100 text-neutral-700 border border-neutral-200/70'
+                      k.icon === 'op'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                        : k.icon === 'sys'
+                          ? 'bg-red-50 text-red-700 border border-red-200/70'
+                          : 'bg-neutral-100 text-neutral-700 border border-neutral-200/70'
                     }`}
                   >
+                    {k.icon === 'op' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />}
                     {k.icon === 'sys' && <Layers size={10} className="shrink-0" />}
                     {k.icon === 'mat' && <Cpu size={10} className="shrink-0 text-neutral-500" />}
                     {k.icon === 'fit' && <Ruler size={10} className="shrink-0 text-sky-600" />}

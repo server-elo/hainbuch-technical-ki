@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { X, Search, Sparkles, ExternalLink, ShoppingCart, Check } from 'lucide-react';
 import { T, type UiLang } from '../i18n';
 import { HAINBUCH_PRODUCTS, PRODUCT_CATEGORIES, type HainbuchProduct, type ProductCategory } from '../data/hainbuchCatalog';
@@ -6,6 +6,7 @@ import { HAINBUCH_PRODUCTS, PRODUCT_CATEGORIES, type HainbuchProduct, type Produ
 export default function ProductCatalogModal({
   isOpen,
   initialCategory = 'all',
+  focusProductId = null,
   onClose,
   onAskProduct,
   uiLang,
@@ -13,6 +14,7 @@ export default function ProductCatalogModal({
 }: {
   isOpen: boolean;
   initialCategory?: 'all' | 'new' | ProductCategory;
+  focusProductId?: string | null;
   onClose: () => void;
   onAskProduct: (prompt: string) => void;
   uiLang: UiLang;
@@ -20,10 +22,20 @@ export default function ProductCatalogModal({
 }) {
   const [cat, setCat] = useState<'all' | 'new' | ProductCategory>(initialCategory);
   const [query, setQuery] = useState('');
+  const cardRefs = useRef<Record<string, HTMLElement | null>>({});
 
   useEffect(() => {
-    if (isOpen) setCat(initialCategory);
-  }, [isOpen, initialCategory]);
+    if (!isOpen) return;
+    if (focusProductId) {
+      setCat('all');
+      setQuery('');
+      const tid = window.setTimeout(() => {
+        cardRefs.current[focusProductId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
+      return () => window.clearTimeout(tid);
+    }
+    setCat(initialCategory);
+  }, [isOpen, initialCategory, focusProductId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -139,7 +151,12 @@ export default function ProductCatalogModal({
               {filtered.map((p) => (
                 <article
                   key={p.id}
-                  className="bg-white rounded-2xl border border-neutral-200/90 hover:border-red-300 shadow-xs hover:shadow-md transition-all flex flex-col overflow-hidden group"
+                  ref={(el) => { cardRefs.current[p.id] = el; }}
+                  className={`bg-white rounded-2xl border transition-all flex flex-col overflow-hidden group ${
+                    focusProductId === p.id
+                      ? 'border-red-500 ring-2 ring-red-500/25 shadow-md'
+                      : 'border-neutral-200/90 hover:border-red-300 shadow-xs hover:shadow-md'
+                  }`}
                 >
                   {/* Visual Photo Stage */}
                   <div className="relative h-36 bg-gradient-to-b from-neutral-50 to-white border-b border-neutral-100 flex items-center justify-center p-3 overflow-hidden">

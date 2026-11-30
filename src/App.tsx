@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, Suspense } from 'react';
-import { ChevronDown, X, ExternalLink, AlertCircle } from 'lucide-react';
+import { X, ExternalLink, AlertCircle } from 'lucide-react';
 import type { ChatMessage } from './types';
-import WaitingPanel, { FactCarousel } from './components/WaitingPanel';
+import { FactCarousel } from './components/WaitingPanel';
 import type { SetupSheetData } from './components/SetupSheetModal';
 import { MachineProfile, PRESET_MACHINES } from './components/MachineSelector';
 import { convertFileToBase64, MAX_UPLOAD_BYTES } from './utils';
@@ -42,23 +42,18 @@ interface PreviewDoc {
 export default function App() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [selectedMachine, setSelectedMachine] = useState<MachineProfile>(PRESET_MACHINES[0]);
-  const [catalogMode, setCatalogMode] = useState<boolean>(() => {
-    try { return localStorage.getItem('hb-catalog-mode') !== '0'; } catch { return true; }
-  });
-
-  const toggleCatalogMode = () => {
-    setCatalogMode(v => {
-      try { localStorage.setItem('hb-catalog-mode', v ? '0' : '1'); } catch { /* ignore */ }
-      return !v;
-    });
-  };
 
   // Modals & UI state
   const [activeSetupSheet, setActiveSetupSheet] = useState<SetupSheetData | null>(null);
   const [showRoiModal, setShowRoiModal] = useState(false);
-  const [catalogModal, setCatalogModal] = useState<{ open: boolean; category: 'all' | 'new' | ProductCategory }>({
+  const [catalogModal, setCatalogModal] = useState<{
+    open: boolean;
+    category: 'all' | 'new' | ProductCategory;
+    focusProductId?: string | null;
+  }>({
     open: false,
     category: 'all',
+    focusProductId: null,
   });
   const [showFitCalc, setShowFitCalc] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<PreviewDoc | null>(null);
@@ -103,7 +98,6 @@ export default function App() {
     setShowAuth,
     showCountry,
     setShowCountry,
-    isAuth,
     handleAuthSaved,
     handleLogout: authLogout,
     handleDeleteAccount: authDeleteAccount,
@@ -118,8 +112,6 @@ export default function App() {
     isLoading,
     streamingText,
     pipeline,
-    showProgress,
-    setShowProgress,
     queuedMessages,
     setQueuedMessages,
     lastRequestRef,
@@ -129,7 +121,6 @@ export default function App() {
     resetChat: hookResetChat,
   } = useChatStream({
     selectedMachine,
-    catalogMode,
     profile,
     uiLang,
     t,
@@ -409,8 +400,6 @@ export default function App() {
           llmOnline={llmOnline}
           isEmpty={isEmpty}
           isLoading={isLoading}
-          catalogMode={catalogMode}
-          onToggleCatalogMode={toggleCatalogMode}
           selectedMachine={selectedMachine}
           onSelectMachine={setSelectedMachine}
           machineHint={machineHint}
@@ -424,47 +413,36 @@ export default function App() {
           onDeleteAccount={handleDeleteAccount}
           onResetChat={resetChat}
           onOpenRoiModal={() => setShowRoiModal(true)}
-          onOpenCatalog={() => setCatalogModal({ open: true, category: 'all' })}
+          onOpenCatalog={() => setCatalogModal({ open: true, category: 'all', focusProductId: null })}
           onOpenFitCalc={() => setShowFitCalc(true)}
         />
 
         {isLoading && pipeline && (
-          <div className="relative z-20 no-print">
-            <button
-              onClick={() => setShowProgress(s => !s)}
-              className="w-full text-left bg-white border-b border-neutral-200 hover:bg-neutral-50 transition-colors cursor-pointer"
-            >
-              <div className="h-0.5 bg-neutral-100 overflow-hidden">
-                <div
-                  className="h-full bg-red-600 transition-all duration-700 relative overflow-hidden progress-sheen"
-                  style={{
-                    width: `${
-                      {
-                        intent: 8,
-                        drawing: 18,
-                        'retrieval-material': 22,
-                        material: 38,
-                        'retrieval-catalog': 52,
-                        chat: 62,
-                        plan: 76,
-                        calc: 92,
-                      }[pipeline.stage] ?? 12
-                    }%`,
-                  }}
-                />
-              </div>
-              <div className="flex items-center justify-between px-4 py-1">
-                <span className="text-[10px] text-neutral-400 truncate">
-                  {pipeline.label || t.analyzing}
-                </span>
-                <ChevronDown size={11} className={`text-neutral-300 transition-transform shrink-0 ${showProgress ? 'rotate-180' : ''}`} />
-              </div>
-            </button>
-            {showProgress && (
-              <div className="absolute top-full left-0 right-0 bg-white border-b border-neutral-200 shadow-lg p-4 flex justify-center">
-                <WaitingPanel status={pipeline} lang={uiLang} />
-              </div>
-            )}
+          <div className="relative z-20 no-print bg-white border-b border-neutral-200">
+            <div className="h-0.5 bg-neutral-100 overflow-hidden">
+              <div
+                className="h-full bg-red-600 transition-all duration-700 relative overflow-hidden progress-sheen"
+                style={{
+                  width: `${
+                    {
+                      intent: 8,
+                      drawing: 18,
+                      'retrieval-material': 22,
+                      material: 38,
+                      'retrieval-catalog': 52,
+                      chat: 62,
+                      plan: 76,
+                      calc: 92,
+                    }[pipeline.stage] ?? 12
+                  }%`,
+                }}
+              />
+            </div>
+            <div className="flex items-center justify-between px-4 py-1">
+              <span className="text-[10px] text-neutral-400 truncate">
+                {pipeline.label || t.analyzing}
+              </span>
+            </div>
           </div>
         )}
 
@@ -494,7 +472,8 @@ export default function App() {
                 uiLang={uiLang}
                 onUploadClick={handleTriggerFile}
                 onPickExample={handlePickExample}
-                onOpenCatalog={(cat) => setCatalogModal({ open: true, category: cat || 'all' })}
+                onOpenCatalog={(cat) => setCatalogModal({ open: true, category: cat || 'all', focusProductId: null })}
+                onSelectProduct={(productId) => setCatalogModal({ open: true, category: 'all', focusProductId: productId })}
                 onQuickSubmit={(prompt) => { void executeSubmit(prompt, null); }}
               />
             )}
@@ -528,7 +507,6 @@ export default function App() {
         <ChatInputBar
           t={t}
           uiLang={uiLang}
-          isAuth={isAuth()}
           isLoading={isLoading}
           atBottom={atBottom}
           onScrollToBottom={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
@@ -543,7 +521,6 @@ export default function App() {
           onStopGeneration={stopGeneration}
           onAttachClick={handleTriggerFile}
           onPasteFile={acceptDrop}
-          onOpenAuth={() => setShowAuth(true)}
           dragging={dragging}
           setDragging={setDragging}
         />
@@ -566,7 +543,8 @@ export default function App() {
           <ProductCatalogModal
             isOpen={catalogModal.open}
             initialCategory={catalogModal.category}
-            onClose={() => setCatalogModal(prev => ({ ...prev, open: false }))}
+            focusProductId={catalogModal.focusProductId}
+            onClose={() => setCatalogModal(prev => ({ ...prev, open: false, focusProductId: null }))}
             onAskProduct={(prompt) => { void executeSubmit(prompt, null); }}
             uiLang={uiLang}
             t={t}

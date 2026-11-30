@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { T, type UiLang } from '../i18n';
-import { API_BASE } from '../config';
+import { apiFetch, refreshApiBase } from '../config';
 import { loadProfile, saveProfile, clearProfile, suggestedLangFor, type Profile } from '../lib/profile';
 import { logoutSession, deleteAccount } from '../lib/historyApi';
 
@@ -28,28 +28,36 @@ export function useProfileAuth(onResetChat?: () => void) {
 
   const isAuth = () => Boolean(profileRef.current.email || profileRef.current.token);
 
-  // Single deduplicated /api/status poll: provides both live online dot + geo-IP language
+  // Single deduplicated /api/status poll + auto-reconnect when phone tab returns to foreground
   useEffect(() => {
     let first = true;
-    const load = () =>
-      fetch(`${API_BASE}/api/status`)
-        .then(r => r.json())
-        .then(s => {
-          setLlmOnline(!!s.llmOnline);
-          if (!first) return;
-          first = false;
-          const cc = typeof s.country === 'string' ? s.country : '';
-          if (cc) setGeoCountry(cc);
-          let override = '';
-          try { override = loadProfile().uiLangOverride || ''; } catch { /* ignore */ }
-          if (override || !cc) return;
-          if (COUNTRY_LANG[cc]) setUiLang(COUNTRY_LANG[cc]);
-          else setUiLang('en');
-        })
-        .catch(() => { setLlmOnline(false); });
-    load();
-    const id = setInterval(load, 60000);
-    return () => clearInterval(id);
+    const load = async () => {
+      try {
+        await refreshApiBase();
+        const r = await apiFetch('/api/status');
+        const s = await r.json();
+        setLlmOnline(!!s.llmOnline);
+        if (!first) return;
+        first = false;
+        const cc = typeof s.country === 'string' ? s.country : '';
+        if (cc) setGeoCountry(cc);
+        let override = '';
+        try { override = loadProfile().uiLangOverride || ''; } catch { /* ignore */ }
+        if (override || !cc) return;
+        if (COUNTRY_LANG[cc]) setUiLang(COUNTRY_LANG[cc]);
+        else setUiLang('en');
+      } catch {
+        setLlmOnline(false);
+      }
+    };
+    void load();
+    const id = setInterval(() => { void load(); }, 60000);
+    const onVis = () => { if (document.visibilityState === 'visible') void load(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, []);
 
   // Sync uiLang with localStorage for apiHeaders
