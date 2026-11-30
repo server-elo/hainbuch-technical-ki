@@ -14,7 +14,7 @@ let histDb = null;
 try { histDb = require("../../lib/db.cjs"); } catch {}
 
 const LLM_URLS = (process.env.LLM_URLS || LLM_URL).split(",").map((s) => s.trim()).filter(Boolean);
-const FALLBACK_CHAIN = [MODEL_FALLBACK, "gemini-3.5-flash-lite", "gemini-4-argon-high", "gemini-3.1-flash-lite"].filter(Boolean);
+const FALLBACK_CHAIN = [MODEL_FALLBACK, "gemini-3-flash", "gemini-3.5-flash-lite", "gemini-4-argon-high"].filter(Boolean);
 const FIRST_TOKEN_TIMEOUT_MS = Number(process.env.LLM_FIRST_TOKEN_TIMEOUT_MS || 25000);
 const NON_STREAM_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS || 40000);
 
