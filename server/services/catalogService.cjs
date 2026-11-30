@@ -1,4 +1,5 @@
 // Catalog and knowledge base indexing and retrieval service
+// Includes domain synonym expansion and numeric clamping-diameter range matching.
 const fs = require("fs");
 const {
   KB_PATH,
@@ -41,12 +42,70 @@ const STOP = new Set(
   )
 );
 
-function retrieveKb(query, top = 8) {
-  const terms = query
+// Engineering domain synonym expansion for workholding retrieval
+const DOMAIN_SYNONYMS = [
+  [/innenspann|bohrung|spanndorn|dorn|mandrel|id\s*clamp/i, ["mando", "maxxos", "spanndorn"]],
+  [/außenspann|aussenspann|welle|stange|bolzen|spannzange|collet|od\s*clamp/i, ["spanntop", "toplus", "spannkopf"]],
+  [/sechskant|hex|schwerzerspan|hohe\s*haltekraft/i, ["toplus", "spanntop"]],
+  [/dünnwand|duennwand|thin[\s-]*wall|verzug|hülse|huelse|buchse|ring/i, ["spanntop", "inoflex", "toplus"]],
+  [/4[\s-]*backen|vierbacken|unrund|geometrie|asymmetr|guss|flansch|ausgleich/i, ["inoflex", "b-top"]],
+  [/fräs|fraes|stationär|stationaer|5[\s-]*achs|baz|schraubstock|kubisch|block|prismat/i, ["manok", "hydrok", "inoflex", "docklock"]],
+  [/nullpunkt|zero[\s-]*point|palette|roboter|automat/i, ["docklock", "centrotex"]],
+  [/schnellwechsel|rüstzeit|ruestzeit|wechsel|quick[\s-]*change/i, ["centrotex", "monteq", "spanntop"]],
+  [/handspann|konventionell|manuell/i, ["torok", "manok"]],
+  [/mess|spannkraftmess|prüf|pruef/i, ["testit"]],
+];
+
+function expandQueryTerms(query) {
+  const baseTerms = String(query || "")
     .toLowerCase()
     .replace(/[^\wäöüß\s-]/g, " ")
     .split(/\s+/)
-    .filter((t) => t.length > 2 && !STOP.has(t));
+    .filter((t) => t.length > 1 && !STOP.has(t));
+  const extra = [];
+  for (const [rx, syns] of DOMAIN_SYNONYMS) {
+    if (rx.test(query)) extra.push(...syns);
+  }
+  return [...new Set([...baseTerms, ...extra])];
+}
+
+/** Extract candidate workpiece clamping diameters (in mm) from free text. */
+function extractDiameters(query) {
+  const out = new Set();
+  const q = String(query || "");
+  const rx = /(?:[Øø]|durchmesser|bohrung|außen[\s-]*ø|innen[\s-]*ø|\bod\b|\bid\b)\s*[:=]?\s*(\d{1,3}(?:[.,]\d+)?)/gi;
+  let m;
+  while ((m = rx.exec(q)) !== null) {
+    const d = parseFloat(m[1].replace(",", "."));
+    if (d >= 2 && d <= 600) out.add(d);
+  }
+  const rxMm = /\b(\d{1,3}(?:[.,]\d+)?)\s*(?:mm\b)?\s*(?:H[5-9]|h[5-9]|g[5-7]|f[6-8]|k[4-7]|js[5-8])\b/g;
+  while ((m = rxMm.exec(q)) !== null) {
+    const d = parseFloat(m[1].replace(",", "."));
+    if (d >= 2 && d <= 600) out.add(d);
+  }
+  return [...out];
+}
+
+/** Parse numeric clamping diameter or range (e.g. "4 - 65" or "48") into [min, max]. */
+function parseDiaRange(val) {
+  if (!val) return null;
+  const s = String(val).replace(/,/g, ".");
+  const range = s.match(/(\d+(?:\.\d+)?)\s*[-–—bis]+\s*(\d+(?:\.\d+)?)/i);
+  if (range) {
+    const a = parseFloat(range[1]), b = parseFloat(range[2]);
+    if (Number.isFinite(a) && Number.isFinite(b) && b >= a) return [a, b];
+  }
+  const single = s.match(/(\d+(?:\.\d+)?)/);
+  if (single) {
+    const a = parseFloat(single[1]);
+    if (Number.isFinite(a) && a > 0) return [a, a];
+  }
+  return null;
+}
+
+function retrieveKb(query, top = 8) {
+  const terms = expandQueryTerms(query).filter((t) => t.length > 2);
   if (!terms.length) return [];
   const scored = KB.map((entry) => {
     let score = 0;
@@ -81,6 +140,7 @@ try {
       category: p.category || "",
       size: p.size || "",
       clampDiaMm: p.clampDiaMm || "",
+      clampRange: parseDiaRange(p.clampDiaMm || p.size),
       fits: p.fits || "",
       group: p.group || "",
       image: p.image || "",
@@ -93,14 +153,10 @@ try {
 
 const shopCache = new Map();
 function retrieveShop(query, top = 20) {
-  const terms = query
-    .toLowerCase()
-    .replace(/[^\wäöüß\s-]/g, " ")
-    .split(/\s+/)
-    .filter((t) => t.length > 1 && !STOP.has(t))
-    .slice(0, 12);
-  if (!terms.length) return [];
-  const cacheKey = terms.slice().sort().join("|") + "#" + top;
+  const terms = expandQueryTerms(query).slice(0, 16);
+  const dias = extractDiameters(query);
+  if (!terms.length && !dias.length) return [];
+  const cacheKey = terms.slice().sort().join("|") + "@" + dias.join(",") + "#" + top;
   const cached = shopCache.get(cacheKey);
   if (cached) return cached;
   const scored = SHOP.map((p) => {
@@ -108,6 +164,17 @@ function retrieveShop(query, top = 20) {
     for (const t of terms) {
       if (p.text.includes(t)) {
         score += (t === p.materialNo?.toLowerCase() || t === String(p.clampDiaMm) || t === `ø${p.clampDiaMm}`) ? 5 : 1;
+      }
+    }
+    // Numeric clamping diameter match: exact bore/collet size gets strong boost, containing range gets boost
+    if (dias.length && p.clampRange) {
+      const [lo, hi] = p.clampRange;
+      for (const d of dias) {
+        if (Math.abs(lo - d) <= 0.5 && Math.abs(hi - d) <= 0.5) {
+          score += 7; // exact clamping element diameter
+        } else if (d >= lo && d <= hi) {
+          score += 3; // diameter fits inside chuck/mandrel clamping range
+        }
       }
     }
     return { p, score };
@@ -217,6 +284,9 @@ module.exports = {
   CATALOG,
   SHOP,
   HERO,
+  expandQueryTerms,
+  extractDiameters,
+  parseDiaRange,
   retrieveKb,
   buildKbContext,
   retrieveShop,

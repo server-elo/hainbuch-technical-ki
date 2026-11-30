@@ -113,19 +113,31 @@ export const PRESET_MACHINES: MachineProfile[] = [
 const STORAGE_KEY = 'hainbuch_custom_machines';
 const TUTORIAL_DISMISSED_KEY = 'hainbuch_machine_tutorial_dismissed';
 
+import { T } from '../i18n';
+
 interface Props {
   selected: MachineProfile;
   onSelect: (m: MachineProfile) => void;
-  machineLabel?: string;
+  t?: (typeof T)[keyof typeof T];
 }
 
-export default function MachineSelector({ selected, onSelect, machineLabel = 'Maschine' }: Props) {
+export default function MachineSelector({ selected, onSelect, t }: Props) {
   const [open, setOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<'all' | 'lathe' | 'mill' | 'millturn'>('all');
   const [showAddForm, setShowAddForm] = useState(false);
   const [customMachines, setCustomMachines] = useState<MachineProfile[]>([]);
   const popoverRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+
+  const machineLabel = t?.machineLabel || 'Maschine';
+  const headerTitle = t?.machineHeader || 'Maschinen- & Spindelauswahl';
+  const headerSub = t?.machineSub || 'Automatische Anpassung von Flanschen & G-Code';
+  const customLabel = t?.customMachine || 'Eigene Maschine';
+  const catAll = t?.catAll || 'Alle';
+  const catLathe = t?.catLathe || 'Drehen';
+  const catMill = t?.catMill || 'Fräsen';
+  const catMillTurn = t?.catMillTurn || 'Dreh/Fräs';
+  const closeLabel = t?.close || 'Schließen';
 
   // Registration Form State
   const [formName, setFormName] = useState('');
@@ -242,7 +254,7 @@ export default function MachineSelector({ selected, onSelect, machineLabel = 'Ma
         aria-expanded={open}
         aria-haspopup="dialog"
         className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-neutral-50 border border-neutral-300 hover:border-red-600 shadow-sm hover:shadow transition-all group text-left h-9 cursor-pointer select-none"
-        title="CNC-Maschine & Spindelprofil konfigurieren"
+        title={headerTitle}
       >
         <div className="w-5 h-5 rounded-md bg-red-50 text-red-600 flex items-center justify-center font-bold text-xs shrink-0 group-hover:scale-110 transition-transform">
           <Disc size={13} />
@@ -251,7 +263,7 @@ export default function MachineSelector({ selected, onSelect, machineLabel = 'Ma
         <div className="min-w-0 pr-0.5">
           <div className="flex items-center gap-1">
             <span className="text-[9px] font-bold uppercase tracking-wider text-neutral-400 hidden xs:inline">{machineLabel}:</span>
-            <span className="text-[11px] font-bold text-neutral-900 truncate max-w-[80px] xs:max-w-[110px] sm:max-w-[140px]">
+            <span className="text-[11px] font-bold text-neutral-900 truncate max-w-[90px] xs:max-w-[120px] sm:max-w-[160px]">
               {selected.name.replace(/\s*\(.*\)/, '')}
             </span>
           </div>
@@ -260,66 +272,72 @@ export default function MachineSelector({ selected, onSelect, machineLabel = 'Ma
         <ChevronDown size={12} className={`text-neutral-400 group-hover:text-red-600 transition-transform shrink-0 ${open ? 'rotate-180' : ''}`} />
       </button>
 
-      {/* Pop-Up Dropdown Card */}
+      {/* Mobile backdrop + Responsive Popover Card */}
       {open && (
-        <div
-          ref={popoverRef}
-          role="dialog"
-          aria-label="Maschine wählen"
-          className="absolute left-0 top-full mt-2 w-96 max-w-[calc(100vw-1.5rem)] bg-white border border-neutral-200 rounded-2xl shadow-2xl z-50 overflow-hidden divide-y divide-neutral-100 text-neutral-800 animate-in fade-in zoom-in-95 duration-150 max-h-[75vh] flex flex-col"
-        >
-          {/* Header & Category Tabs */}
-          <div className="p-3.5 bg-neutral-50 border-b border-neutral-200 shrink-0">
-            <div className="flex items-center justify-between mb-2.5">
-              <div>
-                <h3 className="text-xs font-bold text-neutral-950 uppercase tracking-wider">Maschinen- & Spindelauswahl</h3>
-                <p className="text-[10px] text-neutral-500">Automatische Anpassung von Flanschen & G-Code</p>
+        <>
+          <div className="fixed inset-0 bg-black/30 z-40 sm:hidden" onClick={() => { setOpen(false); setShowAddForm(false); }} />
+          <div
+            ref={popoverRef}
+            role="dialog"
+            aria-label={headerTitle}
+            className="animate-fade-in fixed inset-x-3 top-24 sm:inset-auto sm:absolute sm:left-0 sm:top-full sm:mt-2 sm:w-96 bg-white border border-neutral-200 rounded-2xl shadow-2xl z-50 overflow-hidden divide-y divide-neutral-100 text-neutral-800 max-h-[75dvh] flex flex-col"
+          >
+            {/* Header & Category Tabs */}
+            <div className="p-3.5 bg-neutral-50 border-b border-neutral-200 shrink-0">
+              <div className="flex items-center justify-between mb-2.5 gap-2">
+                <div className="min-w-0">
+                  <h3 className="text-xs font-bold text-neutral-950 uppercase tracking-wider truncate">{headerTitle}</h3>
+                  <p className="text-[10px] text-neutral-500 truncate">{headerSub}</p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddForm(s => !s)}
+                    className="flex items-center gap-1 px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-[10px] font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
+                  >
+                    <Plus size={11} />
+                    <span>{customLabel}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setOpen(false); setShowAddForm(false); }}
+                    aria-label={closeLabel}
+                    className="p-1 text-neutral-400 hover:text-neutral-700 rounded-md hover:bg-neutral-200 transition-colors cursor-pointer"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setShowAddForm(s => !s)}
-                  className="flex items-center gap-1 px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-[10px] font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
-                >
-                  <Plus size={11} />
-                  <span>Eigene Maschine</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setOpen(false); setShowAddForm(false); }}
-                  aria-label="Schließen"
-                  className="p-1 text-neutral-400 hover:text-neutral-700 rounded-md hover:bg-neutral-200 transition-colors cursor-pointer"
-                >
-                  <X size={15} />
-                </button>
-              </div>
-            </div>
 
-            {/* 4 Category Tabs */}
+              {/* 4 Category Tabs */}
               <div className="grid grid-cols-4 gap-1 bg-neutral-200/70 p-1 rounded-lg text-[10px] font-bold text-center">
                 <button
+                  type="button"
                   onClick={() => { setActiveCategory('all'); setShowAddForm(false); }}
-                  className={`py-1 rounded-md transition-all ${activeCategory === 'all' && !showAddForm ? 'bg-white text-neutral-950 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}
+                  className={`py-1 rounded-md transition-all cursor-pointer ${activeCategory === 'all' && !showAddForm ? 'bg-white text-neutral-950 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}
                 >
-                  🌟 Alle / Univ.
+                  {catAll}
                 </button>
                 <button
+                  type="button"
                   onClick={() => { setActiveCategory('lathe'); setShowAddForm(false); }}
-                  className={`py-1 rounded-md transition-all ${activeCategory === 'lathe' && !showAddForm ? 'bg-white text-neutral-950 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}
+                  className={`py-1 rounded-md transition-all cursor-pointer ${activeCategory === 'lathe' && !showAddForm ? 'bg-white text-neutral-950 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}
                 >
-                  🔄 Drehen
+                  {catLathe}
                 </button>
                 <button
+                  type="button"
                   onClick={() => { setActiveCategory('mill'); setShowAddForm(false); }}
-                  className={`py-1 rounded-md transition-all ${activeCategory === 'mill' && !showAddForm ? 'bg-white text-neutral-950 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}
+                  className={`py-1 rounded-md transition-all cursor-pointer ${activeCategory === 'mill' && !showAddForm ? 'bg-white text-neutral-950 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}
                 >
-                  ⚙️ Fräsen
+                  {catMill}
                 </button>
                 <button
+                  type="button"
                   onClick={() => { setActiveCategory('millturn'); setShowAddForm(false); }}
-                  className={`py-1 rounded-md transition-all ${activeCategory === 'millturn' && !showAddForm ? 'bg-white text-neutral-950 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}
+                  className={`py-1 rounded-md transition-all cursor-pointer ${activeCategory === 'millturn' && !showAddForm ? 'bg-white text-neutral-950 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}
                 >
-                  🔀 Dreh/Fräs
+                  {catMillTurn}
                 </button>
               </div>
             </div>
@@ -515,6 +533,7 @@ export default function MachineSelector({ selected, onSelect, machineLabel = 'Ma
             )}
 
           </div>
+        </>
       )}
     </div>
   );

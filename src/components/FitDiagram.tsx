@@ -1,10 +1,11 @@
-import { motion } from 'motion/react';
 import type { FitSolution } from '../types';
 
 /** ISO 286 tolerance-field diagram (Toleranzfelder zur Nulllinie) rendered
  *  from code-computed fit data — the classic Tabellenbuch visualization. */
 export default function FitDiagram({ fit }: { fit: FitSolution }) {
-  const nominal = Math.round(fit.holeGu); // H-field: Gu == Nennmaß
+  // Parse nominal directly from designation (works for H and P/N bores alike)
+  const nomMatch = fit.designation.match(/(\d+(?:[.,]\d+)?)/);
+  const nominal = nomMatch ? parseFloat(nomMatch[1].replace(',', '.')) : Math.round(fit.holeGu);
   const devUm = (v: number) => Math.round((v - nominal) * 1000);
 
   const holeTop = devUm(fit.holeGo);
@@ -25,10 +26,10 @@ export default function FitDiagram({ fit }: { fit: FitSolution }) {
   const isClearance = fit.psh > 0 && fit.puh >= 0;
 
   return (
-    <div className="border border-neutral-200 rounded-lg p-4">
+    <div className="border border-neutral-200 rounded-lg p-4 bg-white animate-fade-in">
       <div className="flex items-center justify-between mb-2">
-        <h4 className="text-[11px] text-neutral-400 font-semibold uppercase tracking-wider">
-          Passung {fit.designation}
+        <h4 className="text-[11px] text-neutral-500 font-semibold uppercase tracking-wider">
+          ISO 286 · {fit.designation}
         </h4>
         <span
           className={`text-[10px] px-2 py-0.5 rounded-full font-medium border ${
@@ -43,18 +44,15 @@ export default function FitDiagram({ fit }: { fit: FitSolution }) {
         </span>
       </div>
       <div className="flex gap-4 flex-wrap sm:flex-nowrap">
-        <svg viewBox="0 0 240 190" className="w-full max-w-[260px]">
+        <svg viewBox="0 0 245 190" className="w-full max-w-[260px]">
           {/* Nulllinie */}
-          <line x1="8" y1={zero} x2="232" y2={zero} stroke="#a3a3a3" strokeWidth="1" strokeDasharray="4 3" />
+          <line x1="8" y1={zero} x2="236" y2={zero} stroke="#a3a3a3" strokeWidth="1" strokeDasharray="4 3" />
           <text x="10" y={zero - 4} fill="#737373" fontSize="8">
             Nulllinie (∅{nominal})
           </text>
 
           {/* Bohrung field */}
-          <motion.rect
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5 }}
+          <rect
             x="55"
             y={y(holeTop)}
             width="55"
@@ -67,18 +65,15 @@ export default function FitDiagram({ fit }: { fit: FitSolution }) {
           <text x="82" y={y(holeTop) - 5} fill="#0369a1" fontSize="9" textAnchor="middle" fontWeight="600">
             Bohrung
           </text>
-          <text x="115" y={y(holeTop) + 3} fill="#0369a1" fontSize="8">
-            +{holeTop} µm
+          <text x="114" y={y(holeTop) + 3} fill="#0369a1" fontSize="8">
+            {holeTop >= 0 ? '+' : ''}{holeTop} µm
           </text>
-          <text x="115" y={y(holeBot) + 3} fill="#0369a1" fontSize="8">
+          <text x="114" y={y(holeBot) + 3} fill="#0369a1" fontSize="8">
             {holeBot >= 0 ? '+' : ''}{holeBot} µm
           </text>
 
           {/* Welle field */}
-          <motion.rect
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, delay: 0.15 }}
+          <rect
             x="150"
             y={y(shaftTop)}
             width="55"

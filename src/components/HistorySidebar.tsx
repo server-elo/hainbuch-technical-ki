@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Search, Pencil, Trash2, MessageSquarePlus, Loader2, History } from 'lucide-react';
 import { T } from '../i18n';
 import type { HistoryItem } from '../lib/historyApi';
@@ -21,6 +21,13 @@ export default function HistorySidebar({ open, t, items, loading, activeId, onCl
   const [editing, setEditing] = useState<string | null>(null);
   const [editVal, setEditVal] = useState('');
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
   const list = items.filter((x) => !q || x.title.toLowerCase().includes(q.toLowerCase()));
@@ -102,12 +109,14 @@ export default function HistorySidebar({ open, t, items, loading, activeId, onCl
                   </button>
                   <button
                     onClick={() => { setEditing(x.id); setEditVal(x.title); }} title={t.rename}
-                    className="p-1.5 text-neutral-300 hover:text-neutral-600 opacity-0 group-hover:opacity-100 transition-all">
+                    aria-label={t.rename}
+                    className="p-1.5 text-neutral-400 hover:text-neutral-700 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 transition-all cursor-pointer">
                     <Pencil size={12} />
                   </button>
                   <button
                     onClick={() => setConfirmDel(x.id)} title={t.delete}
-                    className="p-1.5 text-neutral-300 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-all">
+                    aria-label={t.delete}
+                    className="p-1.5 text-neutral-400 hover:text-red-600 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 transition-all cursor-pointer">
                     <Trash2 size={12} />
                   </button>
                 </div>

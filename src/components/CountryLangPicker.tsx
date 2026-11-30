@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Globe, Check } from 'lucide-react';
 import type { UiLang } from '../i18n';
 import { T } from '../i18n';
@@ -18,6 +18,12 @@ export default function CountryLangPicker({ t, country, lang, onClose, onPick }:
   const [c, setC] = useState(country);
   const [l, setL] = useState<UiLang>(lang);
   const [q, setQ] = useState('');
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const pickCountry = (code: string) => {
     setC(code);

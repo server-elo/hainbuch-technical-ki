@@ -5,6 +5,8 @@ import { API_BASE, apiHeaders } from '../config';
 import type { MachineProfile } from '../components/MachineSelector';
 import type { Profile } from '../lib/profile';
 
+const DRAFT_KEY = 'hb-guest-draft-v1';
+
 /** Pipeline stages the i18n stage list covers (same order as t.stages). */
 export const STAGE_INDEX: Record<string, number> = {
   'retrieval-material': 0,
@@ -17,6 +19,32 @@ export const STAGE_INDEX: Record<string, number> = {
 export function stageLabelFor(stage: string, t: (typeof T)[keyof typeof T]): string {
   const idx = STAGE_INDEX[stage];
   return idx !== undefined ? t.stages[idx] : t.analyzing;
+}
+
+function loadDraftMessages(): ChatMessage[] {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    if (!raw) return [{ role: 'model', parts: [{ text: '' }] }];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 1) return parsed;
+  } catch { /* ignore */ }
+  return [{ role: 'model', parts: [{ text: '' }] }];
+}
+
+function saveDraftMessages(msgs: ChatMessage[]) {
+  try {
+    if (msgs.length <= 1) {
+      sessionStorage.removeItem(DRAFT_KEY);
+      return;
+    }
+    // Strip heavy base64 payloads & transient errors so sessionStorage stays fast & small
+    const compact = msgs.slice(-20).map((m) => ({
+      role: m.role,
+      parts: m.parts.map((p) => (p.text ? { text: p.text } : null)).filter(Boolean),
+      ...(m.analysis ? { analysis: m.analysis } : {}),
+    }));
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(compact));
+  } catch { /* storage quota or private mode */ }
 }
 
 export interface UseChatStreamOptions {
@@ -38,18 +66,19 @@ export function useChatStream({
   conversationId,
   setConversationId,
 }: UseChatStreamOptions) {
-  const [messages, setMessages] = useState<ChatMessage[]>([{
-    role: 'model',
-    parts: [{ text: '' }], // index 0 is always rendered from t.welcome
-  }]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => loadDraftMessages());
   const [isLoading, setIsLoading] = useState(false);
+  const [streamingText, setStreamingText] = useState('');
   const [pipeline, setPipeline] = useState<PipelineStatus | null>(null);
   const [showProgress, setShowProgress] = useState(false);
   const [queuedMessages, setQueuedMessages] = useState<{ text: string; file: File | null }[]>([]);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const messagesRef = useRef(messages);
-  useEffect(() => { messagesRef.current = messages; }, [messages]);
+  useEffect(() => {
+    messagesRef.current = messages;
+    saveDraftMessages(messages);
+  }, [messages]);
   const lastRequestRef = useRef<ChatMessage[] | null>(null);
 
   const stopGeneration = () => {
@@ -58,12 +87,14 @@ export function useChatStream({
       abortControllerRef.current = null;
     }
     setIsLoading(false);
+    setStreamingText('');
     setPipeline(null);
     setShowProgress(false);
   };
 
   const sendChat = async (newMessages: ChatMessage[], machineOverride?: MachineProfile) => {
     setIsLoading(true);
+    setStreamingText('');
     const controller = new AbortController();
     abortControllerRef.current = controller;
     setPipeline({ stage: 'intent', label: '', infos: [], log: [], startedAt: Date.now() });
@@ -73,6 +104,8 @@ export function useChatStream({
         .filter((msg, idx) => !(idx === 0 && msg.role === 'model'))
         .map(({ role, parts }) => ({ role, parts }));
 
+      const prevAnalysis = [...newMessages].reverse().find(m => m.role === 'model' && m.analysis)?.analysis;
+
       const response = await fetch(`${API_BASE}/api/chat`, {
         method: 'POST',
         headers: apiHeaders(),
@@ -80,6 +113,7 @@ export function useChatStream({
           messages: apiMessages,
           machine: machineOverride || selectedMachine,
           ...(catalogMode ? {} : { mode: 'raw' }),
+          ...(prevAnalysis ? { lastAnalysis: prevAnalysis } : {}),
           conversationId: conversationId || undefined,
           email: profile.email || undefined,
           country: profile.country || undefined,
@@ -101,6 +135,7 @@ export function useChatStream({
       let buf = '';
       let result: any = null;
       let errMsg: string | null = null;
+      let accStream = '';
 
       for (;;) {
         const { done, value } = await reader.read();
@@ -113,12 +148,13 @@ export function useChatStream({
           let ev: any;
           try { ev = JSON.parse(line); } catch { continue; }
           if (ev.type === 'status') {
-            const label = uiLang === 'de' ? ev.label : stageLabelFor(ev.stage, t);
+            const label = ev.label || stageLabelFor(ev.stage, t);
             setPipeline(p => p ? { ...p, stage: ev.stage, label, log: p.log[p.log.length - 1] === label ? p.log : [...p.log, label] } : p);
           } else if (ev.type === 'info') {
-            if (uiLang === 'de') {
-              setPipeline(p => p ? { ...p, infos: [...p.infos, ev.label], log: [...p.log, ev.label] } : p);
-            }
+            setPipeline(p => p ? { ...p, infos: [...p.infos, ev.label], log: [...p.log, ev.label] } : p);
+          } else if (ev.type === 'delta' && typeof ev.text === 'string') {
+            accStream += ev.text;
+            setStreamingText(accStream);
           } else if (ev.type === 'result') {
             result = ev.data;
           } else if (ev.type === 'error') {
@@ -153,7 +189,6 @@ export function useChatStream({
       }]);
     } catch (error: any) {
       if (error?.name === 'AbortError' || controller.signal.aborted) {
-        console.log('Chat generation cancelled by user.');
         return;
       }
       console.error('Chat API Error:', error);
@@ -167,6 +202,7 @@ export function useChatStream({
       }]);
     } finally {
       setIsLoading(false);
+      setStreamingText('');
       setPipeline(null);
       setShowProgress(false);
       abortControllerRef.current = null;
@@ -188,7 +224,10 @@ export function useChatStream({
     if (isLoading) stopGeneration();
     setQueuedMessages([]);
     setConversationId(null);
-    setMessages([{ role: 'model', parts: [{ text: '' }] }]);
+    const fresh: ChatMessage[] = [{ role: 'model', parts: [{ text: '' }] }];
+    messagesRef.current = fresh;
+    setMessages(fresh);
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
   };
 
   return {
@@ -196,6 +235,7 @@ export function useChatStream({
     setMessages,
     messagesRef,
     isLoading,
+    streamingText,
     pipeline,
     showProgress,
     setShowProgress,

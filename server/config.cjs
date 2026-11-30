@@ -5,8 +5,9 @@ require("dotenv").config();
 const ROOT_DIR = path.resolve(__dirname, "..");
 const PORT = Number(process.env.PORT || 3002);
 const LLM_URL = process.env.LLM_URL || "http://127.0.0.1:8317/v1/chat/completions";
-const MODEL_ID = process.env.MODEL_ID || "gemini-3.8-flash-medium";
-const MODEL_QA = process.env.MODEL_QA || "gemini-3.8-flash-medium";
+const MODEL_ID = process.env.MODEL_ID || "gemini-4-neon-xhigh";
+const MODEL_QA = process.env.MODEL_QA || MODEL_ID;
+const MODEL_FALLBACK = process.env.MODEL_FALLBACK || "gemini-3.8-flash-high";
 const APP_KEY = (process.env.APP_KEY || "").trim();
 const ADMIN_KEY = (process.env.ADMIN_KEY || "").trim();
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
@@ -14,6 +15,10 @@ const TRUST_LOOPBACK = process.env.TRUST_LOOPBACK === "1";
 const RATE_PER_HOUR = Number(process.env.RATE_MAX_PER_HOUR || 120);
 const RATE_PER_DAY = Number(process.env.RATE_MAX_PER_DAY || 800);
 const FEEDBACK_MAX_PER_HOUR = Number(process.env.FEEDBACK_MAX_PER_HOUR || 60);
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "https://hainbuchki.web.app,https://hainbuchki.firebaseapp.com")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 const KB_PATH = process.env.KB_PATH || path.join(ROOT_DIR, "data", "hainbuch_products.json");
 const IMG_PATH = process.env.IMG_PATH || path.join(ROOT_DIR, "hainbuch-images.json");
@@ -30,6 +35,7 @@ module.exports = {
   LLM_URL,
   MODEL_ID,
   MODEL_QA,
+  MODEL_FALLBACK,
   APP_KEY,
   ADMIN_KEY,
   BASE_URL,
@@ -37,6 +43,7 @@ module.exports = {
   RATE_PER_HOUR,
   RATE_PER_DAY,
   FEEDBACK_MAX_PER_HOUR,
+  ALLOWED_ORIGINS,
   KB_PATH,
   IMG_PATH,
   SHOP_DIR,

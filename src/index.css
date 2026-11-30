@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fonts.css";
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -486,12 +487,41 @@ body {
 .status-dot.online { animation: status-pulse 2.4s ease-out infinite; }
 
 /* ============================================
-   PRINT — hide chrome, keep the analysis
+   ANIMATIONS — pure CSS (0 KB JS runtime)
+   ============================================ */
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes slide-up-sm {
+  from { opacity: 0; transform: translateY(5px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in {
+  animation: fade-in 0.2s var(--ease-out) both;
+}
+.animate-slide-up {
+  animation: slide-up 0.24s var(--ease-out) both;
+}
+.animate-slide-up-sm {
+  animation: slide-up-sm 0.2s var(--ease-out) both;
+}
+
+/* ============================================
+   PRINT — hide chrome, isolate SetupSheet when open
    ============================================ */
 
 @media print {
-  .app-header, .composer, .no-print { display: none !important; }
+  .app-header, .composer, .composer-wrap, .no-print { display: none !important; }
   .message-bubble { border: none !important; box-shadow: none !important; max-width: 100% !important; }
+  /* When SetupSheet modal is open, hide background chat column completely */
+  .app-root.has-setup-sheet .chat-column { display: none !important; }
+  .app-root.has-setup-sheet { height: auto !important; overflow: visible !important; }
 }
 
 /* DIN A4 setup sheet: exact page size + keep brand colors in print/PDF */

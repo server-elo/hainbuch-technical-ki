@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import { CheckCircle2, Loader2, Circle } from 'lucide-react';
 import type { PipelineStatus } from '../types';
 import { FACTS_BY_LANG } from '../facts';
@@ -28,21 +27,13 @@ export function FactCarousel({ lang }: { lang: UiLang }) {
   const fact = FACTS[idx % FACTS.length];
   return (
     <div className="relative overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 p-4 min-h-[110px]">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={idx}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.35 }}
-        >
-          <span className="text-[10px] font-semibold uppercase tracking-widest text-red-600">
-            {fact.tag}
-          </span>
-          <p className="text-sm font-semibold text-neutral-900 mt-1 mb-1">{fact.title}</p>
-          <p className="text-xs text-neutral-500 leading-relaxed">{fact.text}</p>
-        </motion.div>
-      </AnimatePresence>
+      <div key={idx} className="animate-slide-up-sm">
+        <span className="text-[10px] font-semibold uppercase tracking-widest text-red-600">
+          {fact.tag}
+        </span>
+        <p className="text-sm font-semibold text-neutral-900 mt-1 mb-1">{fact.title}</p>
+        <p className="text-xs text-neutral-500 leading-relaxed">{fact.text}</p>
+      </div>
       <div className="absolute bottom-2.5 right-3 flex gap-1">
         {FACTS.map((_, i) => (
           <span

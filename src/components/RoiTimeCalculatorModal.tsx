@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { X, TrendingDown, Clock, Euro, CheckCircle2, AlertTriangle, ArrowRight, Zap, RefreshCw } from 'lucide-react';
 
+import { T } from '../i18n';
+
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   defaultBatchSize?: number;
+  t?: (typeof T)[keyof typeof T];
 }
 
-export default function RoiTimeCalculatorModal({ isOpen, onClose, defaultBatchSize = 250 }: Props) {
+export default function RoiTimeCalculatorModal({ isOpen, onClose, defaultBatchSize = 250, t }: Props) {
   const [batchSize, setBatchSize] = useState<number>(defaultBatchSize);
   const [machineType, setMachineType] = useState<'lathe' | 'mill'>('lathe');
   const [hourlyRate, setHourlyRate] = useState<number>(95);
@@ -21,6 +24,10 @@ export default function RoiTimeCalculatorModal({ isOpen, onClose, defaultBatchSi
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  const title = t?.roiTitle || 'Wirtschaftlichkeits- & Zeitrechner';
+  const sub = t?.roiSub || 'Richtwert-Vergleich: HAINBUCH Universal vs. konventionelle Spanntechnik';
+  const closeLbl = t?.close || 'Schließen';
 
   // Parameter Benchmarks
   const isLathe = machineType === 'lathe';
@@ -67,9 +74,9 @@ export default function RoiTimeCalculatorModal({ isOpen, onClose, defaultBatchSi
 
   return (
     <div
-      role="dialog" aria-modal="true" aria-label="Wirtschaftlichkeits- und Zeitrechner"
+      role="dialog" aria-modal="true" aria-label={title}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto">
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto animate-fade-in">
       <div className="bg-white text-neutral-900 w-full max-w-5xl rounded-2xl shadow-2xl border border-neutral-200 overflow-hidden flex flex-col my-auto max-h-[92dvh]">
         
         {/* Modal Header */}
@@ -79,11 +86,11 @@ export default function RoiTimeCalculatorModal({ isOpen, onClose, defaultBatchSi
               HB
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-bold tracking-tight text-neutral-950">Wirtschaftlichkeits- & Zeitrechner</h2>
-              <p className="text-[11px] sm:text-xs text-neutral-500 hidden xs:block">Direkter Spaltenvergleich: HAINBUCH Universal vs. Konventionelle Spanntechnik</p>
+              <h2 className="text-sm sm:text-base font-bold tracking-tight text-neutral-950">{title}</h2>
+              <p className="text-[11px] sm:text-xs text-neutral-500 hidden xs:block">{sub}</p>
             </div>
           </div>
-          <button onClick={onClose} aria-label="Schließen" className="p-1.5 text-neutral-400 hover:text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors">
+          <button onClick={onClose} aria-label={closeLbl} className="p-1.5 text-neutral-400 hover:text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors cursor-pointer">
             <X size={18} />
           </button>
         </div>
@@ -289,6 +296,10 @@ export default function RoiTimeCalculatorModal({ isOpen, onClose, defaultBatchSi
             </div>
 
           </div>
+
+          <p className="text-[11px] text-neutral-400 text-center">
+            {t?.roiNote || 'Praxis-Richtwerte (editierbar über Losgröße, Stundensatz & Teilewert).'}
+          </p>
 
         </div>
 

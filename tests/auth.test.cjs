@@ -93,4 +93,35 @@ describe("Auth & history ownership", () => {
     }
     assert.strictEqual(last, 429);
   });
+
+  test("logout revokes the session token server-side", async () => {
+    const reg = await call("POST", "/api/auth/sync", {
+      headers: { "cf-connecting-ip": "203.0.113.10" },
+      body: { email: "logout-user@example.com", password: "secret123", consentTerms: true },
+    });
+    assert.strictEqual(reg.status, 200);
+    const tok = reg.json.token;
+    assert.strictEqual((await call("GET", "/api/history", { headers: { Authorization: `Bearer ${tok}` } })).status, 200);
+    const out = await call("POST", "/api/auth/logout", { headers: { Authorization: `Bearer ${tok}` } });
+    assert.strictEqual(out.status, 200);
+    assert.strictEqual((await call("GET", "/api/history", { headers: { Authorization: `Bearer ${tok}` } })).status, 401);
+  });
+
+  test("DELETE /api/auth/account permanently removes user, session, and conversations (DSGVO)", async () => {
+    const reg = await call("POST", "/api/auth/sync", {
+      headers: { "cf-connecting-ip": "203.0.113.11" },
+      body: { email: "gdpr-delete@example.com", password: "secret123", consentTerms: true },
+    });
+    assert.strictEqual(reg.status, 200);
+    const tok = reg.json.token;
+    await call("POST", "/api/history", { headers: { Authorization: `Bearer ${tok}` }, body: { title: "Privat" } });
+    const del = await call("DELETE", "/api/auth/account", { headers: { Authorization: `Bearer ${tok}` } });
+    assert.strictEqual(del.status, 200);
+    assert.strictEqual((await call("GET", "/api/history", { headers: { Authorization: `Bearer ${tok}` } })).status, 401);
+    const loginAgain = await call("POST", "/api/auth/sync", {
+      headers: { "cf-connecting-ip": "203.0.113.11" },
+      body: { email: "gdpr-delete@example.com", password: "secret123", loginOnly: true },
+    });
+    assert.strictEqual(loginAgain.status, 404);
+  });
 });

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Mail, Lock, Eye, EyeOff, User as UserIcon, Globe, Loader2, LogIn, UserPlus } from 'lucide-react';
 import { T } from '../i18n';
 import { COUNTRIES } from '../lib/profile';
@@ -30,6 +30,12 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
   const [marketing, setMarketing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const switchMode = (m: 'login' | 'register') => {
     setMode(m);
@@ -125,7 +131,7 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
   const tab = (m: 'login' | 'register', label: string, Icon: typeof LogIn) => (
     <button
       type="button" onClick={() => switchMode(m)}
-      className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl transition-colors ${
+      className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer ${
         mode === m ? 'bg-red-600 text-white shadow-sm' : 'text-neutral-500 hover:text-neutral-800 hover:bg-neutral-100'
       }`}
     >
@@ -141,7 +147,7 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
     >
       <form
         onSubmit={submit}
-        className="bg-white text-neutral-900 w-full max-w-sm rounded-2xl shadow-2xl border border-neutral-200 p-5 sm:p-6"
+        className="bg-white text-neutral-900 w-full max-w-sm rounded-2xl shadow-2xl border border-neutral-200 p-5 sm:p-6 max-h-[90dvh] overflow-y-auto scroll-thin"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -153,14 +159,14 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label={t.cancel}
-            className="p-1.5 text-neutral-400 hover:text-neutral-700 rounded-lg hover:bg-neutral-100 transition-colors">
+            className="p-1.5 text-neutral-400 hover:text-neutral-700 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer">
             <X size={18} />
           </button>
         </div>
 
         <div className="mt-4 flex gap-1.5 p-1 bg-neutral-100 rounded-xl">
-          {tab('login', t.login || 'Anmelden', LogIn)}
-          {tab('register', t.register || 'Registrieren', UserPlus)}
+          {tab('login', t.login, LogIn)}
+          {tab('register', t.register, UserPlus)}
         </div>
 
         {mode === 'register' ? (
@@ -169,7 +175,7 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
               <span className="flex items-center gap-1.5 mb-1"><UserIcon size={12} /> {t.name}</span>
               <input
                 value={name} onChange={(e) => setName(e.target.value)} maxLength={80}
-                placeholder="Vorname Nachname" autoComplete="name"
+                placeholder={t.namePlaceholder} autoComplete="name"
                 className="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
               />
             </label>
@@ -178,23 +184,24 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
               <span className="flex items-center gap-1.5 mb-1"><Mail size={12} /> {t.email} *</span>
               <input
                 value={email} onChange={(e) => setEmail(e.target.value)} maxLength={160}
-                placeholder="name@firma.de" inputMode="email" autoComplete="email" required
+                placeholder="name@company.com" inputMode="email" autoComplete="email" required
                 className="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
               />
             </label>
 
             <label className="block mt-3 text-xs font-semibold text-neutral-600">
-              <span className="flex items-center gap-1.5 mb-1"><Lock size={12} /> Passwort *</span>
+              <span className="flex items-center gap-1.5 mb-1"><Lock size={12} /> {t.passwordLabel} *</span>
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password} onChange={(e) => setPassword(e.target.value)} maxLength={100}
-                  placeholder="Mindestens 6 Zeichen" autoComplete="new-password" required
+                  placeholder={t.passwordPlaceholderNew} autoComplete="new-password" required
                   className="w-full rounded-xl border border-neutral-300 px-3 py-2 pr-9 text-sm outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
                 />
                 <button
                   type="button" onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 transition-colors"
+                  aria-label={t.passwordLabel}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer"
                 >
                   {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
@@ -237,23 +244,24 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
               <span className="flex items-center gap-1.5 mb-1"><Mail size={12} /> {t.email} *</span>
               <input
                 value={email} onChange={(e) => setEmail(e.target.value)} maxLength={160}
-                placeholder="name@firma.de" inputMode="email" autoComplete="email" required
+                placeholder="name@company.com" inputMode="email" autoComplete="email" required
                 className="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
               />
             </label>
 
             <label className="block mt-3 text-xs font-semibold text-neutral-600">
-              <span className="flex items-center gap-1.5 mb-1"><Lock size={12} /> Passwort *</span>
+              <span className="flex items-center gap-1.5 mb-1"><Lock size={12} /> {t.passwordLabel} *</span>
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password} onChange={(e) => setPassword(e.target.value)} maxLength={100}
-                  placeholder="Ihr Passwort" autoComplete="current-password" required
+                  placeholder={t.passwordPlaceholderCur} autoComplete="current-password" required
                   className="w-full rounded-xl border border-neutral-300 px-3 py-2 pr-9 text-sm outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
                 />
                 <button
                   type="button" onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 transition-colors"
+                  aria-label={t.passwordLabel}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer"
                 >
                   {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
@@ -285,7 +293,7 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
                                   onClick={() => window.location.reload()}
                                   className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg shrink-0 cursor-pointer shadow-xs transition-colors"
                                 >
-                                  {t === T.de ? 'Neu laden' : 'Reload'}
+                                  {t.retry}
                                 </button>
                               </div>
                             )
@@ -298,7 +306,7 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
           className="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors shadow-sm cursor-pointer"
         >
           {busy && <Loader2 size={14} className="animate-spin" />}
-          {mode === 'login' ? (t.login || 'Anmelden') : (t.continueBtn || 'Registrieren')}
+          {mode === 'login' ? t.login : t.continueBtn}
         </button>
         {firebaseConfigured && (
           <>
@@ -325,7 +333,7 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
           type="button" onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
           className="mt-3 w-full text-center text-xs text-neutral-500 hover:text-red-600 transition-colors cursor-pointer"
         >
-          {mode === 'login' ? 'Noch kein Konto? Hier registrieren' : 'Bereits registriert? Hier anmelden'}
+          {mode === 'login' ? t.switchToRegister : t.switchToLogin}
         </button>
         <p className="mt-2 text-[10px] text-neutral-400 leading-relaxed text-center">{t.dataNote}</p>
       </form>
