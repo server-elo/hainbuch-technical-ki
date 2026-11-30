@@ -223,7 +223,27 @@ async function handleChat(req, res) {
       return /^(hi|hey|hello|hallo|guten\s*(tag|morgen|abend)?|moin|servus|grüezi|danke|thanks?|bitte|ok|okay|ja|nein|tschüss|bye|ciao)\b[.!?\s]*$/i.test(q);
     })();
 
+    // Hard server-side block for direct G-Code / NC-program requests
+    const isGcodeRequest = (() => {
+      if (hasImages || hasDxf) return false;
+      const q = (questionText || "").trim();
+      if (!q) return false;
+      return /\b(g[\s-]?code|gcode|nc[\s-]?programm|cnc[\s-]?programm|nc[\s-]?code|sinumerik[\s-]?code|heidenhain[\s-]?klartext|cycle\s*9[57]|slot1|g71|g76)\b/i.test(q);
+    })();
+
+    const stripGcodeBlocks = (txt) =>
+      String(txt || "").replace(/```(?:gcode|g-code|nc|cnc|sinumerik|heidenhain|fanuc|iso)[\s\S]*?```/gi, "").replace(/\n{3,}/g, "\n\n").trim();
+
     try {
+      if (isGcodeRequest) {
+        const gcodeRefusal = uiLang === "de"
+          ? "CNC-Programme bzw. **G-Code** werden hier allgemein nicht erstellt. Ich unterstütze Sie jedoch gerne vollständig bei der **HAINBUCH-Spannmittel-Auslegung**, der optimalen **Spann- & Bearbeitungsstrategie** (Drehen, Fräsen, 5-Achs), **Schnittdaten** und **ISO-286-Passungen**. Beschreiben Sie einfach Ihr Bauteil oder laden Sie eine Zeichnung hoch!"
+          : "CNC programs / **G-code** are generally not generated here. However, I am happy to help with **HAINBUCH workholding selection**, **clamping & machining strategy** (turning, milling, 5-axis), **cutting data**, and **ISO 286 fits**. Simply describe your workpiece or upload a drawing!";
+        const convIdRefusal = await persistChatTurn(req, parsed, questionText, gcodeRefusal, Date.now() - startTime, "guard", null);
+        emit(res, { type: "result", data: { message: gcodeRefusal, conversationId: convIdRefusal } });
+        return;
+      }
+
       if (isSmalltalk) {
         emit(res, { type: "status", stage: "chat", label: getStatusLabel("moment", uiLang) });
         const smalltalkSys = uiLang === "de"
@@ -415,7 +435,7 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
         console.warn("[fits] verifier failed:", e.message);
       }
 
-      const cleaned = cleanLaTeX(finalAnswer, BASE_URL);
+      const cleaned = stripGcodeBlocks(cleanLaTeX(finalAnswer, BASE_URL));
       const fitSolutions = extractFitSolutions(`${questionText}\n${drawingTranscript}\n${cleaned}`, 4);
       const analysisPayload = fitSolutions.length ? { fitSolutions } : null;
 

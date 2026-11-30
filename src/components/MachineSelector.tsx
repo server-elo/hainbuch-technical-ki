@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Cpu, ChevronDown, Check, Plus, Trash2, X, Save, Disc, Layers, ArrowRight, HelpCircle, Sparkles, Code2 } from 'lucide-react';
+import { Cpu, ChevronDown, Check, Plus, Trash2, X, Save, Disc, Layers, ArrowRight, HelpCircle, Sparkles } from 'lucide-react';
 
 export interface MachineProfile {
   id: string;
@@ -143,7 +143,6 @@ export default function MachineSelector({ selected, onSelect, t }: Props) {
   const [formName, setFormName] = useState('');
   const [formType, setFormType] = useState<'lathe' | 'mill' | 'millturn'>('lathe');
   const [formSpindle, setFormSpindle] = useState('Kurzkegel A2-6 (DIN 55026 / ISO 702-1)');
-  const [formControl, setFormControl] = useState('Siemens Sinumerik (840D / 828D / ONE)');
   const [formDrawtube, setFormDrawtube] = useState('');
   const [formTable, setFormTable] = useState('');
 
@@ -201,7 +200,6 @@ export default function MachineSelector({ selected, onSelect, t }: Props) {
       category: 'custom',
       type: formType,
       spindle: formSpindle.trim(),
-      control: formControl.trim(),
       drawtube: formType !== 'mill' ? formDrawtube.trim() : undefined,
       table: formType === 'mill' ? formTable.trim() : undefined,
       isCustom: true,
@@ -398,25 +396,6 @@ export default function MachineSelector({ selected, onSelect, t }: Props) {
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-[10px] text-neutral-600 block mb-1 font-bold uppercase tracking-wider flex items-center gap-1">
-                    <Code2 size={12} className="text-red-600" />
-                    CNC-Steuerung (optional)
-                  </label>
-                  <select
-                    value={formControl}
-                    onChange={e => setFormControl(e.target.value)}
-                    className="w-full bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs text-neutral-900 font-medium focus:outline-none focus:border-red-600 shadow-sm"
-                  >
-                    <option value="Siemens Sinumerik (840D / 828D / ONE)">Siemens Sinumerik (840D / 828D / ONE)</option>
-                    <option value="Heidenhain (TNC 640 / iTNC 530)">Heidenhain (TNC 640 / iTNC 530)</option>
-                    <option value="Fanuc">Fanuc</option>
-                    <option value="Mazak Mazatrol / Matrix">Mazak Mazatrol / Matrix</option>
-                    <option value="Haas CNC Control">Haas NextGen Control</option>
-                    <option value="Okuma OSP">Okuma OSP</option>
-                  </select>
-                </div>
-
                 {formType !== 'mill' ? (
                   <div>
                     <label className="text-[10px] text-neutral-600 block mb-1 font-bold uppercase tracking-wider">Zugrohr & Zylinder (optional)</label>
@@ -482,7 +461,7 @@ export default function MachineSelector({ selected, onSelect, t }: Props) {
                               <span className="text-[8px] px-1.5 py-0.2 bg-neutral-100 text-neutral-600 rounded font-mono">EIGENE</span>
                               {isSel && <span className="text-[8px] px-1.5 py-0.2 bg-red-600 text-white rounded font-mono font-bold">AKTIV</span>}
                             </div>
-                            <div className="text-[10px] text-neutral-500 font-mono mt-0.5">{m.spindle}{m.control ? ` | ${m.control}` : ''}</div>
+                            <div className="text-[10px] text-neutral-500 font-mono mt-0.5">{m.spindle}</div>
                           </div>
                           <div className="flex items-center gap-1">
                             {isSel && <Check size={16} className="text-red-600 shrink-0" />}
@@ -517,12 +496,6 @@ export default function MachineSelector({ selected, onSelect, t }: Props) {
                           {isSel && <span className="text-[8px] px-1.5 py-0.2 bg-red-600 text-white rounded font-mono font-bold">AKTIV</span>}
                         </div>
                         <div className="text-[10px] text-neutral-500 mt-0.5">{m.spindle}</div>
-                        {m.control && (
-                          <div className="text-[9px] text-neutral-400 font-mono mt-0.5 flex items-center gap-1">
-                            <Code2 size={10} className="text-red-500 shrink-0" />
-                            <span>{m.control}</span>
-                          </div>
-                        )}
                       </div>
                       {isSel && <Check size={16} className="text-red-600 shrink-0" />}
                     </div>
