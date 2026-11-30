@@ -1,6 +1,6 @@
 // Chat route handler (/api/chat) with real token streaming, DXF parsing,
 // progressive multi-stage status events, structured ISO 286 fitSolutions & 2-pass QA
-const { BASE_URL, MODEL_ID, MODEL_QA } = require("../config.cjs");
+const { BASE_URL, MODEL_ID, MODEL_QA, MODEL_FALLBACK } = require("../config.cjs");
 const {
   llmFetch,
   llmFetchStream,
@@ -231,7 +231,7 @@ async function handleChat(req, res) {
           : `You are the HAINBUCH Technical Advisor. Respond briefly and kindly in ${langInfo.name} (1-2 sentences): greet the user, introduce yourself as the HAINBUCH clamping technology advisor, and invite them to describe their workpiece or upload a technical drawing/tolerances. You MUST write strictly and exclusively in ${langInfo.name}. No operation plans, no tables, no sources.`;
 
         const { text: sRaw, model: fastModel } = await llmFetchStream({
-          model: MODEL_ID,
+          model: MODEL_FALLBACK || MODEL_ID,
           messages: [
             { role: "system", content: smalltalkSys },
             ...messages.slice(-4),
@@ -269,13 +269,13 @@ async function handleChat(req, res) {
         return;
       }
 
-      // Stage 1: Vision / DXF transcription
+      // Stage 1: Vision / DXF transcription (uses fast Flash OCR model so drawing uploads start streaming ~3x faster)
       let drawingTranscript = dxfSummaries.join("\n\n");
       if (hasImages) {
         emit(res, { type: "status", stage: "retrieval-material", label: getStatusLabel("transcribing", uiLang) });
         try {
           const tr = await llmFetch({
-            model: MODEL_ID,
+            model: MODEL_FALLBACK || MODEL_ID,
             messages: [
               { role: "system", content: "Du bist ein präziser Zeichnungs-Transkribierer. Lies das/die angehängte(n) Bild(er) oder PDF-Dokument(e) ZEICHENGETREU ab und liste ALLE sichtbaren technischen Angaben auf: Nennmaße mit Toleranzklassen und Abmaßen (z. B. Ø30 g6 -0,007/-0,020), Gewindebezeichnungen vollständig (z. B. M18x1,5 6g + Länge + Freistich), Form-/Lagetoleranzen MIT ihren Bezügen exakt wie dargestellt (z. B. Rundheit 0,003 |A — Bezüge niemals weglassen), Passfedernuten mit Norm, Oberflächen (Ra), Werkstoff, Härte, Losgröße, Zeichnungsnummer, Rev.-Stand. Erfinde NICHTS — Unleserliches als [unleserlich] markieren. Nüchterne Liste, keine Auslegung, keine Empfehlungen." },
               ...messages,
@@ -383,10 +383,10 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
         BASE_URL
       );
 
-      // Stage 4: Optional QA pass (for uploaded drawings/PDFs where dimensional audit adds maximum value)
-      // Text-only turns stream in a single fast pass + deterministic ISO 286 fit verification below.
+      // Stage 4: Optional 2nd-pass QA (opt-in via ENABLE_QA_PASS=1; off by default because
+      // gemini-4-hydrogen-xhigh(low) already reasons inline and deterministic ISO 286 verification runs in 1ms below)
       let finalAnswer = answer;
-      const needsQa = hasImages && answer.length > 400;
+      const needsQa = process.env.ENABLE_QA_PASS === "1" && hasImages && answer.length > 400;
 
       if (needsQa && !rawMode) {
         emit(res, { type: "status", stage: "calc", label: getStatusLabel("qa", uiLang) });
