@@ -17,7 +17,7 @@ export const T = {
     examplesLabel: 'Praxis-Beispiele & Auslegungen',
     examples: [
       'Dünnwandige Titan-Lagerhülse (3.7165): Außen-Ø 48 h6, Bohrung Ø 46 H7, Wandstärke 1,0 mm, Gewinde M14x1, Losgröße 250 Stk.',
-      'Getriebewelle 16MnCr5: Lagersitz Ø 35 h6, Passfedernut 8 P9 (DIN 6885), Querbohrung Ø 3,8 mm, 200 Stk. (Siemens CNC)',
+      'Getriebewelle 16MnCr5: Lagersitz Ø 35 h6, Passfedernut 8 P9 (DIN 6885), Querbohrung Ø 3,8 mm, 200 Stk.',
       'Hochdruck-Verteilerblock 1.4301: 60x60x135 mm, Hauptbohrung Ø 22 H7, Querpassung Ø 12 js6, 500 Stk.',
       'Drehmaschine mit Kurzkegel A2-6: Zeit- & Kostenersparnis bei Umrüstung von 3-Backenfutter auf HAINBUCH SPANNTOP?',
     ],
@@ -189,7 +189,7 @@ export const T = {
     examplesLabel: 'Shop-Floor Examples',
     examples: [
       'Thin-walled Titanium sleeve (Grade 5 / 3.7165): OD 48 h6, bore 46 H7, wall thickness 1.0 mm, thread M14x1, batch 250 pcs',
-      'Transmission shaft 16MnCr5: Bearing seat Ø 35 h6, keyway 8 P9 (DIN 6885), cross bore Ø 3.8 mm, 200 pcs (Siemens CNC)',
+      'Transmission shaft 16MnCr5: Bearing seat Ø 35 h6, keyway 8 P9 (DIN 6885), cross bore Ø 3.8 mm, 200 pcs',
       'High-pressure manifold block 1.4301: 60x60x135 mm, main bore Ø 22 H7, cross fit Ø 12 js6, 500 pcs',
       'CNC Lathe with A2-6 spindle: Time & cost savings upgrading from 3-jaw chuck to HAINBUCH SPANNTOP quick-change?',
     ],
