@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'motion/react';
 import { Upload, ArrowRight, Ruler, Cog, Wrench, Timer, Check } from 'lucide-react';
 import { T } from '../../i18n';
 import ColletMark from './ColletMark';
@@ -26,11 +25,8 @@ export function EmptyChatView({ t, onUploadClick, onPickExample }: EmptyChatView
   const features = (t.features || []).slice(0, 4);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-      className="w-full max-w-2xl mx-auto pt-2 pb-6 sm:pt-4 sm:pb-8 flex flex-col items-center text-center px-1 sm:px-4"
+    <div
+      className="animate-slide-up w-full max-w-2xl mx-auto pt-2 pb-6 sm:pt-4 sm:pb-8 flex flex-col items-center text-center px-1 sm:px-4"
     >
       {/* Hero */}
       <div className="hero-grid w-full flex flex-col items-center">
@@ -110,7 +106,7 @@ export function EmptyChatView({ t, onUploadClick, onPickExample }: EmptyChatView
           </div>
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }
 

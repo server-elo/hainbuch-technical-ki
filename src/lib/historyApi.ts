@@ -82,3 +82,22 @@ export async function deleteHist(id: string): Promise<boolean> {
     return false;
   }
 }
+
+/** Revoke current session token on the server (best-effort). */
+export async function logoutSession(): Promise<void> {
+  try {
+    await req('/api/auth/logout', { method: 'POST' });
+  } catch {
+    /* ignore if already offline or expired */
+  }
+}
+
+/** DSGVO Art. 17: permanently delete the authenticated user's account and history. */
+export async function deleteAccount(): Promise<boolean> {
+  try {
+    await req('/api/auth/account', { method: 'DELETE' });
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -1,5 +1,4 @@
 import React, { useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
   Send, FileText, Image as ImageIcon, Paperclip, X,
   Square, ListPlus, ShieldCheck, LogIn, ArrowDown
@@ -22,6 +21,7 @@ export interface ChatInputBarProps {
   onSubmit: (e: React.FormEvent) => void;
   onStopGeneration: () => void;
   onAttachClick: () => void;
+  onPasteFile?: (file: File) => void;
   onOpenAuth: () => void;
   dragging: boolean;
   setDragging: (d: boolean) => void;
@@ -29,7 +29,6 @@ export interface ChatInputBarProps {
 
 export function ChatInputBar({
   t,
-  uiLang,
   isAuth,
   isLoading,
   atBottom,
@@ -43,6 +42,7 @@ export function ChatInputBar({
   onSubmit,
   onStopGeneration,
   onAttachClick,
+  onPasteFile,
   onOpenAuth,
   dragging,
   setDragging,
@@ -57,22 +57,35 @@ export function ChatInputBar({
     el.style.height = `${el.scrollHeight}px`;
   }, [inputValue]);
 
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (!onPasteFile) return;
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.kind === 'file') {
+        const f = it.getAsFile();
+        if (f) {
+          e.preventDefault();
+          onPasteFile(f);
+          return;
+        }
+      }
+    }
+  };
+
   return (
-    <div className="composer-wrap relative px-3 sm:px-6 pt-3 sm:pt-4 bg-white border-t border-neutral-200 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-4">
-      <AnimatePresence>
-        {!atBottom && (
-          <motion.button
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
-            onClick={onScrollToBottom}
-            className="no-print absolute -top-11 left-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-white border border-neutral-200 shadow-md flex items-center justify-center text-neutral-500 hover:text-red-600 hover:border-red-300 transition-colors"
-            aria-label={t.scrollDown || '↓'}
-          >
-            <ArrowDown size={16} />
-          </motion.button>
-        )}
-      </AnimatePresence>
+    <div className="composer-wrap relative px-3 sm:px-6 pt-3 sm:pt-4 bg-white border-t border-neutral-200 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:pb-4">
+      {!atBottom && (
+        <button
+          type="button"
+          onClick={onScrollToBottom}
+          className="animate-fade-in no-print absolute -top-11 left-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-white border border-neutral-200 shadow-md flex items-center justify-center text-neutral-500 hover:text-red-600 hover:border-red-300 transition-colors cursor-pointer"
+          aria-label={t.scrollDown || '↓'}
+        >
+          <ArrowDown size={16} />
+        </button>
+      )}
 
       {queuedMessages.length > 0 && (
         <div className="measure mb-2 flex flex-col gap-1">
@@ -83,12 +96,12 @@ export function ChatInputBar({
             >
               <div className="flex items-center gap-2 truncate">
                 <span className="font-semibold text-red-600 shrink-0">#{idx + 1} {t.queuedLabel}:</span>
-                <span className="truncate text-neutral-800">{qm.text || qm.file?.name || 'Zeichnung'}</span>
+                <span className="truncate text-neutral-800">{qm.text || qm.file?.name || t.drawingDoc}</span>
               </div>
               <button
                 type="button"
                 onClick={() => onRemoveQueuedMessage(idx)}
-                className="text-neutral-400 hover:text-red-600 transition-colors ml-2 shrink-0 p-0.5 rounded"
+                className="text-neutral-400 hover:text-red-600 transition-colors ml-2 shrink-0 p-0.5 rounded cursor-pointer"
                 title={t.remove}
               >
                 <X size={13} />
@@ -101,7 +114,7 @@ export function ChatInputBar({
       {attachedFile && (
         <div className="measure mb-2 flex">
           <div className="flex items-center gap-2 px-3 py-1.5 bg-neutral-50 border border-neutral-200 rounded-lg text-xs text-neutral-600 w-fit max-w-full shadow-xs">
-            {/\.pdf$/i.test(attachedFile.name) || attachedFile.type === 'application/pdf' ? (
+            {/\.pdf$/i.test(attachedFile.name) || attachedFile.type === 'application/pdf' || /\.dxf$/i.test(attachedFile.name) ? (
               <FileText size={14} className="text-red-600 shrink-0" />
             ) : (
               <ImageIcon size={14} className="text-red-600 shrink-0" />
@@ -148,7 +161,8 @@ export function ChatInputBar({
         <button
           type="button"
           onClick={onAttachClick}
-          title={t.drawingAttached}
+          title={t.uploadCta}
+          aria-label={t.uploadCta}
           className={`flex items-center justify-center w-9 h-9 rounded-full transition-colors shrink-0 mb-0.5 cursor-pointer ${
             attachedFile ? 'text-red-600 bg-red-50' : 'text-neutral-400 hover:text-red-600 hover:bg-neutral-100'
           }`}
@@ -160,6 +174,7 @@ export function ChatInputBar({
           rows={1}
           value={inputValue}
           onChange={(e) => onInputChange(e.target.value)}
+          onPaste={handlePaste}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
@@ -197,24 +212,24 @@ export function ChatInputBar({
         </button>
       </form>
 
-      {/* Trust + legal footer + desktop shortcut hint */}
-      <div className="measure no-print mt-1.5 hidden sm:flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[10px] text-neutral-400">
-        <span className="inline-flex items-center gap-1">
+      {/* Trust + legal footer (accessible on both mobile & desktop for DE Impressum/Datenschutz compliance) */}
+      <div className="measure no-print mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[10px] text-neutral-400">
+        <span className="hidden sm:inline-flex items-center gap-1">
           <ShieldCheck size={10} className="shrink-0" />
           {t.trustLine}
         </span>
         <span className="hidden md:inline text-neutral-400/80">
           {t.enterHint}
         </span>
-        <span className="flex items-center gap-3">
+        <span className="flex items-center gap-3 mx-auto sm:mx-0">
           <a href="https://shop.hainbuch.com" target="_blank" rel="noopener noreferrer" className="hover:text-red-600 transition-colors">
             Shop
           </a>
           <a href="https://www.hainbuch.com/en/legal-notice/site-notice/" target="_blank" rel="noopener noreferrer" className="hover:text-red-600 transition-colors">
-            Impressum
+            {t.imprint}
           </a>
           <a href="https://shop.hainbuch.com/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-red-600 transition-colors">
-            Datenschutz
+            {t.privacy}
           </a>
         </span>
       </div>

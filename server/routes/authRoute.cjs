@@ -97,7 +97,43 @@ async function handleAuthSync(req, res) {
   }));
 }
 
+async function handleAuthLogout(req, res) {
+  if (APP_KEY && req.headers["x-app-key"] !== APP_KEY) {
+    res.writeHead(401, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ error: "unauthorized" }));
+  }
+  const h = req.headers || {};
+  const bearer = typeof h.authorization === "string" && h.authorization.startsWith("Bearer ")
+    ? h.authorization.slice(7).trim() : "";
+  if (bearer && histDb && histDb.ok() && histDb.revokeSession) {
+    histDb.revokeSession(bearer);
+  }
+  res.writeHead(200, { "Content-Type": "application/json" });
+  return res.end(JSON.stringify({ ok: true }));
+}
+
+async function handleAccountDelete(req, res) {
+  if (APP_KEY && req.headers["x-app-key"] !== APP_KEY) {
+    res.writeHead(401, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ error: "unauthorized" }));
+  }
+  if (!histDb || !histDb.ok()) {
+    res.writeHead(503, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ error: "history db disabled" }));
+  }
+  const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
+  if (!auth || !auth.uid) {
+    res.writeHead(401, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ error: "login required" }));
+  }
+  const ok = histDb.deleteUserAccount ? histDb.deleteUserAccount(auth.uid) : false;
+  res.writeHead(ok ? 200 : 404, { "Content-Type": "application/json" });
+  return res.end(JSON.stringify(ok ? { ok: true } : { error: "not found" }));
+}
+
 module.exports = {
   handleAuthSync,
+  handleAuthLogout,
+  handleAccountDelete,
   firebaseMode,
 };

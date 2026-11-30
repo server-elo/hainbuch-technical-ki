@@ -1,10 +1,11 @@
-// LLM Gateway and interaction service
+// LLM Gateway and interaction service (supports real SSE token streaming + async logging)
 const fs = require("fs");
 const path = require("path");
 const {
   LLM_URL,
   MODEL_ID,
   MODEL_QA,
+  MODEL_FALLBACK,
   ROOT_DIR,
   BASE_URL,
 } = require("../config.cjs");
@@ -13,7 +14,15 @@ let histDb = null;
 try { histDb = require("../../lib/db.cjs"); } catch {}
 
 const LLM_URLS = (process.env.LLM_URLS || LLM_URL).split(",").map((s) => s.trim()).filter(Boolean);
-const MODEL_FALLBACK = process.env.MODEL_FALLBACK || "gemini-3.1-flash-lite";
+const FALLBACK_CHAIN = [MODEL_FALLBACK, "gemini-3.8-flash-high", "gemini-3.1-flash-lite"].filter(Boolean);
+
+function modelOrderFor(requested) {
+  const out = [];
+  for (const m of [requested || MODEL_ID, ...FALLBACK_CHAIN]) {
+    if (m && !out.includes(m)) out.push(m);
+  }
+  return out;
+}
 
 function statLlm(kind, model, ms, usage, error) {
   try {
@@ -22,8 +31,7 @@ function statLlm(kind, model, ms, usage, error) {
 }
 
 async function llmFetch(payload, signal, kind) {
-  const models = [payload.model || MODEL_ID];
-  if (MODEL_FALLBACK && !models.includes(MODEL_FALLBACK)) models.push(MODEL_FALLBACK);
+  const models = modelOrderFor(payload.model);
   let lastErr = null;
   for (const m of models) {
     for (const u of LLM_URLS) {
@@ -33,7 +41,7 @@ async function llmFetch(payload, signal, kind) {
           const r = await fetch(u, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...payload, model: m }),
+            body: JSON.stringify({ ...payload, model: m, stream: false }),
             signal,
           });
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -44,6 +52,79 @@ async function llmFetch(payload, signal, kind) {
           lastErr = e;
           statLlm(kind, m, Date.now() - started, null, String((e && e.message) || e).slice(0, 120));
           if (e && e.name === "AbortError") throw e;
+          await new Promise((r) => setTimeout(r, 400 * (t + 1)));
+        }
+      }
+    }
+  }
+  throw lastErr;
+}
+
+/**
+ * Stream chat completions via OpenAI SSE format and invoke `onDelta(text)` as chunks arrive.
+ * Falls back cleanly across models/URLs before any chunk has been emitted, and also handles
+ * non-SSE JSON responses transparently if an upstream proxy ignores `stream: true`.
+ */
+async function llmFetchStream(payload, signal, kind, onDelta) {
+  const models = modelOrderFor(payload.model);
+  let lastErr = null;
+  for (const m of models) {
+    for (const u of LLM_URLS) {
+      for (let t = 0; t < 2; t++) {
+        const started = Date.now();
+        let emittedAny = false;
+        try {
+          const r = await fetch(u, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...payload, model: m, stream: true }),
+            signal,
+          });
+          if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
+          const ct = String(r.headers.get("content-type") || "").toLowerCase();
+          if (ct.includes("application/json") && !ct.includes("event-stream")) {
+            const j = await r.json();
+            const content = String(j.choices?.[0]?.message?.content || "");
+            if (content && onDelta) onDelta(content);
+            statLlm(kind, m, Date.now() - started, j.usage, null);
+            return { text: content, model: m, usage: j.usage || null };
+          }
+
+          const reader = r.body.getReader();
+          const decoder = new TextDecoder();
+          let buf = "";
+          let full = "";
+          let usage = null;
+
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buf += decoder.decode(value, { stream: true });
+            const lines = buf.split("\n");
+            buf = lines.pop() || "";
+            for (const rawLine of lines) {
+              const line = rawLine.trim();
+              if (!line || !line.startsWith("data:")) continue;
+              const data = line.slice(5).trim();
+              if (!data || data === "[DONE]") continue;
+              let ev;
+              try { ev = JSON.parse(data); } catch { continue; }
+              if (ev.usage) usage = ev.usage;
+              const delta = ev.choices?.[0]?.delta?.content ?? ev.choices?.[0]?.message?.content ?? "";
+              if (delta) {
+                emittedAny = true;
+                full += delta;
+                if (onDelta) onDelta(delta);
+              }
+            }
+          }
+          statLlm(kind, m, Date.now() - started, usage, null);
+          return { text: full, model: m, usage };
+        } catch (e) {
+          lastErr = e;
+          statLlm(kind, m, Date.now() - started, null, String((e && e.message) || e).slice(0, 120));
+          if (e && e.name === "AbortError") throw e;
+          if (emittedAny) throw e; // Never retry mid-stream after sending partial tokens
           await new Promise((r) => setTimeout(r, 400 * (t + 1)));
         }
       }
@@ -75,14 +156,15 @@ try {
 }
 
 function logChatInteraction(entry) {
-  try {
-    const today = new Date().toISOString().slice(0, 10);
-    const line = JSON.stringify({ ...entry, recordedAt: new Date().toISOString() }) + "\n";
-    fs.appendFileSync(path.join(LOGS_DIR, "chats.jsonl"), line, "utf8");
-    fs.appendFileSync(path.join(DAILY_LOGS_DIR, `${today}.jsonl`), line, "utf8");
-  } catch (err) {
+  const today = new Date().toISOString().slice(0, 10);
+  const line = JSON.stringify({ ...entry, recordedAt: new Date().toISOString() }) + "\n";
+  // Non-blocking async file append keeps the HTTP event loop responsive under load
+  fs.promises.appendFile(path.join(LOGS_DIR, "chats.jsonl"), line, "utf8").catch((err) => {
     console.error("Chat logging error:", err.message);
-  }
+  });
+  fs.promises.appendFile(path.join(DAILY_LOGS_DIR, `${today}.jsonl`), line, "utf8").catch((err) => {
+    console.error("Daily chat logging error:", err.message);
+  });
 }
 
 function readJsonBody(req, limit = 256 * 1024) {
@@ -173,6 +255,7 @@ module.exports = {
   MODEL_QA,
   MODEL_FALLBACK,
   llmFetch,
+  llmFetchStream,
   checkLlm,
   cleanLaTeX,
   redactMessages,

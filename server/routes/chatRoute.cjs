@@ -1,7 +1,9 @@
-// Chat route handler (/api/chat) with SSE streaming, fast-path smalltalk, vision transcript & 2-pass QA
+// Chat route handler (/api/chat) with real token streaming, DXF parsing,
+// progressive multi-stage status events, structured ISO 286 fitSolutions & 2-pass QA
 const { BASE_URL, MODEL_ID, MODEL_QA } = require("../config.cjs");
 const {
   llmFetch,
+  llmFetchStream,
   cleanLaTeX,
   redactMessages,
   logChatInteraction,
@@ -17,8 +19,10 @@ const {
 } = require("../services/goldStandardService.cjs");
 const {
   precomputeFits,
+  extractFitSolutions,
   verifyFitNumbers,
 } = require("../services/fitsService.cjs");
+const { parseDxfBase64 } = require("../services/dxfService.cjs");
 const {
   clientIp,
   hashIp,
@@ -30,7 +34,6 @@ const {
 } = require("../prompts/systemPrompt.cjs");
 const { RAW_PROMPT } = require("../prompts/rawPrompt.cjs");
 const { buildQaSystemPrompt } = require("../prompts/qaChecklist.cjs");
-const { firebaseMode } = require("./authRoute.cjs");
 
 let histDb = null;
 let histAuth = null;
@@ -44,7 +47,7 @@ function emit(res, obj) {
   } catch { /* client gone */ }
 }
 
-async function persistChatTurn(req, parsed, questionText, cleaned, durationMs, model) {
+async function persistChatTurn(req, parsed, questionText, cleaned, durationMs, model, analysis) {
   try {
     if (!histDb || !histDb.ok()) return null;
     // Only verified sessions get server-side history; guests are logged to
@@ -72,7 +75,14 @@ async function persistChatTurn(req, parsed, questionText, cleaned, durationMs, m
     }
     if (!convId) return null;
     histDb.addMessage({ conversationId: convId, role: "user", content: questionText });
-    histDb.addMessage({ conversationId: convId, role: "assistant", content: cleaned, model: model || MODEL_ID, durationMs });
+    histDb.addMessage({
+      conversationId: convId,
+      role: "assistant",
+      content: cleaned,
+      analysis: analysis || undefined,
+      model: model || MODEL_ID,
+      durationMs,
+    });
     return convId;
   } catch (e) {
     console.warn("[history] persist failed:", e.message);
@@ -110,17 +120,29 @@ async function handleChat(req, res) {
 
     let messages;
     let parsed;
+    const dxfSummaries = [];
     try {
       parsed = JSON.parse(body);
       if (!Array.isArray(parsed.messages) || parsed.messages.length === 0) throw new Error();
       messages = parsed.messages.slice(-20).map((m) => {
         const role = m.role === "model" ? "assistant" : m.role === "system" ? "user" : m.role;
         if (Array.isArray(m.parts)) {
-          const text = m.parts
+          const textParts = m.parts
             .map((p) => p.text || "")
-            .filter(Boolean)
-            .join("\n")
-            .slice(0, 20000);
+            .filter(Boolean);
+
+          // Parse DXF CAD files server-side so their geometry & dimensions reach the model
+          for (const p of m.parts) {
+            if (p.inlineData && p.inlineData.mimeType === "application/dxf") {
+              const dxf = parseDxfBase64(p.inlineData.data);
+              if (dxf && dxf.summary) {
+                dxfSummaries.push(dxf.summary);
+                textParts.push(dxf.summary);
+              }
+            }
+          }
+
+          const text = textParts.join("\n").slice(0, 20000);
           const attachments = m.parts
             .filter((p) => p.inlineData && (
               String(p.inlineData.mimeType || "").startsWith("image/") ||
@@ -179,47 +201,6 @@ async function handleChat(req, res) {
       )
       .join(" ");
 
-    const combinedQuery = `${questionText} ${allMessagesText}`.trim();
-    const context = buildKbContext(combinedQuery);
-    const shopHits = retrieveShop(combinedQuery);
-    let shopContext = "";
-    if (shopHits.length) {
-      const lines = shopHits.map(
-        (p) =>
-          `- ${p.title} | Mat-Nr: ${p.materialNo || "—"} | Größe: ${p.size || "—"}${p.clampDiaMm ? " | Spann-Ø: " + p.clampDiaMm + " mm" : ""}${p.fits ? " | Passend für: " + p.fits.replace(/\n/g, ", ") : ""}${p.image ? ` | Foto: ![${p.title}](${BASE_URL}/shop-img/${p.image})` : ""}`
-      );
-      shopContext = `\n\nKONKRETE HAINBUCH-SHOP-PRODUKTE MIT MAT-NUMMERN & FOTO ZU DIESER ANFRAGE (übernimm diese realen Artikelnummern in Stücklisten und Einrichteblatt):\n${lines.join("\n")}`;
-    }
-
-    const catalogHits = retrieveCatalog(combinedQuery);
-    const precomputed = precomputeFits(combinedQuery);
-    let fitsContext = precomputed;
-    let catalogContext = "";
-    if (catalogHits.length) {
-      const lines = catalogHits.map((p) => {
-        const hero = getHeroForProduct(p.name);
-        const img = hero ? ` | Foto: ![${p.name}](${BASE_URL}/hero-img/${hero})` : "";
-        return `- ${p.name}${p.fields ? " | Technische Daten: " + catalogText(p) : ""} | Materialnummern: ${(p.matnr || []).join(", ") || "—"}${img}`;
-      });
-      catalogContext = `\n\nHAINBUCH-KATALOG-PRODUKTE MIT OFFIZIELLEN TECHNISCHEN DATEN (maßgeblich – diese Werte in Tabellen übernehmen; Fotos direkt einbinden):\n${lines.join("\n")}`;
-    }
-
-    const machine = parsed?.machine;
-    let machineContext = "";
-    if (machine && machine.name) {
-      machineContext = `\n\nKUNDEN-MASCHINENPROFIL:\n- Ausgewählte Maschine: ${machine.name}\n- Spindelschnittstelle: ${machine.spindle || "Standard"}\n- CNC-Steuerung & G-Code Format: ${machine.control || "Siemens Sinumerik / ISO"}\n${machine.drawtube ? "- Zugrohranbindung: " + machine.drawtube + "\n" : ""}${machine.table ? "- Maschinentisch: " + machine.table + "\n" : ""}WICHTIG: Nutze diese Spindelschnittstelle für die Flansch- und Einrichteblatt-Auslegung und formatiere eventuelle CNC-Programm-Zyklen exakt für die angegebene Steuerung (${machine.control || "Siemens / ISO"})!\n`;
-    }
-
-    const goldContext = retrieveGoldStandards(combinedQuery);
-    const prevPlan = parsed?.lastAnalysis;
-    let followupContext = "";
-    if (prevPlan && typeof prevPlan === "object") {
-      try {
-        const s = JSON.stringify(prevPlan).slice(0, 2000);
-        if (s.length > 20) followupContext = `\n\nVORHERIGER ARBEITSPLAN (Folgefrage bezieht sich ggf. darauf):\n${s}`;
-      } catch {}
-    }
-
     const startTime = Date.now();
     const heartbeat = setInterval(() => emit(res, { type: "ping" }), 15000);
 
@@ -229,11 +210,12 @@ async function handleChat(req, res) {
     });
     const llmSignal = () => AbortSignal.any([AbortSignal.timeout(600000), aborter.signal]);
 
-    const hasImagesEarly = messages.some((m) => Array.isArray(m.content) && m.content.some((c) => c.type === "image_url"));
+    const hasImages = messages.some((m) => Array.isArray(m.content) && m.content.some((c) => c.type === "image_url"));
+    const hasDxf = dxfSummaries.length > 0;
 
     // Fast-path for smalltalk ("Hey", "Danke", ...)
     const isSmalltalk = (() => {
-      if (hasImagesEarly) return false;
+      if (hasImages || hasDxf) return false;
       const q = (questionText || "").trim();
       if (!q || q.length > 40) return false;
       if (/\d/.test(q)) return false;
@@ -248,13 +230,13 @@ async function handleChat(req, res) {
           ? "Du bist der HAINBUCH Technical Advisor. Antworte kurz und freundlich auf Deutsch (1-2 Sätze): begrüße, stelle dich als Spanntechnik-Berater vor und bitte um Werkstückdaten / Zeichnung / Toleranzen. Keine Arbeitspläne, keine Tabellen, keine Quellen."
           : `You are the HAINBUCH Technical Advisor. Respond briefly and kindly in ${langInfo.name} (1-2 sentences): greet the user, introduce yourself as the HAINBUCH clamping technology advisor, and invite them to describe their workpiece or upload a technical drawing/tolerances. You MUST write strictly and exclusively in ${langInfo.name}. No operation plans, no tables, no sources.`;
 
-        const { res: sj, model: fastModel } = await llmFetch({
+        const { text: sRaw, model: fastModel } = await llmFetchStream({
           model: MODEL_ID,
           messages: [
             { role: "system", content: smalltalkSys },
             ...messages.slice(-4),
           ],
-        }, llmSignal(), "fast");
+        }, llmSignal(), "fast", (delta) => emit(res, { type: "delta", text: delta }));
 
         const defaultWelcome = uiLang === "de"
           ? "Hallo! Ich bin der HAINBUCH Technical Advisor für Spanntechnik. Beschreiben Sie gern Ihr Werkstück oder laden Sie eine Zeichnung hoch!"
@@ -270,7 +252,7 @@ async function handleChat(req, res) {
                     ? "Merhaba! Bağlama teknolojisi için HAINBUCH Technical Advisor'ım. Lütfen parçanızı tarif edin veya teknik resim yükleyin!"
                     : "您好！我是 HAINBUCH 夹紧技术顾问。请描述您的工件或上传技术图纸！";
 
-        const sText = cleanLaTeX(sj.choices?.[0]?.message?.content ?? defaultWelcome, BASE_URL);
+        const sText = cleanLaTeX(sRaw || defaultWelcome, BASE_URL);
         logChatInteraction({
           ipHash: hashIp(clientIp(req)),
           country: req.headers["cf-ipcountry"] || null,
@@ -282,15 +264,15 @@ async function handleChat(req, res) {
           stage: "success",
           fastPath: true,
         });
-        const convIdFast = await persistChatTurn(req, parsed, questionText, sText, Date.now() - startTime, fastModel);
+        const convIdFast = await persistChatTurn(req, parsed, questionText, sText, Date.now() - startTime, fastModel, null);
         emit(res, { type: "result", data: { message: sText, conversationId: convIdFast } });
         return;
       }
 
-      const hasImages = messages.some((m) => Array.isArray(m.content) && m.content.some((c) => c.type === "image_url"));
-      let drawingTranscript = "";
+      // Stage 1: Vision / DXF transcription
+      let drawingTranscript = dxfSummaries.join("\n\n");
       if (hasImages) {
-        emit(res, { type: "status", stage: "chat", label: getStatusLabel("transcribing", uiLang) });
+        emit(res, { type: "status", stage: "retrieval-material", label: getStatusLabel("transcribing", uiLang) });
         try {
           const tr = await llmFetch({
             model: MODEL_ID,
@@ -299,31 +281,78 @@ async function handleChat(req, res) {
               ...messages,
             ],
           }, llmSignal(), "transcribe");
-          drawingTranscript = String(tr.res.choices?.[0]?.message?.content || "").slice(0, 4000);
-          if (drawingTranscript) {
-            const transcriptFits = precomputeFits(drawingTranscript);
-            if (transcriptFits) {
-              fitsContext += "\n" + transcriptFits;
-            }
+          const imgText = String(tr.res.choices?.[0]?.message?.content || "").slice(0, 4000);
+          if (imgText) {
+            drawingTranscript = drawingTranscript ? `${drawingTranscript}\n\n${imgText}` : imgText;
           }
         } catch { /* best-effort */ }
+      } else {
+        emit(res, { type: "status", stage: "retrieval-material", label: getStatusLabel("rag", uiLang) });
+      }
+
+      // Stage 2: Retrieval across KB, Shop, Catalog, Gold Standards & ISO 286 Fits
+      const combinedQuery = `${questionText} ${allMessagesText} ${drawingTranscript}`.trim();
+      emit(res, { type: "status", stage: "retrieval-catalog", label: getStatusLabel("searching", uiLang) });
+
+      const context = buildKbContext(combinedQuery);
+      const shopHits = retrieveShop(combinedQuery);
+      let shopContext = "";
+      if (shopHits.length) {
+        const lines = shopHits.map(
+          (p) =>
+            `- ${p.title} | Mat-Nr: ${p.materialNo || "—"} | Größe: ${p.size || "—"}${p.clampDiaMm ? " | Spann-Ø: " + p.clampDiaMm + " mm" : ""}${p.fits ? " | Passend für: " + p.fits.replace(/\n/g, ", ") : ""}${p.image ? ` | Foto: ![${p.title}](${BASE_URL}/shop-img/${p.image})` : ""}`
+        );
+        shopContext = `\n\nKONKRETE HAINBUCH-SHOP-PRODUKTE MIT MAT-NUMMERN & FOTO ZU DIESER ANFRAGE (übernimm diese realen Artikelnummern in Stücklisten und Einrichteblatt):\n${lines.join("\n")}`;
+      }
+
+      const catalogHits = retrieveCatalog(combinedQuery);
+      const fitsContext = precomputeFits(combinedQuery);
+      let catalogContext = "";
+      if (catalogHits.length) {
+        const lines = catalogHits.map((p) => {
+          const hero = getHeroForProduct(p.name);
+          const img = hero ? ` | Foto: ![${p.name}](${BASE_URL}/hero-img/${hero})` : "";
+          return `- ${p.name}${p.fields ? " | Technische Daten: " + catalogText(p) : ""} | Materialnummern: ${(p.matnr || []).join(", ") || "—"}${img}`;
+        });
+        catalogContext = `\n\nHAINBUCH-KATALOG-PRODUKTE MIT OFFIZIELLEN TECHNISCHEN DATEN (maßgeblich – diese Werte in Tabellen übernehmen; Fotos direkt einbinden):\n${lines.join("\n")}`;
+      }
+
+      if (catalogHits.length || shopHits.length) {
+        emit(res, { type: "info", label: `${catalogHits.length} Katalog- & ${shopHits.length} Shop-Treffer abgeglichen` });
+      }
+
+      const machine = parsed?.machine;
+      let machineContext = "";
+      if (machine && machine.name) {
+        machineContext = `\n\nKUNDEN-MASCHINENPROFIL:\n- Ausgewählte Maschine: ${machine.name}\n- Spindelschnittstelle: ${machine.spindle || "Standard"}\n- CNC-Steuerung & G-Code Format: ${machine.control || "Siemens Sinumerik / ISO"}\n${machine.drawtube ? "- Zugrohranbindung: " + machine.drawtube + "\n" : ""}${machine.table ? "- Maschinentisch: " + machine.table + "\n" : ""}WICHTIG: Nutze diese Spindelschnittstelle für die Flansch- und Einrichteblatt-Auslegung und formatiere eventuelle CNC-Programm-Zyklen exakt für die angegebene Steuerung (${machine.control || "Siemens / ISO"})!\n`;
+      }
+
+      const goldContext = retrieveGoldStandards(combinedQuery);
+      const prevPlan = parsed?.lastAnalysis;
+      let followupContext = "";
+      if (prevPlan && typeof prevPlan === "object") {
+        try {
+          const s = JSON.stringify(prevPlan).slice(0, 2000);
+          if (s.length > 20) followupContext = `\n\nVORHERIGER ARBEITSPLAN (Folgefrage bezieht sich ggf. darauf):\n${s}`;
+        } catch {}
       }
 
       const transcriptContext = drawingTranscript
-        ? `\n\nZEICHNUNGS-TRANSKRIPT (wörtlich abgelesen, VERBINDLICH für alle Zahlen — hat Vorrang vor jeder Normtabelle):\n${drawingTranscript}`
+        ? `\n\nZEICHNUNGS-TRANSKRIPT (wörtlich abgelesen / aus DXF extrahiert, VERBINDLICH für alle Zahlen — hat Vorrang vor jeder Normtabelle):\n${drawingTranscript}`
         : "";
 
       const rawMode = parsed?.mode === "raw";
       const tools = !rawMode && !hasImages ? [{ google_search: {} }] : undefined;
 
+      // Stage 3: Primary LLM Generation with real-time token streaming
       emit(res, {
         type: "status",
-        stage: "chat",
+        stage: "plan",
         label: hasImages
           ? getStatusLabel("drawing", uiLang)
           : rawMode
             ? getStatusLabel("raw", uiLang)
-            : getStatusLabel("searching", uiLang),
+            : getStatusLabel("draft", uiLang),
       });
 
       const langInstruction = uiLang === "de"
@@ -340,21 +369,23 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
         : SYSTEM_PROMPT_BODY.replace(/BASE_URL_PLACEHOLDER/g, BASE_URL) + machineContext + goldContext + followupContext + fitsContext + catalogContext + shopContext + context + transcriptContext)
         + langInstruction;
 
-      const { res: json, model: mainModel } = await llmFetch({
+      const { text: rawStreamText, model: mainModel } = await llmFetchStream({
         model: MODEL_ID,
         messages: [
           { role: "system", content: sysPrompt },
           ...messages,
         ],
         ...(tools ? { tools } : {}),
-      }, llmSignal(), rawMode ? "raw" : "main");
+      }, llmSignal(), rawMode ? "raw" : "main", (delta) => {
+        emit(res, { type: "delta", text: delta });
+      });
 
       const answer = cleanLaTeX(
-        json.choices?.[0]?.message?.content ??
-          "Es ist ein Fehler bei der Modellabfrage aufgetreten. Bitte versuche es erneut.",
+        rawStreamText || "Es ist ein Fehler bei der Modellabfrage aufgetreten. Bitte versuche es erneut.",
         BASE_URL
       );
 
+      // Stage 4: Optional QA & deterministic ISO 286 fit verification
       let finalAnswer = answer;
       const needsQa = answer.length > 400 && (
         answer.includes("OP 10") ||
@@ -370,14 +401,14 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
       );
 
       if (needsQa && !rawMode) {
-        emit(res, { type: "status", stage: "chat", label: getStatusLabel("qa", uiLang) });
+        emit(res, { type: "status", stage: "calc", label: getStatusLabel("qa", uiLang) });
         const qaSysPrompt = buildQaSystemPrompt(uiLang);
         try {
           const { res: qj } = await llmFetch({
             model: MODEL_QA,
             messages: [
               { role: "system", content: qaSysPrompt },
-              { role: "user", content: `NUTZERFRAGE:\n${questionText}\n\nVORBEBERECHNETE PASSUNGEN:\n${precomputed || "—"}\n\nKATALOG-KONTEXT:\n${catalogContext || "—"}\n\nSHOP-KONTEXT:\n${shopContext || "—"}\n\nZEICHNUNGS-TRANSKRIPT (verbindlich, wörtlich abgelesen):\n${drawingTranscript || "—"}\n\nENTWURF ZU PRÜFEN:\n${answer}` },
+              { role: "user", content: `NUTZERFRAGE:\n${questionText}\n\nVORBEBERECHNETE PASSUNGEN:\n${fitsContext || "—"}\n\nKATALOG-KONTEXT:\n${catalogContext || "—"}\n\nSHOP-KONTEXT:\n${shopContext || "—"}\n\nZEICHNUNGS-TRANSKRIPT (verbindlich, wörtlich abgelesen):\n${drawingTranscript || "—"}\n\nENTWURF ZU PRÜFEN:\n${answer}` },
             ],
             ...(tools ? { tools } : {}),
           }, llmSignal(), "qa");
@@ -398,6 +429,9 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
       }
 
       const cleaned = cleanLaTeX(finalAnswer, BASE_URL);
+      const fitSolutions = extractFitSolutions(`${questionText}\n${drawingTranscript}\n${cleaned}`, 4);
+      const analysisPayload = fitSolutions.length ? { fitSolutions } : null;
+
       const imagesCited = (cleaned.match(/!\[[^\]]*\]\(([^)]+)\)/g) || []);
       logChatInteraction({
         ipHash: hashIp(clientIp(req)),
@@ -409,8 +443,23 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
         durationMs: Date.now() - startTime,
         stage: "success",
       });
-      const convId = await persistChatTurn(req, parsed, questionText, cleaned, Date.now() - startTime, mainModel);
-      emit(res, { type: "result", data: { message: cleaned, conversationId: convId } });
+      const convId = await persistChatTurn(
+        req,
+        parsed,
+        questionText,
+        cleaned,
+        Date.now() - startTime,
+        mainModel,
+        analysisPayload
+      );
+      emit(res, {
+        type: "result",
+        data: {
+          message: cleaned,
+          conversationId: convId,
+          ...(fitSolutions.length ? { fitSolutions } : {}),
+        },
+      });
     } catch (e) {
       const aborted = aborter.signal.aborted;
       if (!aborted) {

@@ -1,11 +1,10 @@
 import React, { useState, useRef, useEffect, Suspense } from 'react';
-import { motion } from 'motion/react';
-import { ChevronDown, X, ExternalLink } from 'lucide-react';
+import { ChevronDown, X, ExternalLink, AlertCircle } from 'lucide-react';
 import type { ChatMessage } from './types';
 import WaitingPanel, { FactCarousel } from './components/WaitingPanel';
 import type { SetupSheetData } from './components/SetupSheetModal';
 import { MachineProfile, PRESET_MACHINES } from './components/MachineSelector';
-import { convertFileToBase64 } from './utils';
+import { convertFileToBase64, MAX_UPLOAD_BYTES } from './utils';
 
 // Custom hooks
 import { useProfileAuth } from './hooks/useProfileAuth';
@@ -20,6 +19,7 @@ import ChatMessageItem from './components/chat/ChatMessageItem';
 import ChatHeader from './components/chat/ChatHeader';
 import ChatInputBar from './components/chat/ChatInputBar';
 import EmptyChatView from './components/chat/EmptyChatView';
+import MessageText from './components/chat/MessageText';
 
 // Below-the-fold modals: split into chunks, loaded on demand
 const SetupSheetModal = React.lazy(() => import('./components/SetupSheetModal'));
@@ -27,6 +27,13 @@ const RoiTimeCalculatorModal = React.lazy(() => import('./components/RoiTimeCalc
 const AuthModal = React.lazy(() => import('./components/AuthModal'));
 const CountryLangPicker = React.lazy(() => import('./components/CountryLangPicker'));
 const HistorySidebar = React.lazy(() => import('./components/HistorySidebar'));
+
+interface PreviewDoc {
+  url: string;
+  type: 'image' | 'pdf';
+  name?: string;
+  revoke?: boolean;
+}
 
 export default function App() {
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -45,25 +52,43 @@ export default function App() {
   // Modals & UI state
   const [activeSetupSheet, setActiveSetupSheet] = useState<SetupSheetData | null>(null);
   const [showRoiModal, setShowRoiModal] = useState(false);
-  const [previewDoc, setPreviewDoc] = useState<{ url: string; type: 'image' | 'pdf'; name?: string } | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<PreviewDoc | null>(null);
   const [inputValue, setInputValue] = useState('');
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [dragging, setDragging] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 4500);
+  };
+
+  const closePreviewDoc = () => {
+    setPreviewDoc(prev => {
+      if (prev?.revoke && prev.url.startsWith('blob:')) {
+        try { URL.revokeObjectURL(prev.url); } catch { /* ignore */ }
+      }
+      return null;
+    });
+  };
 
   const handleTriggerFile = () => {
     fileInputRef.current?.click();
   };
 
-  // Profile and Auth
+  // Profile, Auth & shared online status
   const {
     profile,
     uiLang,
     geoCountry,
+    llmOnline,
     t,
     showAuth,
     setShowAuth,
@@ -72,6 +97,7 @@ export default function App() {
     isAuth,
     handleAuthSaved,
     handleLogout: authLogout,
+    handleDeleteAccount: authDeleteAccount,
     handleCountryPick,
   } = useProfileAuth(() => resetChat());
 
@@ -81,6 +107,7 @@ export default function App() {
     setMessages,
     messagesRef,
     isLoading,
+    streamingText,
     pipeline,
     showProgress,
     setShowProgress,
@@ -116,6 +143,15 @@ export default function App() {
     resetChat();
   };
 
+  const handleDeleteAccount = async () => {
+    const ok = await authDeleteAccount();
+    if (ok) {
+      setHistItems([]);
+      resetChat();
+    }
+    return ok;
+  };
+
   // History Manager
   const {
     showHistory,
@@ -133,6 +169,8 @@ export default function App() {
     conversationId,
     setConversationId,
     setMessages,
+    messagesRef,
+    onRestoreMachine: setSelectedMachine,
     stopGeneration,
     resetChat,
   });
@@ -149,17 +187,17 @@ export default function App() {
     setSelectedMachine,
   });
 
-  // Hotkey: Escape clears attachment or aborts generation
+  // Hotkey: Escape closes preview, clears attachment, or aborts generation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isLoading) {
+        if (previewDoc) {
+          closePreviewDoc();
+        } else if (isLoading) {
           e.preventDefault();
           stopGeneration();
         } else if (attachedFile) {
           setAttachedFile(null);
-        } else if (previewDoc) {
-          setPreviewDoc(null);
         }
       }
     };
@@ -170,9 +208,9 @@ export default function App() {
   // Auto-scroll (active conversation only, never scroll start screen away)
   useEffect(() => {
     if (!isEmpty && atBottom) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      messagesEndRef.current?.scrollIntoView({ behavior: streamingText ? 'auto' : 'smooth' });
     }
-  }, [messages, isLoading, atBottom, isEmpty]);
+  }, [messages, isLoading, streamingText, atBottom, isEmpty]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -185,7 +223,7 @@ export default function App() {
   }, []);
 
   // Title update
-  const answerCount = messages.filter(m => m.role === 'model' && (m.analysis || m.error)).length;
+  const answerCount = messages.filter(m => m.role === 'model' && (m.analysis || m.error || (m.parts[0]?.text?.length || 0) > 10)).length;
   useEffect(() => {
     document.title = answerCount > 0
       ? `(${answerCount}) HAINBUCH Technical Advisor`
@@ -216,12 +254,11 @@ export default function App() {
       try {
         const { base64, mimeType } = await convertFileToBase64(file);
         parts.push({ inlineData: { data: base64, mimeType } });
-        const defaultPrompt = uiLang === 'de'
-          ? 'Bitte analysiere diese technische Zeichnung vollständig: Geometrie, Maße, Toleranzen, Passungen nach ISO 286, Werkstoffempfehlung und passende HAINBUCH-Spannmittel.'
-          : 'Please analyze this technical drawing completely: geometry, dimensions, tolerances, ISO 286 fits, material recommendation, and suitable HAINBUCH workholding solutions.';
-        parts.push({ text: text.trim() || defaultPrompt });
-      } catch (err) {
+        parts.push({ text: text.trim() || t.drawingDefaultPrompt });
+      } catch (err: any) {
         console.error('File attach failed:', err);
+        showToast(err?.message === 'FILE_TOO_LARGE' ? t.uploadTooLarge : t.uploadFailed);
+        return;
       }
     } else if (text.trim()) {
       parts.push({ text: text.trim() });
@@ -261,6 +298,11 @@ export default function App() {
     await executeSubmit(text, file);
   };
 
+  const handleQuickFollowup = (prompt: string) => {
+    if (isLoading) return;
+    void executeSubmit(prompt, null);
+  };
+
   const onAuthSaved = (r: { email: string; displayName: string; country: string; token: string }) => {
     handleAuthSaved(r);
     void refreshHistList();
@@ -268,6 +310,10 @@ export default function App() {
 
   const acceptDrop = (f: File | undefined) => {
     if (!f) return;
+    if (f.size > MAX_UPLOAD_BYTES) {
+      showToast(t.uploadTooLarge);
+      return;
+    }
     const ext = '.' + (f.name.split('.').pop() || '').toLowerCase();
     if (
       f.type.startsWith('image/') ||
@@ -280,11 +326,22 @@ export default function App() {
       } else {
         setAttachedFile(f);
       }
+    } else {
+      showToast(t.uploadInvalid);
     }
   };
 
+  // Find index of the latest model response for follow-up chips
+  let lastModelIdx = -1;
+  for (let i = messages.length - 1; i > 0; i--) {
+    if (messages[i].role === 'model' && !messages[i].error) {
+      lastModelIdx = i;
+      break;
+    }
+  }
+
   return (
-    <div className="app-root h-[100dvh] bg-white text-neutral-800 flex flex-col overflow-hidden font-sans">
+    <div className={`app-root h-[100dvh] bg-white text-neutral-800 flex flex-col overflow-hidden font-sans ${activeSetupSheet ? 'has-setup-sheet' : ''}`}>
       {/* Hidden file input shared between EmptyChatView and ChatInputBar */}
       <input
         ref={fileInputRef}
@@ -297,6 +354,25 @@ export default function App() {
           e.target.value = '';
         }}
       />
+
+      {/* Toast notification for upload errors / feedback */}
+      {toastMsg && (
+        <div
+          role="alert"
+          className="animate-slide-up-sm fixed bottom-24 left-1/2 -translate-x-1/2 z-50 no-print flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-medium shadow-xl max-w-[90vw]"
+        >
+          <AlertCircle size={15} className="text-red-400 shrink-0" />
+          <span>{toastMsg}</span>
+          <button
+            type="button"
+            onClick={() => setToastMsg(null)}
+            aria-label={t.close}
+            className="text-neutral-400 hover:text-white ml-1 cursor-pointer"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
 
       <div
         className="chat-column w-full flex flex-col flex-1 min-h-0 mobile-chat relative"
@@ -319,6 +395,7 @@ export default function App() {
         <ChatHeader
           t={t}
           profile={profile}
+          llmOnline={llmOnline}
           isEmpty={isEmpty}
           isLoading={isLoading}
           catalogMode={catalogMode}
@@ -333,15 +410,16 @@ export default function App() {
           onOpenCountry={() => setShowCountry(true)}
           onOpenAuth={() => setShowAuth(true)}
           onLogout={handleLogout}
+          onDeleteAccount={handleDeleteAccount}
           onResetChat={resetChat}
           onOpenRoiModal={() => setShowRoiModal(true)}
         />
 
         {isLoading && pipeline && (
-          <div className="relative z-20">
+          <div className="relative z-20 no-print">
             <button
               onClick={() => setShowProgress(s => !s)}
-              className="w-full text-left bg-white border-b border-neutral-200 hover:bg-neutral-50 transition-colors"
+              className="w-full text-left bg-white border-b border-neutral-200 hover:bg-neutral-50 transition-colors cursor-pointer"
             >
               <div className="h-0.5 bg-neutral-100 overflow-hidden">
                 <div
@@ -349,15 +427,15 @@ export default function App() {
                   style={{
                     width: `${
                       {
-                        intent: 5,
-                        drawing: 12,
-                        chat: 55,
+                        intent: 8,
+                        drawing: 18,
                         'retrieval-material': 22,
-                        material: 40,
-                        'retrieval-catalog': 58,
-                        plan: 78,
-                        calc: 93,
-                      }[pipeline.stage] ?? 10
+                        material: 38,
+                        'retrieval-catalog': 52,
+                        chat: 62,
+                        plan: 76,
+                        calc: 92,
+                      }[pipeline.stage] ?? 12
                     }%`,
                   }}
                 />
@@ -385,12 +463,15 @@ export default function App() {
                   key={index}
                   msg={msg}
                   index={index}
+                  isLastModel={index === lastModelIdx}
+                  isLoading={isLoading}
                   t={t}
                   uiLang={uiLang}
                   conversationId={conversationId}
                   onRetryLast={retryLast}
                   onPreviewDoc={setPreviewDoc}
                   onOpenSetupSheet={setActiveSetupSheet}
+                  onQuickFollowup={handleQuickFollowup}
                 />
               ))}
 
@@ -403,15 +484,26 @@ export default function App() {
             )}
 
             {isLoading && pipeline && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-3">
-                <div className="hidden sm:flex w-8 h-8 rounded-full bg-red-600 items-center justify-center shrink-0 text-white">
+              <div className="animate-fade-in flex gap-3">
+                <div className="hidden sm:flex w-8 h-8 rounded-full bg-red-600 items-center justify-center shrink-0 text-white shadow-sm">
                   <ColletMark size={17} />
                 </div>
-                <div className="pt-2 flex-1 min-w-0 max-w-md space-y-3">
-                  <ThinkingIndicator pipeline={pipeline} fallback={t.waitTitle} />
-                  <FactCarousel lang={uiLang} />
-                </div>
-              </motion.div>
+                {streamingText ? (
+                  <div className="message-bubble model max-w-[92%] sm:max-w-[78%] rounded-2xl px-3.5 sm:px-4 py-3 space-y-2">
+                    <ThinkingIndicator pipeline={pipeline} fallback={t.waitTitle} />
+                    <MessageText
+                      text={streamingText}
+                      onPreviewImage={(url, name) => setPreviewDoc({ url, type: 'image', name })}
+                    />
+                    <span className="inline-block w-1.5 h-4 bg-red-600 animate-pulse align-middle rounded-xs" />
+                  </div>
+                ) : (
+                  <div className="pt-2 flex-1 min-w-0 max-w-md space-y-3">
+                    <ThinkingIndicator pipeline={pipeline} fallback={t.waitTitle} />
+                    <FactCarousel lang={uiLang} />
+                  </div>
+                )}
+              </div>
             )}
             <div ref={messagesEndRef} />
           </div>
@@ -433,6 +525,7 @@ export default function App() {
           onSubmit={handleSubmit}
           onStopGeneration={stopGeneration}
           onAttachClick={handleTriggerFile}
+          onPasteFile={acceptDrop}
           onOpenAuth={() => setShowAuth(true)}
           dragging={dragging}
           setDragging={setDragging}
@@ -441,13 +534,13 @@ export default function App() {
 
       {activeSetupSheet && (
         <Suspense fallback={null}>
-          <SetupSheetModal isOpen={!!activeSetupSheet} onClose={() => setActiveSetupSheet(null)} data={activeSetupSheet} />
+          <SetupSheetModal isOpen={!!activeSetupSheet} onClose={() => setActiveSetupSheet(null)} data={activeSetupSheet} t={t} />
         </Suspense>
       )}
 
       {showRoiModal && (
         <Suspense fallback={null}>
-          <RoiTimeCalculatorModal isOpen={showRoiModal} onClose={() => setShowRoiModal(false)} />
+          <RoiTimeCalculatorModal isOpen={showRoiModal} onClose={() => setShowRoiModal(false)} t={t} />
         </Suspense>
       )}
 
@@ -483,7 +576,7 @@ export default function App() {
       {previewDoc && (
         <div
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-fade-in"
-          onClick={() => setPreviewDoc(null)}
+          onClick={closePreviewDoc}
         >
           <div
             className="relative max-w-5xl w-full max-h-[90vh] flex flex-col items-center"
@@ -492,17 +585,17 @@ export default function App() {
             aria-label={previewDoc.name || (previewDoc.type === 'pdf' ? t.pdfDoc : t.drawingDoc)}
             onClick={e => e.stopPropagation()}
           >
-            <div className="w-full flex items-center justify-between mb-2">
+            <div className="w-full flex items-center justify-between mb-2 gap-2">
               <span className="text-xs text-white/70 font-medium truncate">
                 {previewDoc.name || (previewDoc.type === 'pdf' ? t.pdfDoc : t.drawingDoc)}
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 {previewDoc.type === 'pdf' && (
                   <a
                     href={previewDoc.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3 py-1 text-xs font-semibold text-white bg-white/15 hover:bg-white/25 rounded-lg transition-colors flex items-center gap-1.5"
+                    className="px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 sm:bg-white/15 sm:hover:bg-white/25 rounded-lg transition-colors flex items-center gap-1.5"
                   >
                     <span>{t.openNewTab}</span>
                     <ExternalLink size={12} />
@@ -510,7 +603,7 @@ export default function App() {
                 )}
                 <button
                   type="button"
-                  onClick={() => setPreviewDoc(null)}
+                  onClick={closePreviewDoc}
                   className="text-white/80 hover:text-white bg-white/10 hover:bg-white/20 rounded-full p-1.5 transition-colors cursor-pointer"
                   title={t.close}
                   aria-label={t.close}
@@ -526,11 +619,14 @@ export default function App() {
                 className="max-h-[85vh] max-w-full rounded-xl shadow-2xl object-contain bg-white border border-neutral-800"
               />
             ) : (
-              <iframe
-                src={previewDoc.url}
-                title={previewDoc.name || t.pdfDoc}
-                className="w-full h-[82vh] rounded-xl shadow-2xl bg-white border border-neutral-700"
-              />
+              <>
+                <p className="sm:hidden text-[11px] text-white/80 mb-2 text-center">{t.pdfMobileHint}</p>
+                <iframe
+                  src={previewDoc.url}
+                  title={previewDoc.name || t.pdfDoc}
+                  className="w-full h-[78vh] sm:h-[82vh] rounded-xl shadow-2xl bg-white border border-neutral-700"
+                />
+              </>
             )}
           </div>
         </div>

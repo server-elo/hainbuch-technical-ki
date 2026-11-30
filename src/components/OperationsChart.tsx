@@ -1,4 +1,3 @@
-import { motion } from 'motion/react';
 import type { ManufacturingOperation } from '../types';
 
 /** One colour per operationType in server/schemas.ts. */
@@ -29,7 +28,7 @@ export default function OperationsChart({ operations, title = 'Zeitverteilung' }
   const total = times.reduce((a, b) => a + b, 0);
 
   return (
-    <div className="border border-neutral-200 rounded-lg p-4">
+    <div className="border border-neutral-200 rounded-lg p-4 bg-white">
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
         <h4 className="text-[11px] text-neutral-400 font-semibold uppercase tracking-wider">
           {title}
@@ -54,12 +53,9 @@ export default function OperationsChart({ operations, title = 'Zeitverteilung' }
                 {op.stepName}
               </span>
               <div className="h-3.5 sm:h-4 bg-neutral-100 rounded overflow-hidden">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${pct}%` }}
-                  transition={{ duration: 0.6, delay: i * 0.08 }}
-                  className="h-full rounded"
-                  style={{ background: colorFor(op.operationType) }}
+                <div
+                  className="h-full rounded transition-all duration-500"
+                  style={{ width: `${pct}%`, background: colorFor(op.operationType) }}
                 />
               </div>
               <span className="text-[10px] sm:text-[11px] font-mono text-neutral-500 w-[4.5rem] sm:w-24 text-right">
