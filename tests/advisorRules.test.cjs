@@ -22,9 +22,9 @@ describe("HAINBUCH Technical Advisor Rules & Prompt Engineering", () => {
     assert.doesNotMatch(promptDe, /STRICT LANGUAGE REQUIREMENT:/);
   });
 
-  test("QA checklist allows asking for missing dimensions without fake OP 10/20", () => {
+  test("QA checklist forbids unsolicited OP 10/20 plans and allows asking for missing dimensions", () => {
     const qaPrompt = buildQaSystemPrompt("de");
-    assert.match(qaPrompt, /VOLLSTÄNDIGER ARBEITSPLAN & FOTOS NUR BEI VORLIEGENDEN MASSEN \/ ZEICHNUNGEN:/);
+    assert.match(qaPrompt, /KEINE OP 10 \/ OP 20 ARBEITSPLÄNE:/);
     assert.match(qaPrompt, /erfinde keine Maße!/);
   });
 
