@@ -21,9 +21,13 @@ import ChatInputBar from './components/chat/ChatInputBar';
 import EmptyChatView from './components/chat/EmptyChatView';
 import MessageText from './components/chat/MessageText';
 
+import type { ProductCategory } from './data/hainbuchCatalog';
+
 // Below-the-fold modals: split into chunks, loaded on demand
 const SetupSheetModal = React.lazy(() => import('./components/SetupSheetModal'));
 const RoiTimeCalculatorModal = React.lazy(() => import('./components/RoiTimeCalculatorModal'));
+const ProductCatalogModal = React.lazy(() => import('./components/ProductCatalogModal'));
+const FitCalculatorModal = React.lazy(() => import('./components/FitCalculatorModal'));
 const AuthModal = React.lazy(() => import('./components/AuthModal'));
 const CountryLangPicker = React.lazy(() => import('./components/CountryLangPicker'));
 const HistorySidebar = React.lazy(() => import('./components/HistorySidebar'));
@@ -52,6 +56,11 @@ export default function App() {
   // Modals & UI state
   const [activeSetupSheet, setActiveSetupSheet] = useState<SetupSheetData | null>(null);
   const [showRoiModal, setShowRoiModal] = useState(false);
+  const [catalogModal, setCatalogModal] = useState<{ open: boolean; category: 'all' | 'new' | ProductCategory }>({
+    open: false,
+    category: 'all',
+  });
+  const [showFitCalc, setShowFitCalc] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<PreviewDoc | null>(null);
   const [inputValue, setInputValue] = useState('');
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
@@ -191,6 +200,7 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (catalogModal.open || showFitCalc) return;
         if (previewDoc) {
           closePreviewDoc();
         } else if (isLoading) {
@@ -203,7 +213,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isLoading, attachedFile, previewDoc, stopGeneration]);
+  }, [isLoading, attachedFile, previewDoc, catalogModal.open, showFitCalc, stopGeneration]);
 
   // Auto-scroll (active conversation only, never scroll start screen away)
   useEffect(() => {
@@ -394,6 +404,7 @@ export default function App() {
 
         <ChatHeader
           t={t}
+          uiLang={uiLang}
           profile={profile}
           llmOnline={llmOnline}
           isEmpty={isEmpty}
@@ -413,6 +424,8 @@ export default function App() {
           onDeleteAccount={handleDeleteAccount}
           onResetChat={resetChat}
           onOpenRoiModal={() => setShowRoiModal(true)}
+          onOpenCatalog={() => setCatalogModal({ open: true, category: 'all' })}
+          onOpenFitCalc={() => setShowFitCalc(true)}
         />
 
         {isLoading && pipeline && (
@@ -478,8 +491,11 @@ export default function App() {
             {isEmpty && !isLoading && (
               <EmptyChatView
                 t={t}
+                uiLang={uiLang}
                 onUploadClick={handleTriggerFile}
                 onPickExample={handlePickExample}
+                onOpenCatalog={(cat) => setCatalogModal({ open: true, category: cat || 'all' })}
+                onQuickSubmit={(prompt) => { void executeSubmit(prompt, null); }}
               />
             )}
 
@@ -489,7 +505,7 @@ export default function App() {
                   <ColletMark size={17} />
                 </div>
                 {streamingText ? (
-                  <div className="message-bubble model max-w-[92%] sm:max-w-[78%] rounded-2xl px-3.5 sm:px-4 py-3 space-y-2">
+                  <div className="flex-1 min-w-0 bg-white border border-neutral-200/90 border-t-2 border-t-red-600 rounded-2xl px-4 sm:px-6 py-4 shadow-xs space-y-2.5">
                     <ThinkingIndicator pipeline={pipeline} fallback={t.waitTitle} />
                     <MessageText
                       text={streamingText}
@@ -520,6 +536,7 @@ export default function App() {
           onRemoveQueuedMessage={idx => setQueuedMessages(prev => prev.filter((_, i) => i !== idx))}
           attachedFile={attachedFile}
           onRemoveAttachedFile={() => setAttachedFile(null)}
+          onPreviewAttached={(url, name) => setPreviewDoc({ url, type: 'image', name, revoke: true })}
           inputValue={inputValue}
           onInputChange={setInputValue}
           onSubmit={handleSubmit}
@@ -541,6 +558,31 @@ export default function App() {
       {showRoiModal && (
         <Suspense fallback={null}>
           <RoiTimeCalculatorModal isOpen={showRoiModal} onClose={() => setShowRoiModal(false)} t={t} />
+        </Suspense>
+      )}
+
+      {catalogModal.open && (
+        <Suspense fallback={null}>
+          <ProductCatalogModal
+            isOpen={catalogModal.open}
+            initialCategory={catalogModal.category}
+            onClose={() => setCatalogModal(prev => ({ ...prev, open: false }))}
+            onAskProduct={(prompt) => { void executeSubmit(prompt, null); }}
+            uiLang={uiLang}
+            t={t}
+          />
+        </Suspense>
+      )}
+
+      {showFitCalc && (
+        <Suspense fallback={null}>
+          <FitCalculatorModal
+            isOpen={showFitCalc}
+            onClose={() => setShowFitCalc(false)}
+            onAskAdvisor={(prompt) => { void executeSubmit(prompt, null); }}
+            uiLang={uiLang}
+            t={t}
+          />
         </Suspense>
       )}
 

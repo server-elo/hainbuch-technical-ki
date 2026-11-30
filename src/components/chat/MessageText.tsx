@@ -1,9 +1,44 @@
 import React, { useState } from 'react';
-import { Copy, Check } from 'lucide-react';
+import { Copy, Check, ExternalLink, Maximize2 } from 'lucide-react';
 import { resolveImgUrl } from '../../utils';
+
+/** Lightweight CNC / G-Code syntax highlighting for Sinumerik, Fanuc & Heidenhain blocks. */
+function highlightGcodeLine(line: string, key: number): React.ReactNode {
+  // Split comment (;... or (...)) from code portion
+  const commentIdx = line.search(/;|\(/);
+  const codePart = commentIdx >= 0 ? line.slice(0, commentIdx) : line;
+  const commentPart = commentIdx >= 0 ? line.slice(commentIdx) : '';
+
+  const tokens = codePart.split(/(\b(?:G\d{1,3}(?:\.\d)?|M\d{1,3}|CYCLE\d+|N\d+|[XYZIJKRFSUTD][+-]?\d*(?:\.\d+)?)\b)/g);
+
+  return (
+    <div key={key} className="leading-relaxed">
+      {tokens.map((tok, i) => {
+        if (!tok) return null;
+        if (/^(?:G\d|CYCLE\d)/i.test(tok)) {
+          return <span key={i} className="text-amber-300 font-semibold">{tok}</span>;
+        }
+        if (/^M\d/i.test(tok)) {
+          return <span key={i} className="text-rose-400 font-semibold">{tok}</span>;
+        }
+        if (/^N\d/i.test(tok)) {
+          return <span key={i} className="text-neutral-500">{tok}</span>;
+        }
+        if (/^[XYZIJKRFSUTD][+-]?\d/i.test(tok)) {
+          return <span key={i} className="text-sky-300">{tok}</span>;
+        }
+        return <span key={i}>{tok}</span>;
+      })}
+      {commentPart && <span className="text-emerald-400/80 italic">{commentPart}</span>}
+    </div>
+  );
+}
 
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [copied, setCopied] = useState(false);
+  const isCnc = /^(gcode|nc|cnc|iso|sinumerik|heidenhain|fanuc)$/i.test(lang)
+    || /\b(G0[0123]|G7[016]|G9[067]|M0[3458]|CYCLE\d+)\b/.test(code);
+
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(code);
@@ -20,21 +55,96 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
+
   return (
-    <div className="my-2.5 overflow-hidden rounded-xl bg-neutral-900 text-neutral-100 border border-neutral-800 shadow-sm -mx-1 sm:mx-0">
-      <div className="flex items-center justify-between px-3 py-1.5 bg-neutral-800/80 border-b border-neutral-700/60 text-[10px] font-mono text-neutral-400">
-        <span className="uppercase tracking-wider">{lang || 'code'}</span>
+    <div className="my-3 overflow-hidden rounded-xl bg-neutral-950 text-neutral-100 border border-neutral-800 shadow-sm -mx-1 sm:mx-0">
+      <div className="flex items-center justify-between px-3 py-1.5 bg-neutral-900 border-b border-neutral-800 text-[10px] font-mono text-neutral-400">
+        <span className="uppercase tracking-wider flex items-center gap-1.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+          {lang || (isCnc ? 'CNC / G-Code' : 'code')}
+        </span>
         <button
           type="button"
           onClick={handleCopy}
-          className="flex items-center gap-1 text-neutral-300 hover:text-white transition-colors cursor-pointer px-1.5 py-0.5 rounded hover:bg-neutral-700/70"
+          className="flex items-center gap-1 text-neutral-300 hover:text-white transition-colors cursor-pointer px-2 py-0.5 rounded hover:bg-neutral-800"
         >
-          {copied ? <Check size={11} className="text-green-400" /> : <Copy size={11} />}
-          <span>{copied ? 'OK' : 'Copy'}</span>
+          {copied ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} />}
+          <span>{copied ? 'Kopiert' : 'Copy'}</span>
         </button>
       </div>
-      <div className="overflow-x-auto p-3 font-mono text-xs leading-relaxed scroll-thin">
-        <pre className="whitespace-pre">{code}</pre>
+      <div className="overflow-x-auto p-3 font-mono text-xs scroll-thin">
+        {isCnc ? (
+          <pre className="whitespace-pre">{code.split('\n').map(highlightGcodeLine)}</pre>
+        ) : (
+          <pre className="whitespace-pre leading-relaxed">{code}</pre>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Interactive HAINBUCH Product Spotlight Card for inline Markdown product photos. */
+function ProductSpotlightCard({
+  src,
+  alt,
+  onPreviewImage,
+}: {
+  src: string;
+  alt: string;
+  onPreviewImage?: (src: string, alt?: string) => void;
+}) {
+  const [hidden, setHidden] = useState(false);
+  if (hidden) return null;
+  const label = alt || 'HAINBUCH Spannmittel';
+  const shopUrl = `https://shop.hainbuch.com/search?q=${encodeURIComponent(label.replace(/HAINBUCH\s*/i, '').trim())}`;
+
+  return (
+    <div className="my-3 inline-flex flex-col sm:flex-row items-stretch sm:items-center gap-3 p-2.5 sm:p-3 rounded-2xl border border-neutral-200/90 bg-gradient-to-br from-white to-neutral-50/80 shadow-xs hover:shadow-md hover:border-red-200 transition-all max-w-md group">
+      <button
+        type="button"
+        onClick={() => onPreviewImage?.(src, label)}
+        className="relative w-full sm:w-32 h-28 sm:h-24 rounded-xl bg-white border border-neutral-100 flex items-center justify-center p-2 shrink-0 overflow-hidden cursor-zoom-in"
+      >
+        <img
+          src={src}
+          alt={label}
+          loading="lazy"
+          onError={() => setHidden(true)}
+          className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
+        />
+        <span className="absolute bottom-1.5 right-1.5 p-1 rounded-md bg-neutral-900/70 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+          <Maximize2 size={10} />
+        </span>
+      </button>
+      <div className="min-w-0 flex-1 flex flex-col justify-between gap-2 px-1">
+        <div>
+          <span className="text-[9px] font-black uppercase tracking-widest text-red-600 block">
+            HAINBUCH ORIGINAL
+          </span>
+          <span className="text-xs font-bold text-neutral-900 leading-snug line-clamp-2 block mt-0.5">
+            {label}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 no-print">
+          <a
+            href={shopUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold transition-colors shadow-2xs"
+          >
+            <span>Shop</span>
+            <ExternalLink size={10} />
+          </a>
+          {onPreviewImage && (
+            <button
+              type="button"
+              onClick={() => onPreviewImage(src, label)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-neutral-200 hover:border-neutral-400 text-neutral-600 text-[11px] font-medium transition-colors cursor-pointer"
+            >
+              Zoom
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -55,7 +165,6 @@ export function MessageText({
   onPreviewImage?: (src: string, alt?: string) => void;
 }) {
   const renderStyledText = (plain: string, keyPrefix: string): React.ReactNode[] => {
-    // Handle inline code (`...`), bold (**...**), and italic (*...*)
     const tokens = plain.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
     return tokens.map((tok, ti) => {
       if (tok.startsWith('`') && tok.endsWith('`') && tok.length > 2) {
@@ -86,7 +195,7 @@ export function MessageText({
     });
   };
 
-  const renderInline = (s: string): React.ReactNode[] => {
+  const renderInline = (s: string, insideTable = false): React.ReactNode[] => {
     const imgParts = s.split(/(!\[[^\]]*\]\([^)]+\))/g);
     const out: React.ReactNode[] = [];
     imgParts.forEach((chunk, ci) => {
@@ -96,17 +205,28 @@ export function MessageText({
         const imgSafe = /^(https?:\/\/|\/|data:image\/)/i.test(rawSrc);
         if (imgSafe) {
           const src = resolveImgUrl(rawSrc, img[1]);
-          out.push(
-            <img
-              key={`i${ci}`}
-              src={src}
-              alt={img[1]}
-              loading="lazy"
-              onClick={onPreviewImage ? () => onPreviewImage(src, img[1]) : undefined}
-              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-              className={`block max-h-56 w-auto rounded-lg border border-neutral-200 bg-white my-1.5 shadow-sm ${onPreviewImage ? 'cursor-zoom-in hover:border-red-300 transition-colors' : ''}`}
-            />
-          );
+          if (insideTable) {
+            out.push(
+              <img
+                key={`i${ci}`}
+                src={src}
+                alt={img[1]}
+                loading="lazy"
+                onClick={onPreviewImage ? () => onPreviewImage(src, img[1]) : undefined}
+                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                className="block max-h-20 w-auto rounded border border-neutral-200 bg-white my-0.5 cursor-zoom-in"
+              />
+            );
+          } else {
+            out.push(
+              <ProductSpotlightCard
+                key={`i${ci}`}
+                src={src}
+                alt={img[1]}
+                onPreviewImage={onPreviewImage}
+              />
+            );
+          }
         } else {
           out.push(<span key={`i${ci}`}>{img[1]}</span>);
         }
@@ -153,7 +273,7 @@ export function MessageText({
 
     // Horizontal rules (--- or ***)
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) {
-      blocks.push(<hr key={`hr${i}`} className="my-3 border-neutral-200" />);
+      blocks.push(<hr key={`hr${i}`} className="my-3.5 border-neutral-200/80" />);
       i++;
       continue;
     }
@@ -168,7 +288,7 @@ export function MessageText({
         i++;
       }
       if (i < lines.length && lines[i].trim().startsWith('```')) {
-        i++; // skip closing fence
+        i++;
       }
       blocks.push(<CodeBlock key={`c${i}`} lang={lang} code={codeLines.join('\n')} />);
       continue;
@@ -184,23 +304,23 @@ export function MessageText({
         i++;
       }
       blocks.push(
-        <div key={`t${i}`} className="overflow-x-auto my-3 -mx-1 sm:mx-0 rounded-xl border border-neutral-200/90 shadow-sm bg-white scroll-thin">
+        <div key={`t${i}`} className="overflow-x-auto my-3 -mx-1 sm:mx-0 rounded-xl border border-neutral-200/90 shadow-2xs bg-white scroll-thin">
           <table className="text-xs border-collapse w-full min-w-[460px]">
             <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-100/80">
+              <tr className="border-b border-neutral-200 bg-neutral-50">
                 {head.map((c, ci) => (
                   <th key={ci} className="px-3 py-2 text-left font-bold text-neutral-800 tracking-tight">
-                    {renderInline(c)}
+                    {renderInline(c, true)}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-200/70">
+            <tbody className="divide-y divide-neutral-200/60">
               {rows.map((r, ri) => (
-                <tr key={ri} className={ri % 2 === 1 ? 'bg-neutral-50/60 hover:bg-red-50/30 transition-colors' : 'hover:bg-red-50/30 transition-colors'}>
+                <tr key={ri} className={ri % 2 === 1 ? 'bg-neutral-50/50 hover:bg-red-50/25 transition-colors' : 'hover:bg-red-50/25 transition-colors'}>
                   {r.map((c, ci) => (
                     <td key={ci} className="px-3 py-2 align-top text-neutral-700">
-                      {renderInline(c)}
+                      {renderInline(c, true)}
                     </td>
                   ))}
                 </tr>
@@ -217,13 +337,14 @@ export function MessageText({
     if (hMatch) {
       const level = hMatch[1].length;
       const cls = level === 1
-        ? 'font-black text-neutral-950 mt-3 text-base tracking-tight'
+        ? 'font-black text-neutral-950 mt-3.5 text-base sm:text-[17px] tracking-tight'
         : level === 2
-          ? 'font-bold text-neutral-950 mt-3 text-[15px] tracking-tight border-b border-neutral-100 pb-1'
-          : 'font-bold text-neutral-900 mt-2.5 text-sm tracking-tight';
+          ? 'font-bold text-neutral-950 mt-4 text-[15px] tracking-tight border-b border-neutral-100 pb-1.5 flex items-center gap-2'
+          : 'font-bold text-neutral-900 mt-3 text-sm tracking-tight';
       blocks.push(
         <p key={`h${i}`} className={cls}>
-          {renderInline(hMatch[2])}
+          {level === 2 && <span className="w-1 h-4 rounded-full bg-red-600 shrink-0" />}
+          <span>{renderInline(hMatch[2])}</span>
         </p>
       );
       i++;
@@ -233,7 +354,7 @@ export function MessageText({
     // Blockquotes (> ...)
     if (t.startsWith('> ')) {
       blocks.push(
-        <blockquote key={`q${i}`} className="border-l-2 border-red-500 pl-3 py-0.5 my-1.5 text-neutral-600 bg-neutral-50/70 rounded-r">
+        <blockquote key={`q${i}`} className="border-l-2 border-red-500 pl-3 py-1 my-2 text-neutral-600 bg-neutral-50 rounded-r-lg">
           {renderInline(t.slice(2))}
         </blockquote>
       );

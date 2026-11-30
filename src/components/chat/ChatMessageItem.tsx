@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { User, FileText, Image as ImageIcon, Sparkles } from 'lucide-react';
+import { User, FileText, Image as ImageIcon, Sparkles, Cpu, Ruler, Wrench, Layers } from 'lucide-react';
 import type { ChatMessage } from '../../types';
 import { T, type UiLang } from '../../i18n';
 import { parseSetupSheetFromMarkdown } from '../../utils';
@@ -24,6 +24,28 @@ export interface ChatMessageItemProps {
   onQuickFollowup?: (prompt: string) => void;
 }
 
+/** Auto-extract 2–4 high-signal KPI badges from a technical dossier for instant scannability. */
+function extractKpiBadges(text: string): { icon: 'sys' | 'mat' | 'fit' | 'ops'; label: string }[] {
+  if (!text || text.length < 350) return [];
+  const badges: { icon: 'sys' | 'mat' | 'fit' | 'ops'; label: string }[] = [];
+
+  const sysMatch = text.match(/\b(TOPlus\s+(?:premium|IQ|AC|mini|Kombi)|SPANNTOP\s+(?:nova|mini)|MAXXOS\s+T21[12]|Microspanndorn|MANDO\s+(?:Adapt|G211|T21[12]|IQ)|InoFlex\s*(?:VD|VF|VT-S)?|B-teX|B-Top3?|MANOK\s*plus|HYDROK|TOROK|DockLock(?:\s+AC)?|centroteX(?:\s+(?:S4|S|M|AC))?)\b/i);
+  if (sysMatch) badges.push({ icon: 'sys', label: sysMatch[1] });
+
+  const matMatch = text.match(/\b(16MnCr5|42CrMo4|1\.4301|1\.4404|1\.4571|3\.7165|Ti6Al4V|C45|S355|AlMgSi1|EN AW-\d{4}|GG25|GGG50|4140|316L|304)\b/i);
+  if (matMatch) badges.push({ icon: 'mat', label: matMatch[1] });
+
+  const fitMatch = text.match(/[Øø]\s*(\d{1,3}(?:[.,]\d+)?\s*(?:H[5-9]|h[5-9]|g[5-7]|f[6-8]|k[4-7]|js[5-8])(?:\/[a-zA-Z]+\d)?)/);
+  if (fitMatch) badges.push({ icon: 'fit', label: `Ø ${fitMatch[1].trim()}` });
+
+  const hasOp10 = /\bOP\s*10\b/i.test(text);
+  const hasOp20 = /\bOP\s*20\b/i.test(text);
+  if (hasOp10 && hasOp20) badges.push({ icon: 'ops', label: 'OP 10 + OP 20' });
+  else if (hasOp10) badges.push({ icon: 'ops', label: 'OP 10' });
+
+  return badges.slice(0, 4);
+}
+
 export function ChatMessageItem({
   msg,
   index,
@@ -42,33 +64,120 @@ export function ChatMessageItem({
     [msg, index]
   );
 
-  // Only show the Setup Sheet button when the message actually contains an engineering plan
   const parsedSheet = useMemo(
     () => (fullText ? parseSetupSheetFromMarkdown(fullText) : null),
     [fullText]
   );
 
+  const kpis = useMemo(() => extractKpiBadges(fullText), [fullText]);
+  const isDossier = msg.role === 'model' && index > 0 && !msg.error && fullText.length > 350;
+
   const showFollowups = Boolean(
     isLastModel && !isLoading && !msg.error && onQuickFollowup && fullText.length > 350 && t.followups?.length
   );
 
+  // User messages stay right-aligned compact bubbles
+  if (msg.role === 'user') {
+    return (
+      <div className="animate-slide-up msg-group flex gap-3 flex-row-reverse">
+        <div className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center shrink-0 bg-neutral-100 text-neutral-700 border border-neutral-200 shadow-2xs">
+          <User size={15} />
+        </div>
+        <div className="message-bubble user max-w-[90%] sm:max-w-[75%] rounded-2xl px-3.5 sm:px-4 py-3">
+          {msg.parts.map((part, pIdx) => (
+            <div key={pIdx}>
+              {!!part.text && <MessageText text={part.text} />}
+              {part.inlineData && (
+                part.inlineData.mimeType.startsWith('image/') ? (
+                  <div className="mt-2.5 rounded-xl overflow-hidden border border-neutral-200/90 shadow-xs max-w-sm bg-white group">
+                    <img
+                      src={`data:${part.inlineData.mimeType};base64,${part.inlineData.data}`}
+                      alt={t.drawingDoc}
+                      className="w-full max-h-64 object-contain bg-neutral-50/60 cursor-pointer group-hover:scale-[1.01] transition-transform duration-200"
+                      onClick={() => onPreviewDoc({ url: `data:${part.inlineData!.mimeType};base64,${part.inlineData!.data}`, type: 'image', name: t.drawingDoc })}
+                    />
+                    <div
+                      className="px-3 py-1.5 bg-white border-t border-neutral-100 flex items-center justify-between text-xs text-neutral-600 cursor-pointer"
+                      onClick={() => onPreviewDoc({ url: `data:${part.inlineData!.mimeType};base64,${part.inlineData!.data}`, type: 'image', name: t.drawingDoc })}
+                    >
+                      <span className="flex items-center gap-1.5 font-medium text-neutral-700">
+                        <ImageIcon size={14} className="text-red-600 shrink-0" />
+                        {t.drawingAttached}
+                      </span>
+                      <span className="text-[11px] text-neutral-400 group-hover:text-red-600 transition-colors">
+                        {t.zoomLabel}
+                      </span>
+                    </div>
+                  </div>
+                ) : part.inlineData.mimeType === 'application/pdf' ? (
+                  <div
+                    onClick={() => {
+                      try {
+                        const byteCharacters = atob(part.inlineData!.data);
+                        const byteNumbers = new Array(byteCharacters.length);
+                        for (let i = 0; i < byteCharacters.length; i++) {
+                          byteNumbers[i] = byteCharacters.charCodeAt(i);
+                        }
+                        const byteArray = new Uint8Array(byteNumbers);
+                        const blob = new Blob([byteArray], { type: 'application/pdf' });
+                        const blobUrl = URL.createObjectURL(blob);
+                        onPreviewDoc({ url: blobUrl, type: 'pdf', name: t.pdfDoc, revoke: true });
+                      } catch (e) {
+                        console.error('Failed to open PDF:', e);
+                      }
+                    }}
+                    className="mt-2.5 p-3 bg-white hover:bg-neutral-50 rounded-xl flex items-center justify-between gap-3 border border-neutral-200/90 hover:border-red-300 shadow-xs max-w-sm cursor-pointer transition-all group"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                        <FileText size={18} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-neutral-800 truncate group-hover:text-red-600 transition-colors">
+                          {t.pdfAttached}
+                        </p>
+                        <p className="text-[10px] text-neutral-400 font-mono uppercase">
+                          {t.pdfDoc}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-1 text-[11px] font-semibold text-red-600 group-hover:bg-red-100 bg-red-50 rounded-lg transition-colors shrink-0">
+                      {t.previewLabel}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="mt-2.5 p-3 bg-white rounded-xl flex items-center gap-2.5 border border-neutral-200/90 shadow-xs max-w-sm">
+                    <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                      <FileText size={18} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-neutral-800 truncate">{t.drawingAttached}</p>
+                      <p className="text-[10px] text-neutral-400 font-mono uppercase">DXF CAD</p>
+                    </div>
+                  </div>
+                )
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // Model responses: open Engineering Dossier layout for full-width readability
   return (
-    <div
-      className={`animate-slide-up msg-group flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}
-    >
-      <div
-        className={`hidden sm:flex w-8 h-8 rounded-full items-center justify-center shrink-0 ${
-          msg.role === 'user'
-            ? 'bg-neutral-100 text-neutral-700 border border-neutral-200 shadow-sm'
-            : 'bg-red-600 text-white shadow-sm'
-        }`}
-      >
-        {msg.role === 'user' ? <User size={15} /> : <ColletMark size={17} />}
+    <div className="animate-slide-up msg-group flex gap-3 items-start">
+      <div className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center shrink-0 bg-red-600 text-white shadow-sm mt-0.5">
+        <ColletMark size={17} />
       </div>
       <div
-        className={`message-bubble ${msg.role === 'user' ? 'user' : 'model'} ${
-          msg.analysis ? 'max-w-full sm:max-w-[85%] flex-1' : 'max-w-[92%] sm:max-w-[78%]'
-        } rounded-2xl px-3.5 sm:px-4 py-3 ${msg.error ? '!border-red-200 !bg-red-50/60' : ''}`}
+        className={`flex-1 min-w-0 rounded-2xl transition-all ${
+          msg.error
+            ? 'border border-red-200 bg-red-50/60 px-4 py-3.5 max-w-2xl'
+            : isDossier
+              ? 'bg-white border border-neutral-200/80 border-t-2 border-t-red-600 shadow-xs px-4 sm:px-6 py-4 sm:py-5'
+              : 'bg-white border border-neutral-200/80 shadow-2xs px-4 py-3 max-w-2xl'
+        }`}
       >
         {msg.error ? (
           <ErrorBubble
@@ -79,96 +188,50 @@ export function ChatMessageItem({
           />
         ) : (
           <>
+            {/* Quick-glance KPI bar at top of engineering dossiers */}
+            {kpis.length > 0 && (
+              <div className="mb-3 pb-2.5 border-b border-neutral-100 flex flex-wrap items-center gap-1.5">
+                {kpis.map((k, ki) => (
+                  <span
+                    key={ki}
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold font-mono ${
+                      k.icon === 'sys'
+                        ? 'bg-red-50 text-red-700 border border-red-200/70'
+                        : 'bg-neutral-100 text-neutral-700 border border-neutral-200/70'
+                    }`}
+                  >
+                    {k.icon === 'sys' && <Layers size={10} className="shrink-0" />}
+                    {k.icon === 'mat' && <Cpu size={10} className="shrink-0 text-neutral-500" />}
+                    {k.icon === 'fit' && <Ruler size={10} className="shrink-0 text-sky-600" />}
+                    {k.icon === 'ops' && <Wrench size={10} className="shrink-0 text-neutral-500" />}
+                    <span>{k.label}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+
             {msg.parts.map((part, pIdx) => (
               <div key={pIdx}>
-                {(index === 0 && msg.role === 'model' ? true : !!part.text) && (
+                {(index === 0 ? true : !!part.text) && (
                   <MessageText
-                    text={index === 0 && msg.role === 'model' ? t.welcome : (part.text || '')}
+                    text={index === 0 ? t.welcome : (part.text || '')}
                     onPreviewImage={(url, name) => onPreviewDoc({ url, type: 'image', name })}
                   />
-                )}
-                {part.inlineData && (
-                  part.inlineData.mimeType.startsWith('image/') ? (
-                    <div className="mt-2.5 rounded-xl overflow-hidden border border-neutral-200/90 shadow-sm max-w-sm bg-white group">
-                      <img
-                        src={`data:${part.inlineData.mimeType};base64,${part.inlineData.data}`}
-                        alt={t.drawingDoc}
-                        className="w-full max-h-64 object-contain bg-neutral-50/60 cursor-pointer group-hover:scale-[1.01] transition-transform duration-200"
-                        onClick={() => onPreviewDoc({ url: `data:${part.inlineData!.mimeType};base64,${part.inlineData!.data}`, type: 'image', name: t.drawingDoc })}
-                      />
-                      <div
-                        className="px-3 py-1.5 bg-white border-t border-neutral-100 flex items-center justify-between text-xs text-neutral-600 cursor-pointer"
-                        onClick={() => onPreviewDoc({ url: `data:${part.inlineData!.mimeType};base64,${part.inlineData!.data}`, type: 'image', name: t.drawingDoc })}
-                      >
-                        <span className="flex items-center gap-1.5 font-medium text-neutral-700">
-                          <ImageIcon size={14} className="text-red-600 shrink-0" />
-                          {t.drawingAttached}
-                        </span>
-                        <span className="text-[11px] text-neutral-400 group-hover:text-red-600 transition-colors">
-                          {t.zoomLabel}
-                        </span>
-                      </div>
-                    </div>
-                  ) : part.inlineData.mimeType === 'application/pdf' ? (
-                    <div
-                      onClick={() => {
-                        try {
-                          const byteCharacters = atob(part.inlineData!.data);
-                          const byteNumbers = new Array(byteCharacters.length);
-                          for (let i = 0; i < byteCharacters.length; i++) {
-                            byteNumbers[i] = byteCharacters.charCodeAt(i);
-                          }
-                          const byteArray = new Uint8Array(byteNumbers);
-                          const blob = new Blob([byteArray], { type: 'application/pdf' });
-                          const blobUrl = URL.createObjectURL(blob);
-                          onPreviewDoc({ url: blobUrl, type: 'pdf', name: t.pdfDoc, revoke: true });
-                        } catch (e) {
-                          console.error('Failed to open PDF:', e);
-                        }
-                      }}
-                      className="mt-2.5 p-3 bg-white hover:bg-neutral-50 rounded-xl flex items-center justify-between gap-3 border border-neutral-200/90 hover:border-red-300 shadow-sm max-w-sm cursor-pointer transition-all group"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                          <FileText size={18} />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-neutral-800 truncate group-hover:text-red-600 transition-colors">
-                            {t.pdfAttached}
-                          </p>
-                          <p className="text-[10px] text-neutral-400 font-mono uppercase">
-                            {t.pdfDoc}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="px-2.5 py-1 text-[11px] font-semibold text-red-600 group-hover:bg-red-100 bg-red-50 rounded-lg transition-colors shrink-0">
-                        {t.previewLabel}
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="mt-2.5 p-3 bg-white rounded-xl flex items-center gap-2.5 border border-neutral-200/90 shadow-sm max-w-sm">
-                      <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0">
-                        <FileText size={18} />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-neutral-800 truncate">{t.drawingAttached}</p>
-                        <p className="text-[10px] text-neutral-400 font-mono uppercase">DXF CAD</p>
-                      </div>
-                    </div>
-                  )
                 )}
               </div>
             ))}
           </>
         )}
+
         {msg.analysis && <AnalysisBlock analysis={msg.analysis} t={t} lang={uiLang} />}
-        {msg.role === 'model' && index > 0 && !msg.error && (
-          <div className="msg-actions no-print mt-2.5 flex flex-wrap justify-end items-center gap-2">
+
+        {index > 0 && !msg.error && (
+          <div className="msg-actions no-print mt-3.5 pt-2.5 border-t border-neutral-100 flex flex-wrap justify-end items-center gap-2">
             {parsedSheet && (
               <button
                 type="button"
                 onClick={() => onOpenSetupSheet(parsedSheet)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white hover:bg-red-50 text-neutral-800 hover:text-red-700 transition-all border border-neutral-300 hover:border-red-600 shadow-sm group cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white hover:bg-red-50 text-neutral-800 hover:text-red-700 transition-all border border-neutral-300 hover:border-red-600 shadow-2xs group cursor-pointer"
                 title={t.setupSheetHint}
               >
                 <FileText size={14} className="text-red-600 group-hover:scale-110 transition-transform shrink-0" />
@@ -176,10 +239,11 @@ export function ChatMessageItem({
               </button>
             )}
             <FeedbackButtons getText={() => messageToText(msg, t)} conversationId={conversationId} />
-            {msg.analysis && <PdfButton msg={msg} t={t} />}
+            {(msg.analysis || fullText.length > 250) && <PdfButton msg={msg} t={t} />}
             <CopyButton getText={() => messageToText(msg, t)} labels={{ copy: t.copy, copied: t.copied }} />
           </div>
         )}
+
         {showFollowups && (
           <div className="no-print mt-3 pt-2.5 border-t border-neutral-100 flex flex-wrap gap-1.5">
             {t.followups.map((fp, fi) => (
