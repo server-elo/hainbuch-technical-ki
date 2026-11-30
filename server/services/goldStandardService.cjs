@@ -44,10 +44,13 @@ function retrieveGoldStandards(query) {
       }
     }
     if (!best || bestScore === 0) return "";
-    const snippet = best.answer.slice(0, 1500)
+    let snippet = best.answer
       .replace(/http:\/\/localhost:\d+/g, BASE_URL)
       .replace(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/g, BASE_URL);
-    return `\n\nOFFIZIELL VERIFIZIERTE REFERENZ-AUSLEGUNG (als Vorbild für Struktur, Bild-URLs und Arbeitsplan nutzen):\nFrage: ${best.question}\nAntwort-Muster:\n${snippet}...\n`;
+    const opCut = snippet.search(/(?:^|\n)#{1,4}[^\n]*(?:Arbeitsplan|OP\s*10)/i);
+    if (opCut > 120) snippet = snippet.slice(0, opCut);
+    snippet = snippet.slice(0, 1200).trim();
+    return `\n\nOFFIZIELL VERIFIZIERTE REFERENZ-AUSLEGUNG (als Vorbild für HAINBUCH-Produktzuordnung und Bild-URLs nutzen — OHNE OP 10 / OP 20 Arbeitsplan!):\nFrage: ${best.question}\nAntwort-Muster:\n${snippet}...\n`;
   } catch {
     return "";
   }

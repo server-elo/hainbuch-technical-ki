@@ -95,13 +95,13 @@ export function parseSetupSheetFromMarkdown(text: string): SetupSheetData | null
   const qtyMatch = text.match(/(?:Losgröße|Menge|Stückzahl|Batch\s*size)[:\s*]+([0-9][0-9.,]*)/i);
   const quantity = qtyMatch ? parseInt(qtyMatch[1].replace(/[.,]/g, ''), 10) : undefined;
 
-  // Extract Zero Points (only what is present or clearly OP 10 / OP 20)
+  // Extract Zero Points (only when explicitly written as G54/G55 in the response)
   const zeroPoints: { id: string; desc: string; val: string }[] = [];
-  if (/G54|OP\s*10/i.test(text)) {
-    zeroPoints.push({ id: 'G54 (OP 10)', desc: 'Planfläche Stirnseite / WKS', val: 'Z0 = 0,0 mm / X0 = Mitte' });
+  if (/\bG54\b/i.test(text)) {
+    zeroPoints.push({ id: 'G54', desc: 'Werkstück-Nullpunkt (WKS)', val: 'Z0 = Planfläche / X0 = Mitte' });
   }
-  if (/G55|OP\s*20/i.test(text)) {
-    zeroPoints.push({ id: 'G55 (OP 20)', desc: 'Anschlagfläche / 2. Aufspannung', val: 'Z0 = Fertigmaß' });
+  if (/\bG55\b/i.test(text)) {
+    zeroPoints.push({ id: 'G55', desc: 'Zweiter Werkstück-Nullpunkt', val: 'Z0 = Anschlagfläche' });
   }
 
   // Extract Clamping Info — neutral fallbacks, never invented specifics.

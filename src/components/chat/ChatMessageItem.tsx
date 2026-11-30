@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { User, FileText, Image as ImageIcon, Sparkles, Cpu, Ruler, Wrench, Layers } from 'lucide-react';
+import { User, FileText, Image as ImageIcon, Sparkles, Cpu, Ruler, Layers } from 'lucide-react';
 import type { ChatMessage } from '../../types';
 import { T, type UiLang } from '../../i18n';
 import { parseSetupSheetFromMarkdown } from '../../utils';
@@ -24,10 +24,10 @@ export interface ChatMessageItemProps {
   onQuickFollowup?: (prompt: string) => void;
 }
 
-/** Auto-extract 2–4 high-signal KPI badges from a technical dossier for instant scannability. */
-function extractKpiBadges(text: string): { icon: 'sys' | 'mat' | 'fit' | 'ops'; label: string }[] {
+/** Auto-extract 1–3 high-signal KPI badges (system, material, ISO fit) from a technical dossier. */
+function extractKpiBadges(text: string): { icon: 'sys' | 'mat' | 'fit'; label: string }[] {
   if (!text || text.length < 350) return [];
-  const badges: { icon: 'sys' | 'mat' | 'fit' | 'ops'; label: string }[] = [];
+  const badges: { icon: 'sys' | 'mat' | 'fit'; label: string }[] = [];
 
   const sysMatch = text.match(/\b(TOPlus\s+(?:premium|IQ|AC|mini|Kombi)|SPANNTOP\s+(?:nova|mini)|MAXXOS\s+T21[12]|Microspanndorn|MANDO\s+(?:Adapt|G211|T21[12]|IQ)|InoFlex\s*(?:VD|VF|VT-S)?|B-teX|B-Top3?|MANOK\s*plus|HYDROK|TOROK|DockLock(?:\s+AC)?|centroteX(?:\s+(?:S4|S|M|AC))?)\b/i);
   if (sysMatch) badges.push({ icon: 'sys', label: sysMatch[1] });
@@ -38,12 +38,7 @@ function extractKpiBadges(text: string): { icon: 'sys' | 'mat' | 'fit' | 'ops'; 
   const fitMatch = text.match(/[Øø]\s*(\d{1,3}(?:[.,]\d+)?\s*(?:H[5-9]|h[5-9]|g[5-7]|f[6-8]|k[4-7]|js[5-8])(?:\/[a-zA-Z]+\d)?)/);
   if (fitMatch) badges.push({ icon: 'fit', label: `Ø ${fitMatch[1].trim()}` });
 
-  const hasOp10 = /\bOP\s*10\b/i.test(text);
-  const hasOp20 = /\bOP\s*20\b/i.test(text);
-  if (hasOp10 && hasOp20) badges.push({ icon: 'ops', label: 'OP 10 + OP 20' });
-  else if (hasOp10) badges.push({ icon: 'ops', label: 'OP 10' });
-
-  return badges.slice(0, 4);
+  return badges.slice(0, 3);
 }
 
 export function ChatMessageItem({
@@ -203,7 +198,6 @@ export function ChatMessageItem({
                     {k.icon === 'sys' && <Layers size={10} className="shrink-0" />}
                     {k.icon === 'mat' && <Cpu size={10} className="shrink-0 text-neutral-500" />}
                     {k.icon === 'fit' && <Ruler size={10} className="shrink-0 text-sky-600" />}
-                    {k.icon === 'ops' && <Wrench size={10} className="shrink-0 text-neutral-500" />}
                     <span>{k.label}</span>
                   </span>
                 ))}
