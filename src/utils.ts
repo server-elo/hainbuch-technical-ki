@@ -11,7 +11,7 @@ export function resolveImgUrl(url: string, alt?: string): string {
   if (!url) return '/favicon.svg';
 
   // Rewrite any hero-img URL (including old trycloudflare.com or localhost URLs) to static hosting CDN
-  const heroMatch = url.match(/\/hero-img\/(hero_\d+\.[a-z]+)$/i) || url.match(/^(hero_\d+\.[a-z]+)$/i);
+  const heroMatch = url.match(/\/hero-img\/((?:hero_\d+|prod_[a-z0-9_]+)\.[a-z]+)$/i) || url.match(/^((?:hero_\d+|prod_[a-z0-9_]+)\.[a-z]+)$/i);
   if (heroMatch) {
     return `/hero-img/${heroMatch[1]}`;
   }
@@ -29,13 +29,22 @@ export function resolveImgUrl(url: string, alt?: string): string {
     let hero: string | null = null;
     if (a.includes('inoflex vf')) hero = 'hero_262.jpg';
     else if (a.includes('inoflex')) hero = 'hero_136.jpg';
+    else if (a.includes('b-tex')) hero = 'prod_btex.png';
+    else if (a.includes('microspanndorn')) hero = 'prod_microspanndorn.png';
+    else if (a.includes('docklock')) hero = 'prod_docklock_ac.png';
+    else if (a.includes('toplus iq') || a.includes('mando iq')) hero = 'prod_toplus_iq.png';
+    else if (a.includes('toplus ac') || a.includes('centrotex ac')) hero = 'prod_ac_line.png';
+    else if (a.includes('centrotex s4')) hero = 'prod_centrotex_s4.png';
+    else if (a.includes('mandotex')) hero = 'prod_mandotex.png';
+    else if (a.includes('handling line')) hero = 'prod_handling_line.jpg';
     else if (a.includes('manok')) hero = 'hero_246.jpg';
     else if (a.includes('mando adapt')) hero = 'hero_272.jpg';
     else if (a.includes('mando')) hero = 'hero_178.jpg';
-    else if (a.includes('maxxos')) hero = 'hero_216.jpg';
+    else if (a.includes('maxxos')) hero = 'prod_maxxos_t212.png';
+    else if (a.includes('toplus premium')) hero = 'hero_48.jpg';
     else if (a.includes('toplus mini')) hero = 'hero_28.jpg';
     else if (a.includes('toplus')) hero = 'hero_60.jpg';
-    else if (a.includes('centrotex')) hero = 'hero_242.jpg';
+    else if (a.includes('centrotex')) hero = 'prod_centrotex_s4.png';
     else if (a.includes('b-top')) hero = 'hero_146.jpg';
     else if (a.includes('spanntop mini')) hero = 'hero_74.jpg';
     else if (a.includes('spanntop')) hero = 'hero_94.jpg';
@@ -43,6 +52,9 @@ export function resolveImgUrl(url: string, alt?: string): string {
     else if (a.includes('torok')) hero = 'hero_124.jpg';
     else if (a.includes('monteq')) hero = 'hero_372.jpg';
     else if (a.includes('testit')) hero = 'hero_338.jpg';
+    else if (a.includes('magnetmodul')) hero = 'prod_magnetmodul.png';
+    else if (a.includes('spannkopf-adapter')) hero = 'prod_spannkopf_adapter.png';
+    else if (a.includes('vario')) hero = 'prod_vario.png';
     if (!hero) return '/favicon.svg';
     return `/hero-img/${hero}`;
   }

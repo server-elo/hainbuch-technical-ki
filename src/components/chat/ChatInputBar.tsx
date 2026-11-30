@@ -1,7 +1,16 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import {
-  Send, FileText, Image as ImageIcon, Paperclip, X,
-  Square, ListPlus, ShieldCheck, LogIn, ArrowDown
+  Send,
+  FileText,
+  Image as ImageIcon,
+  Paperclip,
+  X,
+  Square,
+  ListPlus,
+  ShieldCheck,
+  LogIn,
+  ArrowDown,
+  ZoomIn,
 } from 'lucide-react';
 import { T, type UiLang } from '../../i18n';
 
@@ -16,6 +25,7 @@ export interface ChatInputBarProps {
   onRemoveQueuedMessage: (idx: number) => void;
   attachedFile: File | null;
   onRemoveAttachedFile: () => void;
+  onPreviewAttached?: (url: string, name: string) => void;
   inputValue: string;
   onInputChange: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
@@ -27,6 +37,8 @@ export interface ChatInputBarProps {
   setDragging: (d: boolean) => void;
 }
 
+const TIP_DISMISSED_KEY = 'hb-login-tip-dismissed';
+
 export function ChatInputBar({
   t,
   isAuth,
@@ -37,6 +49,7 @@ export function ChatInputBar({
   onRemoveQueuedMessage,
   attachedFile,
   onRemoveAttachedFile,
+  onPreviewAttached,
   inputValue,
   onInputChange,
   onSubmit,
@@ -48,6 +61,14 @@ export function ChatInputBar({
   setDragging,
 }: ChatInputBarProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
+  const [tipDismissed, setTipDismissed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(TIP_DISMISSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   // Auto-grow textarea up to CSS max-height
   useEffect(() => {
@@ -56,6 +77,39 @@ export function ChatInputBar({
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   }, [inputValue]);
+
+  // Create and revoke thumbnail preview URL for attached image files
+  useEffect(() => {
+    if (!attachedFile || !attachedFile.type.startsWith('image/')) {
+      setThumbUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(attachedFile);
+    setThumbUrl(url);
+    return () => {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [attachedFile]);
+
+  const handleDismissTip = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setTipDismissed(true);
+    try {
+      sessionStorage.setItem(TIP_DISMISSED_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const handlePreviewThumb = () => {
+    if (!attachedFile || !onPreviewAttached) return;
+    const freshUrl = URL.createObjectURL(attachedFile);
+    onPreviewAttached(freshUrl, attachedFile.name);
+  };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     if (!onPasteFile) return;
@@ -113,39 +167,71 @@ export function ChatInputBar({
 
       {attachedFile && (
         <div className="measure mb-2 flex">
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-neutral-50 border border-neutral-200 rounded-lg text-xs text-neutral-600 w-fit max-w-full shadow-xs">
-            {/\.pdf$/i.test(attachedFile.name) || attachedFile.type === 'application/pdf' || /\.dxf$/i.test(attachedFile.name) ? (
-              <FileText size={14} className="text-red-600 shrink-0" />
+          <div className="flex items-center gap-2.5 p-1.5 pr-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-xs text-neutral-600 w-fit max-w-full shadow-2xs">
+            {thumbUrl ? (
+              <button
+                type="button"
+                onClick={handlePreviewThumb}
+                title={attachedFile.name}
+                className="relative group w-10 h-10 rounded-lg overflow-hidden border border-neutral-200 bg-white shrink-0 cursor-pointer"
+              >
+                <img src={thumbUrl} alt={attachedFile.name} className="w-full h-full object-cover" />
+                <span className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                  <ZoomIn size={13} />
+                </span>
+              </button>
             ) : (
-              <ImageIcon size={14} className="text-red-600 shrink-0" />
+              <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-100 flex items-center justify-center shrink-0">
+                {/\.pdf$/i.test(attachedFile.name) || attachedFile.type === 'application/pdf' || /\.dxf$/i.test(attachedFile.name) ? (
+                  <FileText size={16} className="text-red-600" />
+                ) : (
+                  <ImageIcon size={16} className="text-red-600" />
+                )}
+              </div>
             )}
-            <span className="truncate font-medium text-neutral-800">{attachedFile.name}</span>
-            <span className="text-[10px] text-neutral-400 font-mono">
-              ({(attachedFile.size / 1024).toFixed(0)} KB)
-            </span>
+            <div className="min-w-0 flex flex-col">
+              <span className="truncate font-semibold text-neutral-800 max-w-[200px] sm:max-w-[320px]">
+                {attachedFile.name}
+              </span>
+              <span className="text-[10px] text-neutral-400 font-mono">
+                {(attachedFile.size / 1024).toFixed(0)} KB
+              </span>
+            </div>
             <button
               type="button"
               onClick={onRemoveAttachedFile}
-              className="text-neutral-400 hover:text-red-600 transition-colors shrink-0 cursor-pointer p-0.5"
+              className="text-neutral-400 hover:text-red-600 transition-colors shrink-0 cursor-pointer p-1 rounded-lg hover:bg-neutral-200/60"
               title={t.remove}
+              aria-label={t.remove}
             >
-              <X size={13} />
+              <X size={14} />
             </button>
           </div>
         </div>
       )}
 
-      {!isAuth && (
+      {!isAuth && !tipDismissed && (
         <div
           onClick={onOpenAuth}
-          className="measure no-print mb-2 px-3.5 py-1.5 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition-all group"
+          className="measure no-print mb-2 px-3 py-1.5 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200/90 rounded-xl flex items-center justify-between gap-2 cursor-pointer transition-all group"
         >
           <span className="text-[11px] text-neutral-500 truncate">
             {t.loginTip}
           </span>
-          <span className="text-[11px] font-semibold text-red-600 group-hover:underline shrink-0 flex items-center gap-1">
-            <LogIn size={11} /> {t.login}
-          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[11px] font-semibold text-red-600 group-hover:underline flex items-center gap-1">
+              <LogIn size={11} /> {t.login}
+            </span>
+            <button
+              type="button"
+              onClick={handleDismissTip}
+              aria-label={t.close}
+              title={t.close}
+              className="text-neutral-400 hover:text-neutral-700 p-0.5 rounded cursor-pointer"
+            >
+              <X size={12} />
+            </button>
+          </div>
         </div>
       )}
 
