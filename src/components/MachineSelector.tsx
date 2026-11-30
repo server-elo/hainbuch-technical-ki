@@ -131,7 +131,7 @@ export default function MachineSelector({ selected, onSelect, t }: Props) {
 
   const machineLabel = t?.machineLabel || 'Maschine';
   const headerTitle = t?.machineHeader || 'Maschinen- & Spindelauswahl';
-  const headerSub = t?.machineSub || 'Automatische Anpassung von Flanschen & G-Code';
+  const headerSub = t?.machineSub || 'Automatische Anpassung von Flanschen & Spannmitteln';
   const customLabel = t?.customMachine || 'Eigene Maschine';
   const catAll = t?.catAll || 'Alle';
   const catLathe = t?.catLathe || 'Drehen';
@@ -401,17 +401,17 @@ export default function MachineSelector({ selected, onSelect, t }: Props) {
                 <div>
                   <label className="text-[10px] text-neutral-600 block mb-1 font-bold uppercase tracking-wider flex items-center gap-1">
                     <Code2 size={12} className="text-red-600" />
-                    CNC-Steuerung & G-Code-Format
+                    CNC-Steuerung (optional)
                   </label>
                   <select
                     value={formControl}
                     onChange={e => setFormControl(e.target.value)}
                     className="w-full bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs text-neutral-900 font-medium focus:outline-none focus:border-red-600 shadow-sm"
                   >
-                    <option value="Siemens Sinumerik (840D / 828D / ONE)">Siemens Sinumerik (CYCLE95 / CYCLE97 / SLOT1)</option>
-                    <option value="Heidenhain (TNC 640 / iTNC 530)">Heidenhain Klartext / ISO</option>
-                    <option value="Fanuc / DIN ISO Standard (G71 / G76)">Fanuc / DIN ISO Standard (G71 / G76 / G83)</option>
-                    <option value="Mazak Mazatrol / Matrix">Mazak Mazatrol / ISO</option>
+                    <option value="Siemens Sinumerik (840D / 828D / ONE)">Siemens Sinumerik (840D / 828D / ONE)</option>
+                    <option value="Heidenhain (TNC 640 / iTNC 530)">Heidenhain (TNC 640 / iTNC 530)</option>
+                    <option value="Fanuc">Fanuc</option>
+                    <option value="Mazak Mazatrol / Matrix">Mazak Mazatrol / Matrix</option>
                     <option value="Haas CNC Control">Haas NextGen Control</option>
                     <option value="Okuma OSP">Okuma OSP</option>
                   </select>
@@ -482,7 +482,7 @@ export default function MachineSelector({ selected, onSelect, t }: Props) {
                               <span className="text-[8px] px-1.5 py-0.2 bg-neutral-100 text-neutral-600 rounded font-mono">EIGENE</span>
                               {isSel && <span className="text-[8px] px-1.5 py-0.2 bg-red-600 text-white rounded font-mono font-bold">AKTIV</span>}
                             </div>
-                            <div className="text-[10px] text-neutral-500 font-mono mt-0.5">{m.spindle} | Steuerung: {m.control || 'G-Code'}</div>
+                            <div className="text-[10px] text-neutral-500 font-mono mt-0.5">{m.spindle}{m.control ? ` | ${m.control}` : ''}</div>
                           </div>
                           <div className="flex items-center gap-1">
                             {isSel && <Check size={16} className="text-red-600 shrink-0" />}
