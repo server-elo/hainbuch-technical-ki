@@ -9,8 +9,6 @@ import {
   Sparkles,
   X,
   Clock,
-  BookOpen,
-  Zap,
   Trash2,
   LayoutGrid,
   Ruler,
@@ -48,8 +46,6 @@ export interface ChatHeaderProps {
   llmOnline: boolean | null;
   isEmpty: boolean;
   isLoading: boolean;
-  catalogMode: boolean;
-  onToggleCatalogMode: () => void;
   selectedMachine: MachineProfile;
   onSelectMachine: (m: MachineProfile) => void;
   machineHint: { preset: MachineProfile; auto: boolean } | null;
@@ -77,8 +73,6 @@ export function ChatHeader({
   llmOnline,
   isEmpty,
   isLoading,
-  catalogMode,
-  onToggleCatalogMode,
   selectedMachine,
   onSelectMachine,
   machineHint,
@@ -279,17 +273,19 @@ export function ChatHeader({
         </div>
       </header>
 
-      {/* Context Engineering Toolbar: overflow-visible so MachineSelector popover never clips */}
+      {/* Context Engineering Toolbar: overflow-visible keeps MachineSelector popover unclipped while utility pills scroll horizontally on narrow phones */}
       <div className="no-print shrink-0 border-b border-neutral-200/80 bg-neutral-50/70 backdrop-blur relative z-30 overflow-visible">
-        <div className="measure flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-6 py-1.5 relative overflow-visible">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="measure flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-6 py-1.5 relative overflow-visible">
+          <div className="shrink-0 relative overflow-visible">
             <MachineSelector selected={selectedMachine} onSelect={onSelectMachine} t={t} />
+          </div>
 
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto scroll-thin flex-1 min-w-0 py-0.5">
             {machineHint && (
-              <div className="flex items-center gap-1.5 px-2.5 h-9 rounded-xl bg-red-50 border border-red-200 text-xs shrink-0 max-w-full">
-                <Sparkles size={13} className="text-red-600 shrink-0" />
-                <span className="font-semibold text-neutral-700 truncate">
-                  {t.machineDetected}: {machineHint.preset.name}
+              <div className="flex items-center gap-1.5 px-2.5 h-8 rounded-xl bg-red-50 border border-red-200 text-xs shrink-0">
+                <Sparkles size={12} className="text-red-600 shrink-0" />
+                <span className="font-semibold text-neutral-700 whitespace-nowrap">
+                  {machineHint.preset.name}
                 </span>
                 {machineHint.auto ? (
                   <button onClick={onUndoMachineHint} className="font-bold text-red-700 hover:text-red-900 shrink-0 cursor-pointer">
@@ -301,7 +297,7 @@ export function ChatHeader({
                   </button>
                 )}
                 <button onClick={onDismissMachineHint} aria-label={t.cancel} className="text-neutral-400 hover:text-neutral-700 shrink-0 cursor-pointer">
-                  <X size={13} />
+                  <X size={12} />
                 </button>
               </div>
             )}
@@ -310,11 +306,11 @@ export function ChatHeader({
             <button
               type="button"
               onClick={onOpenCatalog}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-red-50/40 border border-neutral-200/90 hover:border-red-300 shadow-2xs text-xs font-semibold text-neutral-800 hover:text-red-700 transition-all h-9 shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white hover:bg-red-50/40 border border-neutral-200/90 hover:border-red-300 shadow-2xs text-[11px] sm:text-xs font-semibold text-neutral-800 hover:text-red-700 transition-all h-8 sm:h-9 shrink-0 whitespace-nowrap cursor-pointer"
               title={isDe ? 'HAINBUCH Produktwelt & Neuheiten entdecken' : 'Explore HAINBUCH Product Portfolio'}
             >
-              <LayoutGrid size={14} className="text-red-600 shrink-0" />
-              <span className="hidden xs:inline">{isDe ? 'Produkte' : 'Products'}</span>
+              <LayoutGrid size={13} className="text-red-600 shrink-0" />
+              <span>{isDe ? 'Produkte' : 'Products'}</span>
               <span className="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0" aria-hidden="true" />
             </button>
 
@@ -322,56 +318,22 @@ export function ChatHeader({
             <button
               type="button"
               onClick={onOpenFitCalc}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-neutral-50 border border-neutral-200/90 hover:border-red-300 shadow-2xs text-xs font-semibold text-neutral-800 hover:text-red-700 transition-all h-9 shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white hover:bg-neutral-50 border border-neutral-200/90 hover:border-red-300 shadow-2xs text-[11px] sm:text-xs font-semibold text-neutral-800 hover:text-red-700 transition-all h-8 sm:h-9 shrink-0 whitespace-nowrap cursor-pointer"
               title={isDe ? 'Live ISO 286 Passungsrechner (0 ms)' : 'Live ISO 286 Fit Calculator'}
             >
-              <Ruler size={14} className="text-red-600 shrink-0" />
-              <span className="font-mono text-[11px] font-bold hidden xs:inline">ISO 286</span>
+              <Ruler size={13} className="text-red-600 shrink-0" />
+              <span className="font-mono font-bold">ISO 286</span>
             </button>
 
             {/* ROI Setup Time Calculator */}
             <button
               type="button"
               onClick={onOpenRoiModal}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-neutral-50 border border-neutral-200/90 hover:border-red-300 shadow-2xs text-xs font-semibold text-neutral-800 hover:text-red-700 transition-all group h-9 shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white hover:bg-neutral-50 border border-neutral-200/90 hover:border-red-300 shadow-2xs text-[11px] sm:text-xs font-semibold text-neutral-800 hover:text-red-700 transition-all group h-8 sm:h-9 shrink-0 whitespace-nowrap cursor-pointer"
               title={t.timeCalcHint}
             >
-              <Clock size={14} className="text-red-600 group-hover:rotate-45 transition-transform shrink-0" />
-              <span className="hidden sm:inline">{t.timeCalc}</span>
-            </button>
-          </div>
-
-          {/* Segmented Mode Switch: Catalog vs. Direct */}
-          <div
-            role="group"
-            aria-label={isDe ? 'Antwortmodus' : 'Advisor mode'}
-            className="inline-flex items-center p-0.5 rounded-xl bg-neutral-200/75 border border-neutral-200 h-9 shrink-0"
-          >
-            <button
-              type="button"
-              onClick={() => { if (!catalogMode) onToggleCatalogMode(); }}
-              title={t.catalogMode}
-              className={`flex items-center gap-1 px-2.5 h-8 rounded-[10px] text-[11px] font-bold transition-all cursor-pointer ${
-                catalogMode
-                  ? 'bg-white text-neutral-900 shadow-xs'
-                  : 'text-neutral-500 hover:text-neutral-800'
-              }`}
-            >
-              <BookOpen size={12} className={catalogMode ? 'text-red-600 shrink-0' : 'shrink-0'} />
-              <span className="hidden sm:inline">{t.catalogMode}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { if (catalogMode) onToggleCatalogMode(); }}
-              title={t.directMode}
-              className={`flex items-center gap-1 px-2.5 h-8 rounded-[10px] text-[11px] font-bold transition-all cursor-pointer ${
-                !catalogMode
-                  ? 'bg-neutral-900 text-white shadow-xs'
-                  : 'text-neutral-500 hover:text-neutral-800'
-              }`}
-            >
-              <Zap size={12} className="shrink-0" />
-              <span className="hidden sm:inline">{t.directMode}</span>
+              <Clock size={13} className="text-red-600 group-hover:rotate-45 transition-transform shrink-0" />
+              <span>{t.timeCalc}</span>
             </button>
           </div>
         </div>

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { FileDown, ThumbsUp, ThumbsDown, Copy, Check } from 'lucide-react';
 import type { ChatMessage } from '../../types';
 import { T } from '../../i18n';
-import { API_BASE, apiHeaders } from '../../config';
+import { apiFetch, getApiBase, apiHeaders } from '../../config';
 import { num, eur } from '../../format';
 
 export const esc = (s: string) =>
@@ -142,7 +142,7 @@ export function buildPrintHtml(msg: ChatMessage, t: (typeof T)[keyof typeof T]):
   }
   for (const [i, rec] of (a?.recommendations || []).entries()) {
     body += card(`${t.recommendation} ${i + 1}`,
-      (rec.imageUrl ? `<img class="prod" src="${API_BASE}${rec.imageUrl}">` : '') +
+      (rec.imageUrl ? `<img class="prod" src="${rec.imageUrl.startsWith('/hero-img/') ? rec.imageUrl : `${getApiBase()}${rec.imageUrl}`}">` : '') +
       `<b>${esc(rec.product)}</b><p>${nl2br(rec.description)}</p>` +
       (rec.pros?.length ? `<p class="pros">${rec.pros.map(p => '+ ' + esc(p)).join('<br>')}</p>` : '') +
       (rec.cons?.length ? `<p class="cons">${rec.cons.map(c => '– ' + esc(c)).join('<br>')}</p>` : '') +
@@ -195,7 +195,7 @@ export function FeedbackButtons({ getText, conversationId }: { getText: () => st
   const send = (rating: 'up' | 'down') => {
     if (sent) return;
     setSent(rating);
-    fetch(`${API_BASE}/api/feedback`, {
+    apiFetch('/api/feedback', {
       method: 'POST',
       headers: apiHeaders(),
       body: JSON.stringify({ rating, message: getText().slice(0, 2000), conversationId: conversationId || undefined }),

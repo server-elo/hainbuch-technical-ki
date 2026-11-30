@@ -1,11 +1,11 @@
-import { API_BASE } from './config';
+import { getApiBase } from './config';
 import type { SetupSheetData } from './components/SetupSheetModal';
 
 /**
  * Resolve product photo URLs reliably across deployments & tunnel rotations:
  * - Static `/hero-img/*` files are served directly from Firebase Hosting CDN (zero latency, never break)
  * - Stale `trycloudflare.com` or `localhost` URLs saved in older chats are rewritten automatically
- *   to static `/hero-img/*` or current `${API_BASE}/shop-img/*`.
+ *   to static `/hero-img/*` or current `${getApiBase()}/shop-img/*`.
  */
 export function resolveImgUrl(url: string, alt?: string): string {
   if (!url) return '/favicon.svg';
@@ -16,11 +16,12 @@ export function resolveImgUrl(url: string, alt?: string): string {
     return `/hero-img/${heroMatch[1]}`;
   }
 
-  // Rewrite any shop-img URL (including stale trycloudflare.com or localhost) to current API_BASE
+  // Rewrite any shop-img URL (including stale trycloudflare.com or localhost) to current getApiBase()
   const shopMatch = url.match(/\/shop-img\/([^?#]+)$/i);
   if (shopMatch) {
     const p = `/shop-img/${shopMatch[1]}`;
-    return API_BASE ? `${API_BASE}${p}` : p;
+    const apiBase = getApiBase();
+    return apiBase ? `${apiBase}${p}` : p;
   }
 
   // Generic hainbuch.com link or non-image URL -> recover canonical static hero image from alt text
@@ -61,27 +62,27 @@ export function resolveImgUrl(url: string, alt?: string): string {
 
   if (url.startsWith('http://localhost') || url.startsWith('http://127.0.0.1')) {
     const p = url.replace(/^https?:\/\/[^/]+/, '');
-    return API_BASE ? `${API_BASE}${p}` : p;
+    const apiBase = getApiBase();
+    return apiBase ? `${apiBase}${p}` : p;
   }
   return url;
 }
 
 /**
- * Parse a structured workshop SetupSheet from an engineering Markdown answer.
- * Returns null for greetings, short replies, or clarification questions without an actual plan.
+ * Parse a structured HAINBUCH Clamping Datasheet & BOM from an engineering Markdown answer.
+ * Returns null for greetings, short replies, or clarification questions without a concrete solution.
  */
 export function parseSetupSheetFromMarkdown(text: string): SetupSheetData | null {
   if (!text || text.length < 350) return null;
-  // Require at least one concrete engineering signal (OP/process plan, clamping system, or table)
   const hasPlanSignal =
-    /\b(OP\s*10|OP\s*20|Arbeitsplan|Process\s*plan|Spannmittel|SPANNTOP|TOPlus|InoFlex|MANDO|MANOK|centroteX|Schnittdaten|Stückliste)\b/i.test(text);
+    /\b(OP\s*10|Spannmittel|SPANNTOP|TOPlus|InoFlex|MANDO|MAXXOS|MANOK|HYDROK|TOROK|B-teX|B-Top|Microspanndorn|centroteX|DockLock|monteq|Stückliste|Rüstzeit)\b/i.test(text);
   if (!hasPlanSignal) return null;
 
   // Extract Title
   const titleMatch = text.match(/^#{1,3}\s+(.+)$/m) || text.match(/Auslegung.*?:?\s*([^\n]+)/i);
   const title = titleMatch
     ? titleMatch[1].replace(/^[#*\s]+|[*\s]+$/g, '').trim().slice(0, 90)
-    : 'HAINBUCH Werkstatt-Einrichteblatt';
+    : 'HAINBUCH Spann-Datenblatt';
 
   // Extract Drawing No — never invent one.
   const dwgMatch = text.match(/(?:Zeichnungs-?Nr\.?|Drawing\s*No\.?)[:\s]+([A-Za-z0-9._/-]{3,32})/i);
@@ -95,69 +96,48 @@ export function parseSetupSheetFromMarkdown(text: string): SetupSheetData | null
   const qtyMatch = text.match(/(?:Losgröße|Menge|Stückzahl|Batch\s*size)[:\s*]+([0-9][0-9.,]*)/i);
   const quantity = qtyMatch ? parseInt(qtyMatch[1].replace(/[.,]/g, ''), 10) : undefined;
 
-  // Extract Zero Points (only when explicitly written as G54/G55 in the response)
-  const zeroPoints: { id: string; desc: string; val: string }[] = [];
-  if (/\bG54\b/i.test(text)) {
-    zeroPoints.push({ id: 'G54', desc: 'Werkstück-Nullpunkt (WKS)', val: 'Z0 = Planfläche / X0 = Mitte' });
-  }
-  if (/\bG55\b/i.test(text)) {
-    zeroPoints.push({ id: 'G55', desc: 'Zweiter Werkstück-Nullpunkt', val: 'Z0 = Anschlagfläche' });
-  }
+  // Extract ISO fit (e.g. Ø 40 H7)
+  const fitMatch = text.match(/[Øø]\s*(\d{1,3}(?:[.,]\d+)?\s*(?:H[5-9]|h[5-9]|g[5-7]|f[6-8]|k[4-7]|js[5-8])(?:\/[a-zA-Z]+\d)?)/);
+  const isoFit = fitMatch ? `Ø ${fitMatch[1].trim()}` : undefined;
+
+  // Extract Setup Mode (OP 10 / 1-Futter-Baukasten)
+  const setupMode = /\bOP\s*10\b/i.test(text)
+    ? 'OP 10 (Hauptspannung / 1-Aufspannungs-Ziel)'
+    : /1-Futter|Baukasten/i.test(text)
+      ? '1-Futter-Baukastenprinzip'
+      : undefined;
 
   // Extract Clamping Info — neutral fallbacks, never invented specifics.
   let mainSystem = '—';
-  if (/SPANNTOP\s+mini/i.test(text)) mainSystem = 'SPANNTOP mini';
-  else if (/SPANNTOP/i.test(text)) mainSystem = 'SPANNTOP nova Kombi';
+  if (/TOPlus\s+premium/i.test(text)) mainSystem = 'TOPlus premium';
+  else if (/TOPlus\s+IQ/i.test(text)) mainSystem = 'TOPlus IQ';
+  else if (/TOPlus\s+AC/i.test(text)) mainSystem = 'TOPlus AC';
   else if (/TOPlus\s+mini/i.test(text)) mainSystem = 'TOPlus mini';
   else if (/TOPlus/i.test(text)) mainSystem = 'TOPlus';
+  else if (/SPANNTOP\s+mini/i.test(text)) mainSystem = 'SPANNTOP mini';
+  else if (/SPANNTOP/i.test(text)) mainSystem = 'SPANNTOP nova Kombi';
+  else if (/InoFlex\s+VF/i.test(text)) mainSystem = 'InoFlex VF';
   else if (/InoFlex/i.test(text)) mainSystem = 'InoFlex 4-Backenfutter';
+  else if (/B-teX/i.test(text)) mainSystem = 'B-teX / Magnet-Adaption';
+  else if (/B-Top/i.test(text)) mainSystem = 'B-Top 3';
   else if (/MANOK/i.test(text)) mainSystem = 'MANOK plus Stationärspanner';
+  else if (/Microspanndorn/i.test(text)) mainSystem = 'Microspanndorn';
+  else if (/MANDO\s+Adapt/i.test(text)) mainSystem = 'MANDO Adapt';
   else if (/MANDO/i.test(text)) mainSystem = 'MANDO Spanndorn';
   else if (/MAXXOS/i.test(text)) mainSystem = 'MAXXOS Spanndorn';
   else if (/HYDROK/i.test(text)) mainSystem = 'HYDROK';
   else if (/TOROK/i.test(text)) mainSystem = 'TOROK';
 
   let colletOrJaw = '—';
-  const colletMatch = text.match(/(?:Spannkopf|Segmentspannbüchse|Aufsatzbacken|Spannzange)[^\n,|]{0,45}/i);
+  const colletMatch = text.match(/(?:Spannkopf|Segmentspannbüchse|Aufsatzbacken|Backenmodul|Spannzange|Spannbolzen)[^\n,|]{0,48}/i);
   if (colletMatch) colletOrJaw = colletMatch[0].replace(/[*`]/g, '').trim();
 
   const pressMatch = text.match(/(\d{1,2}(?:[.,]\d)?\s*(?:–|-)?\s*\d{0,2}\s*bar)/i);
   const rpmMatch = text.match(/(?:n_?max|max\.?\s*Drehzahl)[^0-9\n]{0,15}(\d[\d.,]*\s*(?:1\/min|min⁻¹|U\/min|rpm))/i);
   const forceMatch = text.match(/(?:Spannkraft|F_?sp)[^0-9\n]{0,15}(\d+(?:[.,]\d+)?\s*kN)/i);
+  const runoutMatch = text.match(/(?:Rundlauf(?:genauigkeit)?|Wiederholgenauigkeit)[^0-9<\n]{0,18}([≤<≈]?\s*0[.,]\d+\s*mm)/i);
 
-  // Extract Tools & REAL cutting values from Markdown tables (no hardcoded fake vc/n/vf!)
-  const tools: SetupSheetData['tools'] = [];
-  const lines = text.split('\n');
-  for (let i = 0; i < lines.length && tools.length < 10; i++) {
-    const line = lines[i].trim();
-    if (!line.startsWith('|') || /^\|[\s:|-]+\|?$/.test(line)) continue;
-    const cells = line.replace(/^\||\|$/g, '').split('|').map(c => c.replace(/[*`]/g, '').trim());
-    if (cells.length < 3) continue;
-    const rowStr = cells.join(' ');
-    // Skip table header rows
-    if (/^(OP|Pos|Schritt|Step|Werkzeug|Tool|Merkmal)\b/i.test(cells[0]) && /(Werkzeug|Tool|Schnitt|Zeit|Time)/i.test(rowStr)) continue;
-    // Detect operation/tool row if it contains cutting speed/feed/rpm or tool slot (T01)
-    const vcM = rowStr.match(/v_?c\s*[=:]?\s*(\d+(?:[.,]\d+)?(?:\s*[–-]\s*\d+)?)/i);
-    const nM = rowStr.match(/\bn\s*[=:]?\s*(\d[\d.,]*)/i);
-    const fM = rowStr.match(/v_?f\s*[=:]?\s*(\d+(?:[.,]\d+)?)/i) || rowStr.match(/\bf\s*[=:]?\s*(\d+[.,]\d+)/i);
-    const tSlotM = rowStr.match(/\b(T0?\d{1,2})\b/i);
-    if (vcM || nM || tSlotM) {
-      const slot = tSlotM ? tSlotM[1].toUpperCase() : `T${String(tools.length + 1).padStart(2, '0')}`;
-      // Pick the most descriptive tool/operation cell
-      const toolCell = cells.find(c => /(WSP|VHM|HM|CNMG|DNMG|VNMG|Bohr|Fräs|Dreh|Reib|Gewinde|Abstech|Schrupp|Schlicht|T0?\d)/i.test(c)) || cells[1] || cells[0];
-      const insertM = rowStr.match(/\b((?:CNMG|DNMG|VNMG|WNMG|CCMT|DCMT|VCMT|VBMT|TNMG|SNMG|VHM|CBN|PKD|HSS)[A-Za-z0-9\s/-]{0,18})/i);
-      tools.push({
-        slot,
-        type: toolCell.slice(0, 48),
-        insert: insertM ? insertM[1].trim() : '—',
-        vc: vcM ? vcM[1] : '—',
-        n: nM ? nM[1] : '—',
-        vf: fM ? fM[1] : '—',
-      });
-    }
-  }
-
-  // Extract BOM Items (only real HAINBUCH items or material numbers)
+  // Extract BOM Items (real HAINBUCH items or material numbers from bullets/lines)
   const bom: SetupSheetData['bom'] = [];
   const seenBom = new Set<string>();
   const bomLines = text.match(/(?:[-*•]\s*(?:1x\s*)?(?:HAINBUCH\s+)?([^\n|]+))/gi) || [];
@@ -165,21 +145,22 @@ export function parseSetupSheetFromMarkdown(text: string): SetupSheetData | null
   for (const bl of bomLines) {
     const clean = bl.replace(/^[-*•\s]+(?:1x\s*)?/, '').replace(/[*`]/g, '').trim();
     if (clean.length < 8 || clean.startsWith('http') || /Quellen|Schnittdaten|http/i.test(clean)) continue;
-    const isHainbuchItem = /SPANNTOP|TOPlus|MANOK|InoFlex|MANDO|MAXXOS|HYDROK|TOROK|centroteX|monteq|DockLock|TestIt|Spannkopf|Segmentspannbüchse|Längsanschlag|Werkstückanschlag|Aufsatzbacken|Mat\.?-?Nr\.?\s*\d{5,}/i.test(clean);
+    const isHainbuchItem = /SPANNTOP|TOPlus|MANOK|InoFlex|MANDO|MAXXOS|HYDROK|TOROK|B-teX|B-Top|Microspanndorn|centroteX|monteq|DockLock|TestIt|Magnetmodul|Spannkopf|Segmentspannbüchse|Backenmodul|Längsanschlag|Werkstückanschlag|Aufsatzbacken|Mat\.?-?Nr\.?\s*\d{5,}/i.test(clean);
     if (!isHainbuchItem) continue;
 
-    const isCollet = /Spannkopf|Spannbüchse|Aufsatzbacken/i.test(clean);
-    const isChuck = /Futter|SPANNTOP|TOPlus|MANOK|InoFlex|MANDO|MAXXOS|HYDROK|TOROK/i.test(clean);
+    const isCollet = /Spannkopf|Spannbüchse|Aufsatzbacken|Backenmodul/i.test(clean);
+    const isChuck = /Futter|SPANNTOP|TOPlus|MANOK|InoFlex|MANDO|MAXXOS|HYDROK|TOROK|Microspanndorn/i.test(clean);
     const isStop = /Anschlag|vario/i.test(clean);
     const isChanger = /Wechsel|monteq|centroteX|DockLock/i.test(clean);
+    const isAdapter = /Adapt|B-teX|Magnetmodul|Schnittstelle/i.test(clean);
 
     let category = 'Zubehör & Vorrichtung';
     if (isChuck) category = 'Hauptspannmittel';
     else if (isCollet) category = 'Spannelement';
+    else if (isAdapter) category = '1-Futter-Baukasten';
     else if (isStop) category = 'Werkstückanschlag';
     else if (isChanger) category = 'Schnellwechselsystem';
 
-    // Extract real HAINBUCH material numbers (5–8 digits) — never invent one
     const matMatch = clean.match(/(?:Mat\.?-?Nr\.?:?\s*|\b)((?:100\d{5}|[6789]\d{4,7}))\b/i);
     const matNr = matMatch ? matMatch[1] : '';
     const itemName = clean.split('(')[0].replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').trim().slice(0, 80);
@@ -194,7 +175,7 @@ export function parseSetupSheetFromMarkdown(text: string): SetupSheetData | null
       category,
       qty: 1,
     });
-    if (bom.length >= 8) break;
+    if (bom.length >= 10) break;
   }
 
   return {
@@ -202,18 +183,20 @@ export function parseSetupSheetFromMarkdown(text: string): SetupSheetData | null
     drawingNo,
     material,
     quantity,
-    zeroPoints,
+    isoFit,
+    setupMode,
     clamping: {
       system: mainSystem,
       colletOrJaw,
       pressureBar: pressMatch ? pressMatch[1] : '—',
       forceKn: forceMatch ? forceMatch[1] : '—',
       maxRpm: rpmMatch ? rpmMatch[1] : '—',
+      runout: runoutMatch ? runoutMatch[1].trim() : undefined,
     },
-    tools,
     bom,
   };
 }
+
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 

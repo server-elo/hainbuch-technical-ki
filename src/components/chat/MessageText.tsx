@@ -50,10 +50,12 @@ function ProductSpotlightCard({
   src,
   alt,
   onPreviewImage,
+  compact = false,
 }: {
   src: string;
   alt: string;
   onPreviewImage?: (src: string, alt?: string) => void;
+  compact?: boolean;
 }) {
   const [hidden, setHidden] = useState(false);
   if (hidden) return null;
@@ -61,11 +63,19 @@ function ProductSpotlightCard({
   const shopUrl = `https://shop.hainbuch.com/search?q=${encodeURIComponent(label.replace(/HAINBUCH\s*/i, '').trim())}`;
 
   return (
-    <div className="my-3 inline-flex flex-col sm:flex-row items-stretch sm:items-center gap-3 p-2.5 sm:p-3 rounded-2xl border border-neutral-200/90 bg-gradient-to-br from-white to-neutral-50/80 shadow-xs hover:shadow-md hover:border-red-200 transition-all max-w-md group">
+    <div
+      className={
+        compact
+          ? 'flex flex-col justify-between gap-2.5 p-3 rounded-2xl border border-neutral-200/90 bg-gradient-to-br from-white to-neutral-50/80 shadow-xs hover:shadow-md hover:border-red-200 transition-all w-full h-full group'
+          : 'my-3 inline-flex flex-col sm:flex-row items-stretch sm:items-center gap-3 p-2.5 sm:p-3 rounded-2xl border border-neutral-200/90 bg-gradient-to-br from-white to-neutral-50/80 shadow-xs hover:shadow-md hover:border-red-200 transition-all max-w-md group'
+      }
+    >
       <button
         type="button"
         onClick={() => onPreviewImage?.(src, label)}
-        className="relative w-full sm:w-32 h-28 sm:h-24 rounded-xl bg-white border border-neutral-100 flex items-center justify-center p-2 shrink-0 overflow-hidden cursor-zoom-in"
+        className={`relative rounded-xl bg-white border border-neutral-100 flex items-center justify-center p-2 shrink-0 overflow-hidden cursor-zoom-in ${
+          compact ? 'w-full h-28' : 'w-full sm:w-32 h-28 sm:h-24'
+        }`}
       >
         <img
           src={src}
@@ -222,138 +232,286 @@ export function MessageText({
     return out;
   };
 
-  const lines = text.split('\n');
-  const blocks: React.ReactNode[] = [];
-  let i = 0;
-  while (i < lines.length) {
-    const t = lines[i].trim();
-    if (!t) {
-      blocks.push(<div key={`s${i}`} className="h-1" />);
-      i++;
-      continue;
-    }
+  const isStandaloneImg = (line: string) => /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(line.trim());
 
-    // Horizontal rules (--- or ***)
-    if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) {
-      blocks.push(<hr key={`hr${i}`} className="my-3.5 border-neutral-200/80" />);
-      i++;
-      continue;
-    }
+  const isRoiTrigger = (trimmed: string) =>
+    /^#{2,4}\s+.*\b(Rüstzeit|Ersparnis|ROI|Wirtschaftlichkeit|Einsparung|Payback|Cost\s*saving)/i.test(trimmed) ||
+    /^\*\*(?:Rüstzeit|ROI|Wirtschaftlichkeit|Ersparnis|Payback)/i.test(trimmed);
 
-    // Fenced Code Blocks (e.g. ```gcode, ```nc, ```text)
-    if (t.startsWith('```')) {
-      const lang = t.slice(3).trim();
-      const codeLines: string[] = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith('```')) {
-        codeLines.push(lines[i]);
+  const renderBlockRange = (slice: string[], keyPrefix: string, allowGrouping: boolean): React.ReactNode[] => {
+    const blocks: React.ReactNode[] = [];
+    let i = 0;
+    while (i < slice.length) {
+      const t = slice[i].trim();
+      if (!t) {
+        blocks.push(<div key={`${keyPrefix}-s${i}`} className="h-1" />);
         i++;
+        continue;
       }
-      if (i < lines.length && lines[i].trim().startsWith('```')) {
-        i++;
-      }
-      blocks.push(<CodeBlock key={`c${i}`} lang={lang} code={codeLines.join('\n')} />);
-      continue;
-    }
 
-    // Markdown Tables with mobile-optimized horizontal scrolling
-    if (t.startsWith('|') && i + 1 < lines.length && /^\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1].trim())) {
-      const rows: string[][] = [];
-      const head = splitTableRow(t);
-      i += 2;
-      while (i < lines.length && lines[i].trim().startsWith('|')) {
-        rows.push(splitTableRow(lines[i]));
+      // Horizontal rules (--- or ***)
+      if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) {
+        blocks.push(<hr key={`${keyPrefix}-hr${i}`} className="my-3.5 border-neutral-200/80" />);
         i++;
+        continue;
       }
-      blocks.push(
-        <div key={`t${i}`} className="overflow-x-auto my-3 -mx-1 sm:mx-0 rounded-xl border border-neutral-200/90 shadow-2xs bg-white scroll-thin">
-          <table className="text-xs border-collapse w-full min-w-[460px]">
-            <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50">
-                {head.map((c, ci) => (
-                  <th key={ci} className="px-3 py-2 text-left font-bold text-neutral-800 tracking-tight">
-                    {renderInline(c, true)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200/60">
-              {rows.map((r, ri) => (
-                <tr key={ri} className={ri % 2 === 1 ? 'bg-neutral-50/50 hover:bg-red-50/25 transition-colors' : 'hover:bg-red-50/25 transition-colors'}>
-                  {r.map((c, ci) => (
-                    <td key={ci} className="px-3 py-2 align-top text-neutral-700">
+
+      // Fenced Code Blocks (e.g. ```text)
+      if (t.startsWith('```')) {
+        const lang = t.slice(3).trim();
+        const codeLines: string[] = [];
+        i++;
+        while (i < slice.length && !slice[i].trim().startsWith('```')) {
+          codeLines.push(slice[i]);
+          i++;
+        }
+        if (i < slice.length && slice[i].trim().startsWith('```')) {
+          i++;
+        }
+        blocks.push(<CodeBlock key={`${keyPrefix}-c${i}`} lang={lang} code={codeLines.join('\n')} />);
+        continue;
+      }
+
+      // ROI / Ersparnis Emerald Callout Box
+      if (allowGrouping && isRoiTrigger(t)) {
+        const start = i;
+        const roiHeaderMatch = t.match(/^#{2,4}\s+(.+)$/);
+        const innerLines: string[] = [];
+        if (roiHeaderMatch) {
+          i++;
+        }
+        while (i < slice.length) {
+          const cur = slice[i].trim();
+          if (i > start && (/^#{1,4}\s+/.test(cur) || /^(-{3,}|\*{3,}|_{3,})$/.test(cur))) break;
+          if (/^(?:\*\*)?Quellen|📚/i.test(cur)) break;
+          innerLines.push(slice[i]);
+          i++;
+          if (innerLines.length >= 14) break;
+        }
+        const roiTitle = roiHeaderMatch ? roiHeaderMatch[1] : null;
+        blocks.push(
+          <div
+            key={`${keyPrefix}-roi${start}`}
+            className="my-3 rounded-2xl border border-emerald-200/90 bg-emerald-50/75 px-3.5 sm:px-4 py-3 text-neutral-800 shadow-2xs"
+          >
+            <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-700 mb-1">
+              <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
+              <span>{roiTitle ? renderInline(roiTitle) : 'ROI & Rüstzeit-Check'}</span>
+            </div>
+            <div className="space-y-1">
+              {renderBlockRange(innerLines, `${keyPrefix}-roib${start}`, false)}
+            </div>
+          </div>
+        );
+        continue;
+      }
+
+      // Group 2-3 consecutive ### solution sub-sections containing images into a clean multi-column grid
+      if (allowGrouping && /^###\s+/.test(t)) {
+        const groups: { title: string; body: string[]; nextIdx: number }[] = [];
+        let cursor = i;
+        while (cursor < slice.length && groups.length < 3) {
+          const hCur = slice[cursor].trim().match(/^###\s+(.+)$/);
+          if (!hCur || isRoiTrigger(slice[cursor].trim())) break;
+          const body: string[] = [];
+          let j = cursor + 1;
+          while (j < slice.length) {
+            const nt = slice[j].trim();
+            if (/^#{1,3}\s+/.test(nt) || /^(-{3,}|\*{3,}|_{3,})$/.test(nt) || nt.startsWith('|')) break;
+            body.push(slice[j]);
+            j++;
+            if (body.length > 16) break;
+          }
+          const hasImg = body.some((l) => Boolean(isStandaloneImg(l)));
+          if (!hasImg || body.length > 16) break;
+          groups.push({ title: hCur[1], body, nextIdx: j });
+          cursor = j;
+        }
+        if (groups.length >= 2) {
+          blocks.push(
+            <div
+              key={`${keyPrefix}-sgrid${i}`}
+              className={`grid grid-cols-1 md:grid-cols-2 ${
+                groups.length === 3 ? 'xl:grid-cols-3' : ''
+              } gap-3 my-3`}
+            >
+              {groups.map((g, gi) => (
+                <div
+                  key={`${keyPrefix}-scard${i}-${gi}`}
+                  className="rounded-2xl border border-neutral-200/90 bg-white p-3.5 shadow-2xs flex flex-col gap-1.5"
+                >
+                  <p className="font-bold text-neutral-950 text-[13px] tracking-tight border-b border-neutral-100 pb-1.5">
+                    {renderInline(g.title)}
+                  </p>
+                  <div className="space-y-1 flex-1">
+                    {renderBlockRange(g.body, `${keyPrefix}-sg${i}-${gi}`, false)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          );
+          i = cursor;
+          continue;
+        }
+      }
+
+      // Group consecutive standalone product images (e.g. comparison photos) into 2/3-col grid
+      if (isStandaloneImg(t)) {
+        const imgs: { src: string; alt: string }[] = [];
+        let j = i;
+        while (j < slice.length) {
+          const jt = slice[j].trim();
+          if (!jt) {
+            j++;
+            continue;
+          }
+          const im = isStandaloneImg(jt);
+          if (!im) break;
+          const rawSrc = im[2].trim();
+          if (/^(https?:\/\/|\/|data:image\/)/i.test(rawSrc)) {
+            imgs.push({ src: resolveImgUrl(rawSrc, im[1]), alt: im[1] });
+          }
+          j++;
+        }
+        if (imgs.length >= 2 && allowGrouping) {
+          blocks.push(
+            <div
+              key={`${keyPrefix}-igrid${i}`}
+              className={`grid grid-cols-1 sm:grid-cols-2 ${
+                imgs.length >= 3 ? 'lg:grid-cols-3' : ''
+              } gap-2.5 my-3`}
+            >
+              {imgs.map((im, ii) => (
+                <ProductSpotlightCard
+                  key={`${keyPrefix}-icard${i}-${ii}`}
+                  src={im.src}
+                  alt={im.alt}
+                  onPreviewImage={onPreviewImage}
+                  compact
+                />
+              ))}
+            </div>
+          );
+          i = j;
+          continue;
+        }
+        if (imgs.length === 1) {
+          blocks.push(
+            <div key={`${keyPrefix}-isingle${i}`} className="my-1">
+              <ProductSpotlightCard
+                src={imgs[0].src}
+                alt={imgs[0].alt}
+                onPreviewImage={onPreviewImage}
+                compact={!allowGrouping}
+              />
+            </div>
+          );
+          i++;
+          continue;
+        }
+      }
+
+      // Markdown Tables with mobile-optimized horizontal scrolling
+      if (t.startsWith('|') && i + 1 < slice.length && /^\|?[\s:|-]+\|[\s:|-]*$/.test(slice[i + 1].trim())) {
+        const rows: string[][] = [];
+        const head = splitTableRow(t);
+        i += 2;
+        while (i < slice.length && slice[i].trim().startsWith('|')) {
+          rows.push(splitTableRow(slice[i]));
+          i++;
+        }
+        blocks.push(
+          <div key={`${keyPrefix}-t${i}`} className="overflow-x-auto my-3 -mx-1 sm:mx-0 rounded-xl border border-neutral-200/90 shadow-2xs bg-white scroll-thin">
+            <table className="text-xs border-collapse w-full min-w-[460px]">
+              <thead>
+                <tr className="border-b border-neutral-200 bg-neutral-50">
+                  {head.map((c, ci) => (
+                    <th key={ci} className="px-3 py-2 text-left font-bold text-neutral-800 tracking-tight">
                       {renderInline(c, true)}
-                    </td>
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      );
-      continue;
-    }
+              </thead>
+              <tbody className="divide-y divide-neutral-200/60">
+                {rows.map((r, ri) => (
+                  <tr key={ri} className={ri % 2 === 1 ? 'bg-neutral-50/50 hover:bg-red-50/25 transition-colors' : 'hover:bg-red-50/25 transition-colors'}>
+                    {r.map((c, ci) => (
+                      <td key={ci} className="px-3 py-2 align-top text-neutral-700">
+                        {renderInline(c, true)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+        continue;
+      }
 
-    // Headings: H1 (#), H2 (##), H3 (###)
-    const hMatch = t.match(/^(#{1,4})\s+(.+)$/);
-    if (hMatch) {
-      const level = hMatch[1].length;
-      const cls = level === 1
-        ? 'font-black text-neutral-950 mt-3.5 text-base sm:text-[17px] tracking-tight'
-        : level === 2
-          ? 'font-bold text-neutral-950 mt-4 text-[15px] tracking-tight border-b border-neutral-100 pb-1.5 flex items-center gap-2'
-          : 'font-bold text-neutral-900 mt-3 text-sm tracking-tight';
-      blocks.push(
-        <p key={`h${i}`} className={cls}>
-          {level === 2 && <span className="w-1 h-4 rounded-full bg-red-600 shrink-0" />}
-          <span>{renderInline(hMatch[2])}</span>
-        </p>
-      );
+      // Headings: H1 (#), H2 (##), H3 (###)
+      const hMatch = t.match(/^(#{1,4})\s+(.+)$/);
+      if (hMatch) {
+        const level = hMatch[1].length;
+        const cls = level === 1
+          ? 'font-black text-neutral-950 mt-3.5 text-base sm:text-[17px] tracking-tight'
+          : level === 2
+            ? 'font-bold text-neutral-950 mt-4 text-[15px] tracking-tight border-b border-neutral-100 pb-1.5 flex items-center gap-2'
+            : 'font-bold text-neutral-900 mt-3 text-sm tracking-tight';
+        blocks.push(
+          <p key={`${keyPrefix}-h${i}`} className={cls}>
+            {level === 2 && <span className="w-1 h-4 rounded-full bg-red-600 shrink-0" />}
+            <span>{renderInline(hMatch[2])}</span>
+          </p>
+        );
+        i++;
+        continue;
+      }
+
+      // Blockquotes (> ...)
+      if (t.startsWith('> ')) {
+        blocks.push(
+          <blockquote key={`${keyPrefix}-q${i}`} className="border-l-2 border-red-500 pl-3 py-1 my-2 text-neutral-600 bg-neutral-50 rounded-r-lg">
+            {renderInline(t.slice(2))}
+          </blockquote>
+        );
+        i++;
+        continue;
+      }
+
+      // Ordered lists (1. ..., 2. ...)
+      const olMatch = t.match(/^(\d{1,2})\.\s+(.+)$/);
+      if (olMatch) {
+        blocks.push(
+          <p key={`${keyPrefix}-ol${i}`} className="pl-6 relative text-neutral-800">
+            <span className="absolute left-0.5 text-red-600 font-mono font-semibold text-xs top-[1px]">{olMatch[1]}.</span>
+            {renderInline(olMatch[2])}
+          </p>
+        );
+        i++;
+        continue;
+      }
+
+      // Unordered lists (- ..., * ..., • ...)
+      if (/^[-*•]\s+/.test(t)) {
+        blocks.push(
+          <p key={`${keyPrefix}-l${i}`} className="pl-4 relative text-neutral-800">
+            <span className="absolute left-1 text-red-600 font-bold">•</span>
+            {renderInline(t.replace(/^[-*•]\s+/, ''))}
+          </p>
+        );
+        i++;
+        continue;
+      }
+
+      blocks.push(<p key={`${keyPrefix}-p${i}`} className="text-neutral-800">{renderInline(slice[i])}</p>);
       i++;
-      continue;
     }
+    return blocks;
+  };
 
-    // Blockquotes (> ...)
-    if (t.startsWith('> ')) {
-      blocks.push(
-        <blockquote key={`q${i}`} className="border-l-2 border-red-500 pl-3 py-1 my-2 text-neutral-600 bg-neutral-50 rounded-r-lg">
-          {renderInline(t.slice(2))}
-        </blockquote>
-      );
-      i++;
-      continue;
-    }
-
-    // Ordered lists (1. ..., 2. ...)
-    const olMatch = t.match(/^(\d{1,2})\.\s+(.+)$/);
-    if (olMatch) {
-      blocks.push(
-        <p key={`ol${i}`} className="pl-6 relative text-neutral-800">
-          <span className="absolute left-0.5 text-red-600 font-mono font-semibold text-xs top-[1px]">{olMatch[1]}.</span>
-          {renderInline(olMatch[2])}
-        </p>
-      );
-      i++;
-      continue;
-    }
-
-    // Unordered lists (- ..., * ..., • ...)
-    if (/^[-*•]\s+/.test(t)) {
-      blocks.push(
-        <p key={`l${i}`} className="pl-4 relative text-neutral-800">
-          <span className="absolute left-1 text-red-600 font-bold">•</span>
-          {renderInline(t.replace(/^[-*•]\s+/, ''))}
-        </p>
-      );
-      i++;
-      continue;
-    }
-
-    blocks.push(<p key={`p${i}`} className="text-neutral-800">{renderInline(lines[i])}</p>);
-    i++;
-  }
-
-  return <div className="text-sm leading-relaxed space-y-1.5">{blocks}</div>;
+  const lines = text.split('\n');
+  return <div className="text-sm leading-relaxed space-y-1.5">{renderBlockRange(lines, 'm', true)}</div>;
 }
 
 export default MessageText;

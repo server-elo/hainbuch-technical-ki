@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import type { ChatMessage, PipelineStatus } from '../types';
 import { T, type UiLang } from '../i18n';
-import { API_BASE, apiHeaders } from '../config';
+import { apiFetch, apiHeaders } from '../config';
 import type { MachineProfile } from '../components/MachineSelector';
 import type { Profile } from '../lib/profile';
 
@@ -49,7 +49,6 @@ function saveDraftMessages(msgs: ChatMessage[]) {
 
 export interface UseChatStreamOptions {
   selectedMachine: MachineProfile;
-  catalogMode: boolean;
   profile: Profile;
   uiLang: UiLang;
   t: (typeof T)[keyof typeof T];
@@ -59,7 +58,6 @@ export interface UseChatStreamOptions {
 
 export function useChatStream({
   selectedMachine,
-  catalogMode,
   profile,
   uiLang,
   t,
@@ -106,13 +104,12 @@ export function useChatStream({
 
       const prevAnalysis = [...newMessages].reverse().find(m => m.role === 'model' && m.analysis)?.analysis;
 
-      const response = await fetch(`${API_BASE}/api/chat`, {
+      const response = await apiFetch('/api/chat', {
         method: 'POST',
         headers: apiHeaders(),
         body: JSON.stringify({
           messages: apiMessages,
           machine: machineOverride || selectedMachine,
-          ...(catalogMode ? {} : { mode: 'raw' }),
           ...(prevAnalysis ? { lastAnalysis: prevAnalysis } : {}),
           conversationId: conversationId || undefined,
           email: profile.email || undefined,

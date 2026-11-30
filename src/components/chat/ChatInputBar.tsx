@@ -8,7 +8,6 @@ import {
   Square,
   ListPlus,
   ShieldCheck,
-  LogIn,
   ArrowDown,
   ZoomIn,
 } from 'lucide-react';
@@ -17,7 +16,6 @@ import { T, type UiLang } from '../../i18n';
 export interface ChatInputBarProps {
   t: (typeof T)[keyof typeof T];
   uiLang: UiLang;
-  isAuth: boolean;
   isLoading: boolean;
   atBottom: boolean;
   onScrollToBottom: () => void;
@@ -32,16 +30,12 @@ export interface ChatInputBarProps {
   onStopGeneration: () => void;
   onAttachClick: () => void;
   onPasteFile?: (file: File) => void;
-  onOpenAuth: () => void;
   dragging: boolean;
   setDragging: (d: boolean) => void;
 }
 
-const TIP_DISMISSED_KEY = 'hb-login-tip-dismissed';
-
 export function ChatInputBar({
   t,
-  isAuth,
   isLoading,
   atBottom,
   onScrollToBottom,
@@ -56,19 +50,11 @@ export function ChatInputBar({
   onStopGeneration,
   onAttachClick,
   onPasteFile,
-  onOpenAuth,
   dragging,
   setDragging,
 }: ChatInputBarProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
-  const [tipDismissed, setTipDismissed] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem(TIP_DISMISSED_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
 
   // Auto-grow textarea up to CSS max-height
   useEffect(() => {
@@ -94,16 +80,6 @@ export function ChatInputBar({
       }
     };
   }, [attachedFile]);
-
-  const handleDismissTip = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setTipDismissed(true);
-    try {
-      sessionStorage.setItem(TIP_DISMISSED_KEY, '1');
-    } catch {
-      /* ignore */
-    }
-  };
 
   const handlePreviewThumb = () => {
     if (!attachedFile || !onPreviewAttached) return;
@@ -205,31 +181,6 @@ export function ChatInputBar({
               aria-label={t.remove}
             >
               <X size={14} />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {!isAuth && !tipDismissed && (
-        <div
-          onClick={onOpenAuth}
-          className="measure no-print mb-2 px-3 py-1.5 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200/90 rounded-xl flex items-center justify-between gap-2 cursor-pointer transition-all group"
-        >
-          <span className="text-[11px] text-neutral-500 truncate">
-            {t.loginTip}
-          </span>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-[11px] font-semibold text-red-600 group-hover:underline flex items-center gap-1">
-              <LogIn size={11} /> {t.login}
-            </span>
-            <button
-              type="button"
-              onClick={handleDismissTip}
-              aria-label={t.close}
-              title={t.close}
-              className="text-neutral-400 hover:text-neutral-700 p-0.5 rounded cursor-pointer"
-            >
-              <X size={12} />
             </button>
           </div>
         </div>

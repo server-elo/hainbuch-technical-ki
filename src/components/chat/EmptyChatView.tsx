@@ -20,7 +20,9 @@ export interface EmptyChatViewProps {
   onPickExample?: (text: string) => void;
   /** Open the interactive HAINBUCH Product Explorer modal. */
   onOpenCatalog?: (cat?: 'all' | 'new' | ProductCategory) => void;
-  /** Immediately submit a generated prompt (Quick Configurator / product spotlight). */
+  /** Open the interactive HAINBUCH Product Explorer focused on a specific product card. */
+  onSelectProduct?: (productId: string) => void;
+  /** Immediately submit a generated prompt (Quick Configurator). */
   onQuickSubmit?: (prompt: string) => void;
 }
 
@@ -66,6 +68,7 @@ export function EmptyChatView({
   onUploadClick,
   onPickExample,
   onOpenCatalog,
+  onSelectProduct,
   onQuickSubmit,
 }: EmptyChatViewProps) {
   const [activeTab, setActiveTab] = useState<'drawing' | 'config'>('drawing');
@@ -100,25 +103,25 @@ export function EmptyChatView({
   };
 
   return (
-    <div className="animate-slide-up w-full max-w-3xl mx-auto pt-2 pb-6 sm:pt-4 sm:pb-8 flex flex-col items-center text-center px-1 sm:px-4">
+    <div className="animate-slide-up w-full max-w-3xl mx-auto pt-1 pb-5 sm:pt-2 sm:pb-6 flex flex-col items-center text-center px-1 sm:px-4">
       {/* Hero */}
       <div className="hero-grid w-full flex flex-col items-center">
-        <span className="hero-badge mb-3 sm:mb-3.5">
+        <span className="hero-badge mb-2 sm:mb-2.5">
           <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-red-600 text-white flex items-center justify-center">
             <ColletMark size={11} />
           </span>
           {t.heroBadge}
         </span>
-        <h1 className="text-[1.5rem] leading-[1.14] sm:text-[2.25rem] font-black tracking-tight text-neutral-900 text-balance">
+        <h1 className="text-[1.45rem] leading-[1.12] sm:text-[2.1rem] font-black tracking-tight text-neutral-900 text-balance">
           {t.heroTitle1}{' '}
           <span className="text-red-600">{t.heroTitle2}</span>
         </h1>
-        <p className="text-xs sm:text-[0.95rem] text-neutral-500 leading-relaxed mt-2.5 max-w-xl text-pretty">
+        <p className="text-xs sm:text-[0.9rem] text-neutral-500 leading-relaxed mt-2 max-w-xl text-pretty">
           {t.heroText}
         </p>
 
         {/* Capabilities */}
-        <ul className="mt-3.5 sm:mt-4 grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-center gap-x-4 gap-y-1.5 text-left">
+        <ul className="mt-3 grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-center gap-x-4 gap-y-1 text-left">
           {features.map((f) => (
             <li
               key={f.title}
@@ -133,7 +136,7 @@ export function EmptyChatView({
       </div>
 
       {/* Mode Switcher: Drawing Upload vs. Quick Configurator */}
-      <div className="w-full max-w-2xl mt-5 sm:mt-6">
+      <div className="w-full max-w-2xl mt-4 sm:mt-5">
         <div className="inline-flex p-1 rounded-xl bg-neutral-100 border border-neutral-200/80 mb-3">
           <button
             type="button"
@@ -303,9 +306,9 @@ export function EmptyChatView({
         )}
       </div>
 
-      {/* HAINBUCH Produktwelt Showcase */}
-      <div className="w-full mt-6 sm:mt-7 text-left">
-        <div className="flex items-center justify-between gap-2 mb-2.5">
+      {/* HAINBUCH Produktwelt Showcase — compact single horizontal strip */}
+      <div className="w-full mt-5 text-left">
+        <div className="flex items-center justify-between gap-2 mb-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className="card-label text-neutral-500 truncate">
               {isDe ? 'HAINBUCH Produktwelt' : 'HAINBUCH Product Portfolio'}
@@ -334,20 +337,20 @@ export function EmptyChatView({
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="flex gap-2 overflow-x-auto pb-1.5 snap-x scroll-thin -mx-1 px-1">
           {featuredProducts.map((p) => (
             <button
               key={p.id}
               type="button"
-              onClick={() => triggerPrompt(p.aiPrompt)}
-              className="group relative flex flex-col bg-white border border-neutral-200 hover:border-red-300 rounded-xl p-2.5 text-left transition-all hover:shadow-md cursor-pointer"
+              onClick={() => (onSelectProduct ? onSelectProduct(p.id) : onOpenCatalog?.('all'))}
+              className="group relative flex flex-col w-36 sm:w-40 shrink-0 snap-start bg-white border border-neutral-200 hover:border-red-300 rounded-xl p-2 text-left transition-all hover:shadow-md cursor-pointer"
             >
               {p.isNew && (
-                <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px] font-black tracking-wide uppercase">
+                <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px] font-black tracking-wide uppercase">
                   {isDe ? 'NEU' : 'NEW'}
                 </span>
               )}
-              <div className="w-full h-16 sm:h-20 flex items-center justify-center rounded-lg bg-neutral-50/70 mb-2 overflow-hidden p-1.5">
+              <div className="w-full h-14 flex items-center justify-center rounded-lg bg-neutral-50/70 mb-1.5 overflow-hidden p-1">
                 <img
                   src={p.image}
                   alt={p.name}
@@ -355,7 +358,7 @@ export function EmptyChatView({
                   className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
                 />
               </div>
-              <span className="text-[11px] sm:text-xs font-bold text-neutral-900 group-hover:text-red-700 leading-tight line-clamp-1">
+              <span className="text-[11px] font-bold text-neutral-900 group-hover:text-red-700 leading-tight line-clamp-1">
                 {p.name}
               </span>
               <span className="text-[10px] text-neutral-500 font-mono mt-0.5 line-clamp-1">
@@ -368,7 +371,7 @@ export function EmptyChatView({
 
       {/* Shop-Floor Examples */}
       {examples.length > 0 && onPickExample && (
-        <div className="w-full mt-6 sm:mt-7">
+        <div className="w-full mt-5">
           <div className="flex items-center gap-3 mb-2.5">
             <span className="h-px flex-1 bg-neutral-200" />
             <span className="card-label text-neutral-400">{t.examplesLabel}</span>

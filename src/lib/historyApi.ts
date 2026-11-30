@@ -1,4 +1,4 @@
-import { API_BASE, apiHeaders } from '../config';
+import { apiFetch, apiHeaders } from '../config';
 
 export interface HistoryItem {
   id: string;
@@ -21,7 +21,7 @@ export interface HistoryMessage {
 }
 
 async function req(path: string, init?: RequestInit) {
-  const r = await fetch(`${API_BASE}${path}`, {
+  const r = await apiFetch(path, {
     ...(init || {}),
     headers: { ...apiHeaders(), ...((init && init.headers) || {}) },
   });
