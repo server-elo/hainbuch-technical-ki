@@ -528,7 +528,7 @@ export default function App() {
 
       {activeSetupSheet && (
         <Suspense fallback={null}>
-          <SetupSheetModal isOpen={!!activeSetupSheet} onClose={() => setActiveSetupSheet(null)} data={activeSetupSheet} t={t} />
+          <SetupSheetModal isOpen={!!activeSetupSheet} onClose={() => setActiveSetupSheet(null)} data={activeSetupSheet} uiLang={uiLang} t={t} />
         </Suspense>
       )}
 

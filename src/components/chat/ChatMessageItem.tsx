@@ -252,7 +252,7 @@ export function ChatMessageItem({
 
         {index > 0 && !msg.error && (
           <div className="msg-actions no-print mt-3.5 pt-2.5 border-t border-neutral-100 flex flex-wrap justify-end items-center gap-2">
-            {parsedSheet && (
+            {parsedSheet && !(msg.analysis?.clampingDossier?.bom?.length) && (
               <button
                 type="button"
                 onClick={() => onOpenSetupSheet(parsedSheet)}

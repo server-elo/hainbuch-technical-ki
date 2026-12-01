@@ -191,4 +191,40 @@ describe("Workholding Engine & Origin Mutation Security", () => {
     );
     assert.strictEqual(isMutationOriginAllowed({ headers: {} }), true);
   });
+
+  test("OD vs ID diameter separation prevents bore diameter from boosting outer collets", () => {
+    const { extractDiametersByRole } = require("../server/services/catalogService.cjs");
+    const roles = extractDiametersByRole("Flanschwelle Außen-Ø 65 h6 und Innenbohrung Ø 40 H7");
+    assert.ok(roles.od.includes(65));
+    assert.ok(roles.id.includes(40));
+    assert.ok(!roles.od.includes(40));
+    const hits = retrieveShop("Flanschwelle Außen-Ø 65 h6 und Innenbohrung Ø 40 H7", 10);
+    const top40OuterCollets = hits.slice(0, 3).filter((h) => /spannkopf/i.test(h.title) && String(h.clampDiaMm) === "40");
+    assert.strictEqual(top40OuterCollets.length, 0, "Ø 40 outer collets must not dominate top results for an Ø 40 H7 inner bore");
+  });
+
+  test("Solution-1 runout is not polluted by conventional 3-jaw chuck comparison later in response", () => {
+    const textWithComparison = [
+      "## 1. Check",
+      "Flanschwelle 42CrMo4 Ø 65 h6, 150 Stück.",
+      "## 2. Lösungen",
+      "### Lösung 1: TOPlus premium Gr. 65",
+      "- 1× TOPlus premium Gr. 65 (Axzug)",
+      "- Rüstzeit Spannkopfwechsel: unter 2 Minuten",
+      "Höchste Präzision mit Rundlauf ≤ 5 µm und Sechseck-Spannkopf SE 65 glatt.",
+      "### Lösung 2: SPANNTOP nova Gr. 65",
+      "Runder Spannkopf für hohe Dämpfung.",
+      "## 4. ROI",
+      "**Ersparnis-Kalkulation (Basis: 150 Stück, Maschinenstundensatz 95 €/h):**",
+      "Ein konventionelles 3-Backenfutter hat nur Rundlauf 0,030 mm und kostet 40 min Rüstzeit. Durch den extrem schnellen Spannkopfwechsel im 1-Futter-Baukasten ergibt sich für Ihr Serienlos von 150 Stück eine direkte Einsparung von ca. 220 € pro Los plus deutlich weniger Ausschuss und kürzere Nebenzeiten im Schichtbetrieb.",
+    ].join("\n");
+    const dossier = extractClampingDossier({ text: textWithComparison, questionText: "Ø 65 h6 42CrMo4", catalogHits: [], shopHits: [], anchorCandidates: [] });
+    assert.ok(dossier);
+    assert.strictEqual(dossier.clamping.size, "Gr. 65");
+    assert.ok(dossier.clamping.runout && /5\s*µm|0,005/i.test(dossier.clamping.runout), `Unexpected runout: ${dossier.clamping.runout}`);
+    assert.ok(!dossier.clamping.colletOrJaw.endsWith("."), `Trailing punctuation in colletOrJaw: ${dossier.clamping.colletOrJaw}`);
+    assert.ok(dossier.bom.some((b) => b.name === "TOPlus premium Gr. 65"), `Expected clean BOM name without 1× prefix, got: ${JSON.stringify(dossier.bom)}`);
+    assert.ok(!dossier.bom.some((b) => /Rüstzeit/i.test(b.name)), `Setup-time bullet leaked into BOM: ${JSON.stringify(dossier.bom)}`);
+    assert.ok(dossier.roiSummary && dossier.roiSummary.includes("220 €") && !dossier.roiSummary.endsWith(":"), `ROI summary should pick real savings not €/h header: ${dossier.roiSummary}`);
+  });
 });

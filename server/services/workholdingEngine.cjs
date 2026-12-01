@@ -76,44 +76,82 @@ function extractSizeFromName(name) {
   return m ? m[1] : undefined;
 }
 
+function truncateClean(str, maxLen = 210) {
+  const s = String(str || "").trim();
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen);
+  // Only end on a real sentence boundary (never German abbreviations like ca., z. B., Stk., Gr., Nr.)
+  const sentMatches = [...cut.matchAll(/[.!?](?=\s+[A-ZÄÖÜ]|$)/g)];
+  for (let i = sentMatches.length - 1; i >= 0; i--) {
+    const idx = sentMatches[i].index;
+    if (idx < Math.floor(maxLen * 0.6)) break;
+    const before = cut.slice(Math.max(0, idx - 8), idx);
+    if (/(?:^|\s)(?:ca|z\.?\s*B|Stk|Gr|Nr|Pos|min|max|bzw|inkl|usw|ggf|etc|Abb|Tab)$/i.test(before)) continue;
+    return cut.slice(0, idx + 1).trim();
+  }
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trim().replace(/[,;:\-–]+$/, "") + "…";
+}
+
+function defaultRunoutForSystem(systemName) {
+  const s = String(systemName || "").toLowerCase();
+  if (s.includes("toplus premium")) return "≤ 0,005 mm";
+  if (s.includes("toplus")) return "≤ 0,010 mm";
+  if (s.includes("spanntop")) return "≤ 0,015 mm";
+  if (s.includes("mando") || s.includes("maxxos") || s.includes("microspanndorn")) return "≤ 0,010 mm";
+  if (s.includes("manok") || s.includes("hydrok")) return "≤ 0,010 mm";
+  return undefined;
+}
+
 /**
- * Deterministically match workpiece diameters and machine spindle/table against CATALOG before LLM generation.
+ * Deterministically match workpiece diameters and machine spindle/table against FULL CATALOG before LLM generation.
  */
 function buildDeterministicAnchor({ query = "", machine = null, catalogHits = [] }) {
   const dias = extractDiameters(query);
   const primaryDia = dias.length ? Math.max(...dias) : null;
   const mode = detectMachiningMode(query, machine);
 
-  const pool = catalogHits.length ? catalogHits : CATALOG;
+  const hitNames = new Set((catalogHits || []).map((c) => c && c.name).filter(Boolean));
+  const pool = CATALOG.length ? CATALOG : catalogHits;
   const scored = [];
   for (const entry of pool) {
     if (!entry || !entry.name) continue;
     const name = entry.name;
     const f = entry.fields || {};
     const range = catalogClampRange(entry);
-    let score = 0;
+    let score = hitNames.has(name) ? 3 : 0;
 
     if (primaryDia !== null && range) {
       if (primaryDia >= range[0] && primaryDia <= range[1]) {
-        // Prefer tightest safe chuck size over vastly oversized chucks
-        score += 12 - Math.min(8, Math.floor((range[1] - primaryDia) / 15));
+        // Strongly prefer tightest safe chuck size (e.g. Gr. 65 for Ø 65 mm over oversized Gr. 100)
+        const overshoot = range[1] - primaryDia;
+        score += 18 - Math.min(10, Math.floor(overshoot / 8));
       } else {
-        score -= 10;
+        score -= 14;
       }
     }
 
     const isMillItem = /(?:MANOK|HYDROK|InoFlex\s+VF|DockLock|Magnetmodul|Backenmodul)/i.test(name);
     const isLatheItem = /(?:TOPlus|SPANNTOP|InoFlex\s+VD|InoFlex\s+VT|TOROK|MANDO|MAXXOS|B-Top|B-teX|Microspanndorn)/i.test(name);
-    if (mode === "mill" && isMillItem) score += 6;
-    if (mode === "mill" && isLatheItem && !/MANDO/i.test(name)) score -= 3;
-    if ((mode === "lathe" || mode === "millturn") && isLatheItem) score += 4;
+    if (mode === "mill" && isMillItem) score += 8;
+    if (mode === "mill" && isLatheItem && !/MANDO/i.test(name)) score -= 5;
+    if ((mode === "lathe" || mode === "millturn") && isLatheItem) score += 5;
     if (f.spannkraft_radial_kn || f.drehzahl_max) score += 2;
 
-    if (score > 0 || scored.length < 4) scored.push({ entry, score });
+    if (score > 0) scored.push({ entry, score });
   }
 
   scored.sort((a, b) => b.score - a.score);
-  const candidates = scored.slice(0, 4).map((x) => x.entry);
+  // Deduplicate by family+size so up to 4 distinct solutions appear
+  const candidates = [];
+  const seenCand = new Set();
+  for (const s of scored) {
+    const key = s.entry.name.toLowerCase().replace(/\s+/g, " ");
+    if (seenCand.has(key)) continue;
+    seenCand.add(key);
+    candidates.push(s.entry);
+    if (candidates.length >= 4) break;
+  }
 
   const lines = [];
   if (primaryDia !== null) {
@@ -249,47 +287,69 @@ function extractClampingDossier({
     ? "OP 10 (Hauptspannung / 1-Aufspannungs-Ziel)"
     : "1-Futter-Baukastenprinzip";
 
-  // Pick primary system from Solution 1 / earliest mention in answer text
+  // Scope Solution 1 block cleanly so comparisons / 3-jaw chucks don't pollute primary specs
+  const sol1Match = text.match(/###[^\n]*(?:Lösung\s*1|Solution\s*1|1\.)[^\n]*\n[\s\S]*?(?=\n###|\n##|\n---|$)/i);
+  const sol1Block = sol1Match ? sol1Match[0] : text.slice(0, 1400);
+
+  // Pick primary system from Solution 1 / earliest mention
   let primarySystem = "—";
   let earliestIdx = Infinity;
   for (const sp of SYSTEM_PATTERNS) {
-    const m = sp.re.exec(text);
-    if (m && m.index < earliestIdx) {
-      earliestIdx = m.index;
+    const m = sp.re.exec(sol1Block) || sp.re.exec(text);
+    const idx = m ? (sp.re.exec(sol1Block) ? m.index : 10000 + m.index) : Infinity;
+    if (m && idx < earliestIdx) {
+      earliestIdx = idx;
       primarySystem = m[0].replace(/\s+/g, " ").trim();
     }
   }
 
-  // Ground specs in matching verified CATALOG item
-  const catPool = [...(anchorCandidates || []), ...(catalogHits || [])];
-  const matchedCat = catPool.find((c) => c && primarySystem !== "—" && c.name.toLowerCase().includes(primarySystem.split(" ")[0].toLowerCase()))
-    || anchorCandidates?.[0]
-    || catalogHits?.[0]
-    || null;
+  const sol1SizeM = sol1Block.match(/\bGr(?:öße|\.)\s*(\d{2,3}(?:\/\d{2,3})?)\b/i)
+    || text.match(/\bGr(?:öße|\.)\s*(\d{2,3}(?:\/\d{2,3})?)\b/i);
+  const desiredSize = sol1SizeM ? sol1SizeM[1] : undefined;
+
+  // Ground specs in matching verified CATALOG item (exact family + size preferred)
+  const catPool = [...(anchorCandidates || []), ...(catalogHits || []), ...CATALOG];
+  const famHead = primarySystem !== "—" ? primarySystem.split(" ")[0].toLowerCase() : "";
+  const matchedCat =
+    (famHead && desiredSize && catPool.find((c) => c && c.name.toLowerCase().includes(famHead) && extractSizeFromName(c.name) === desiredSize)) ||
+    (famHead && catPool.find((c) => c && c.name.toLowerCase().includes(famHead))) ||
+    anchorCandidates?.[0] ||
+    catalogHits?.[0] ||
+    null;
 
   const catFields = (matchedCat && matchedCat.fields) || {};
-  const textSizeM = text.match(/\bGr(?:öße|\.)\s*(\d{2,3}(?:\/\d{2,3})?)\b/i);
   const catSize = matchedCat ? extractSizeFromName(matchedCat.name) : undefined;
-  const size = (catSize && `Gr. ${catSize}`) || (textSizeM && `Gr. ${textSizeM[1]}`) || undefined;
+  const size = (desiredSize && `Gr. ${desiredSize}`) || (catSize && `Gr. ${catSize}`) || undefined;
 
-  const colletMatch = text.match(/(?:Spannkopf\s+(?:TOP|SK|SE|RD)\s*[^\n,|;]{1,36}|Segmentspannbüchse\s+[^\n,|;]{1,36}|Aufsatzbacken\s+[^\n,|;]{1,36}|Backenmodul\s*[^\n,|;]{0,36}|Spannzange\s*[^\n,|;]{0,36})/i);
-  const colletOrJaw = colletMatch
-    ? colletMatch[0].replace(/[*`]/g, "").trim()
-    : (catFields.spannbereich_mm ? `Spannkopf / Spannelement (${catFields.spannbereich_mm} mm)` : "—");
-
-  const pressMatch = text.match(/(\d{1,2}(?:[.,]\d)?\s*(?:–|-)?\s*\d{0,2}\s*bar)/i);
-  const forceMatch = text.match(/(?:Spannkraft|F_?sp)[^0-9\n]{0,18}(\d+(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*kN)/i);
-  const rpmMatch = text.match(/(?:n_?max|max\.?\s*Drehzahl)[^0-9\n]{0,18}(\d[\d.,]*\s*(?:1\/min|min⁻¹|U\/min|rpm))/i);
-  const runoutMatch = text.match(/(?:Rundlauf(?:genauigkeit)?|Wiederholgenauigkeit)[^0-9<\n]{0,18}([≤<≈]?\s*0[.,]\d+\s*(?:mm|µm))/i);
+  const pressMatch = sol1Block.match(/(\d{1,2}(?:[.,]\d)?\s*(?:–|-)?\s*\d{0,2}\s*bar)/i)
+    || text.match(/(\d{1,2}(?:[.,]\d)?\s*(?:–|-)?\s*\d{0,2}\s*bar)/i);
+  const forceMatch = sol1Block.match(/(?:Spannkraft|F_?sp)[^0-9\n]{0,18}(\d+(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*kN)/i)
+    || text.match(/(?:Spannkraft|F_?sp)[^0-9\n]{0,18}(\d+(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*kN)/i);
+  const rpmMatch = sol1Block.match(/(?:n_?max|max\.?\s*Drehzahl)[^0-9\n]{0,18}(\d[\d.,]*\s*(?:1\/min|min⁻¹|U\/min|rpm))/i);
+  const sol1RunoutMatch = sol1Block.match(/(?:Rundlauf(?:genauigkeit)?|Wiederholgenauigkeit)[^0-9<\n]{0,18}([≤<≈]?\s*(?:0[.,]\d+\s*mm|\d{1,2}\s*µm))/i);
 
   const forceKn = forceMatch ? forceMatch[1].trim() : (catFields.spannkraft_radial_kn ? `${catFields.spannkraft_radial_kn} kN` : "—");
-  const maxRpm = rpmMatch ? rpmMatch[1].trim() : (catFields.drehzahl_max ? `${catFields.drehzahl_max} 1/min` : "—");
-  const runout = runoutMatch ? runoutMatch[1].trim() : (catFields.rundlauf_mm ? `≤ ${catFields.rundlauf_mm} mm` : undefined);
+  const maxRpm = (catFields.drehzahl_max ? `${catFields.drehzahl_max} 1/min` : (rpmMatch ? rpmMatch[1].trim() : "—"));
+  const runout = (sol1RunoutMatch && sol1RunoutMatch[1].trim())
+    || (catFields.rundlauf_mm ? `≤ ${catFields.rundlauf_mm} mm` : undefined)
+    || defaultRunoutForSystem(primarySystem);
   const heroFile = primarySystem !== "—" ? getHeroForProduct(primarySystem) : (matchedCat ? getHeroForProduct(matchedCat.name) : null);
 
-  // ROI summary line
-  const roiLineMatch = text.match(/[^\n]*(?:sparen\s+Sie|Ersparnis|Rüstzeitreduzierung|Gesamtersparnis)[^\n]*€[^\n]*/i);
-  const roiSummary = roiLineMatch ? roiLineMatch[0].replace(/^[-*•\s]+/, "").replace(/[*`]/g, "").trim().slice(0, 220) : undefined;
+  // ROI summary: pick the actual Euro/Dollar savings sentence (skip headings ending in ':' or pure hourly-rate headers like '95 €/h')
+  const roiCandidates = [...text.matchAll(/[^\n]*(?:sparen\s+Sie|Ersparnis|Einsparung|Rüstzeitreduzierung|Gesamtersparnis|you\s+save|savings|cost\s+reduction)[^\n]*[€$][^\n]*/gi)]
+    .map((m) => m[0].replace(/^[-*•#\s]+/, "").replace(/[*`]/g, "").trim())
+    .filter(Boolean);
+  const roiPicked = roiCandidates.find((line) => !line.endsWith(":") && /[€$](?!\s*\/\s*h\b)/.test(line))
+    || roiCandidates.find((line) => !line.endsWith(":"))
+    || roiCandidates[0];
+  let roiSummary;
+  if (roiPicked) {
+    const sentences = roiPicked.split(/(?<!\b(?:ca|z\.B|z\. B|Stk|Gr|Nr|Pos|min|max|bzw|inkl|usw|ggf|etc|Abb|Tab)[.!?])(?<=[.!?])\s+(?=[A-ZÄÖÜ])/);
+    const hitSent = sentences.find((s) => /[€$](?!\s*\/\s*h\b)/.test(s) && /(?:spar|Ersparnis|Einsparung|Rüstzeit|save|saving|cost)/i.test(s))
+      || sentences.find((s) => /[€$]/.test(s))
+      || roiPicked;
+    roiSummary = truncateClean(hitSent, 240);
+  }
 
   // Build verified BOM
   const bom = [];
@@ -298,6 +358,7 @@ function extractClampingDossier({
   const addBom = ({ matNr = "", name, category, image }) => {
     const cleanName = String(name || "")
       .replace(/^\d+\.\s*/, "")
+      .replace(/^\d+\s*[x×]\s*/i, "")
       .replace(/[:–-]\s*$/, "")
       .replace(/[*`]/g, "")
       .trim()
@@ -349,22 +410,22 @@ function extractClampingDossier({
 
   // Pass 2: Structured component mentions in bullet lines
   if (bom.length < 6) {
-    const bomLines = text.match(/(?:[-*•]\s*(?:1x\s*)?(?:HAINBUCH\s+)?([^\n|]+))/gi) || [];
+    const bomLines = text.match(/(?:[-*•]\s*(?:\d+\s*[x×]\s*)?(?:HAINBUCH\s+)?([^\n|]+))/gi) || [];
     for (const bl of bomLines) {
       if (bom.length >= 8) break;
-      const clean = bl.replace(/^[-*•\s]+(?:1x\s*)?/, "").replace(/[*`]/g, "").trim();
+      const clean = bl.replace(/^[-*•\s]+(?:\d+\s*[x×]\s*)?/i, "").replace(/[*`]/g, "").trim();
       if (clean.length < 8 || /http|Quellen|Option\s+[AB]/i.test(clean)) continue;
       const matM = clean.match(/\b(100\d{5}|[6789]\d{4,7})\b/);
       const namePart = clean.split(/[(:]/)[0].replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").trim();
       if (
         namePart.length < 5 ||
         namePart.length > 58 ||
-        /^(OP\s*\d+|Vorteil|Nachteil|Hinweis|Fazit|Strategie|Geometrie|Durch|Bei|Für|Der|Die|Das)\b/i.test(namePart) ||
+        /^(OP\s*\d+|Vorteil|Nachteil|Hinweis|Fazit|Strategie|Geometrie|Rüstzeit|Zykluszeit|Wechselzeit|Einsparung|Ersparnis|Vergleich|Kosten|Rechnung|Berechnung|Durch|Bei|Für|Der|Die|Das)\b/i.test(namePart) ||
         /\b(bietet|sorgt|ermöglicht|garantiert|verhindert|reduziert|spart|eignet)\b/i.test(namePart)
       ) {
         continue;
       }
-      if (!/\b(?:SPANNTOP|TOPlus|MANOK|HYDROK|TOROK|InoFlex|MANDO|MAXXOS|B-teX|B-Top|Microspanndorn|centroteX|monteq|DockLock|TestIt|Magnetmodul|Spannkopf|Segmentspannbüchse|Backenmodul|Längsanschlag|Werkstückanschlag|Aufsatzbacken|vario)/i.test(namePart)) {
+      if (!/\b(?:SPANNTOP|TOPlus|MANOK|HYDROK|TOROK|InoFlex|MANDO|MAXXOS|B-teX|B-Top|Microspanndorn|centroteX|monteq|DockLock|TestIt|Magnetmodul|Spannkopf(?!wechsel)|Segmentspannbüchse|Backenmodul|Längsanschlag|Werkstückanschlag|Aufsatzbacken|vario)/i.test(namePart)) {
         continue;
       }
       const h = getHeroForProduct(namePart);
@@ -388,6 +449,18 @@ function extractClampingDossier({
       });
     }
   }
+
+  // Pick clean colletOrJaw from Solution 1 or verified BOM element (never stray prose or mid-word parens)
+  const sol1ColletMatch = sol1Block.match(/(?:(?:Sechseck-|Rund-|Vierkant-)?Spannkopf\s+[^\n,|;.(&+:–-]{2,36}|Segmentspannbüchse\s+[^\n,|;.(&+:–-]{2,36}|Aufsatzbacken\s+[^\n,|;.(&+:–-]{2,36}|2-Backenmodul|3-Backenmodul)/i);
+  const bomSpannelement = bom.find((b) => b.category === "Spannelement");
+  const rawSol1Collet = sol1ColletMatch
+    ? sol1ColletMatch[0].replace(/[*`.,;\s]+$/, "").trim()
+    : "";
+  // Prefer verified BOM Spannelement if Solution-1 text only had a generic prose phrase without size/code
+  const colletOrJaw = (rawSol1Collet && /\d|Backenmodul/i.test(rawSol1Collet) ? rawSol1Collet : "")
+    || (bomSpannelement && bomSpannelement.name)
+    || rawSol1Collet
+    || (catFields.spannbereich_mm ? `Spannkopf (${catFields.spannbereich_mm} mm)` : "—");
 
   return {
     title,
