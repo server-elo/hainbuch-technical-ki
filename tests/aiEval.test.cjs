@@ -11,6 +11,7 @@ const {
   computeCentrifugalClampingCheck,
   computeDeterministicRoi,
   buildDeterministicAnchor,
+  extractClampingDossier,
 } = require("../server/services/workholdingEngine.cjs");
 const { parseStructuredOcrJson, structuredOcrToDimensions, structuredOcrToTranscript } = require("../server/services/visionService.cjs");
 const { assembleSystemPrompt, MAX_SYSTEM_PROMPT_CHARS } = require("../server/services/promptAssembler.cjs");
@@ -184,5 +185,36 @@ describe("AI Layers Offline Evaluation Suite", () => {
     assert.ok(retrieveKbHybrid("TOPlus premium Rundlauf", null, 4).length > 0);
     assert.ok(retrieveCatalogHybrid("MANOK plus 5-Achs Fräsen", null, 4).length > 0);
     assert.ok(retrieveShop("60x60x135 mm MANOK Vierkant", 6).length > 0);
+  });
+
+  test("extractClampingDossier deduplicates identical catalog family SKUs and caps BOM at 5 distinct items", () => {
+    const sample = [
+      "## 1. HAINBUCH 1-Futter-Baukasten (MANDO Adapt)",
+      "### Lösung 1: MANDO Adapt T212 RD mit Segmentspannbüchse SAD200",
+      "- MANDO Adapt T212 RD (Mat.-Nr. `10000461`, `10000471`, `10000466`) für verschiedene Baugrößen.",
+      "- MANDO Adapt T812 RD (Mat.-Nr. `10000462`, `10000477`, `10000478`) für Durchgangsspannung.",
+      "- Segmentspannbüchse SAD200 24,00 mm rd (Mat.-Nr. `10008231`) für die Innenbohrung Ø 24 H7.",
+      "Die Rüstzeit sinkt von 35 Minuten auf 2 Minuten. Pro Los sparen Sie 52,25 € bei 95 €/h.",
+    ].join("\n");
+    const dossier = extractClampingDossier({
+      text: sample,
+      questionText: "Passenden Spannkopf / Adaption & Materialnummern auflisten",
+    });
+    assert.ok(dossier, "Expected clamping dossier");
+    assert.ok(dossier.bom.length <= 5, `BOM should cap at 5 items, got ${dossier.bom.length}`);
+    const names = dossier.bom.map((b) => b.name.toLowerCase());
+    assert.strictEqual(new Set(names).size, names.length, `Duplicate BOM names found: ${names.join(", ")}`);
+    assert.strictEqual(
+      names.filter((n) => n.includes("mando adapt t212 rd")).length,
+      1,
+      "Should emit only 1 MANDO Adapt T212 RD row"
+    );
+    assert.strictEqual(
+      names.filter((n) => n.includes("mando adapt t812 rd")).length,
+      1,
+      "Should emit only 1 MANDO Adapt T812 RD row"
+    );
+    // Concrete Shop SKU (Segmentspannbüchse) should appear first before generic catalog families
+    assert.strictEqual(dossier.bom[0].matNr, "10008231");
   });
 });

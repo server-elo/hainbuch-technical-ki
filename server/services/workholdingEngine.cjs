@@ -603,11 +603,14 @@ function extractClampingDossier({
     roiSummary = truncateClean(hitSent, 240);
   }
 
-  // Build verified BOM
+  // Build verified, deduplicated BOM (max 5 distinct components; Solution 1 & concrete Shop SKUs first)
+  const MAX_BOM_ITEMS = 5;
   const bom = [];
-  const seenBom = new Set();
+  const seenMat = new Set();
+  const seenNameExact = new Set();
   const seenNamesLower = [];
   const addBom = ({ matNr = "", name, category, image }) => {
+    if (bom.length >= MAX_BOM_ITEMS) return;
     const cleanName = String(name || "")
       .replace(/^\d+\.\s*/, "")
       .replace(/^\d+\s*[x×]\s*/i, "")
@@ -616,11 +619,13 @@ function extractClampingDossier({
       .trim()
       .slice(0, 90);
     if (!cleanName || cleanName.length < 5) return;
-    const low = cleanName.toLowerCase();
-    const key = matNr ? `m:${matNr}` : `n:${low}`;
-    if (seenBom.has(key)) return;
+    const low = cleanName.toLowerCase().replace(/\s+/g, " ");
+    if (matNr && seenMat.has(matNr)) return;
+    // Never emit duplicate rows for the same product family (e.g. 3 sizes of 'MANDO Adapt T212 RD')
+    if (seenNameExact.has(low)) return;
     if (!matNr && seenNamesLower.some((ex) => ex.includes(low) || low.includes(ex))) return;
-    seenBom.add(key);
+    if (matNr) seenMat.add(matNr);
+    seenNameExact.add(low);
     seenNamesLower.push(low);
     const q = matNr || cleanName.replace(/HAINBUCH\s*/i, "");
     bom.push({
@@ -634,10 +639,16 @@ function extractClampingDossier({
     });
   };
 
-  // Pass 1: Real material numbers explicitly mentioned in response text -> resolve from SHOP / CATALOG
-  const matMatches = [...text.matchAll(/\b(100\d{5})\b/g)].map((m) => m[1]);
-  for (const matNr of matMatches) {
-    if (bom.length >= 10) break;
+  // Pass 1: Real material numbers explicitly mentioned in Solution 1 first, then full text
+  // Concrete Shop SKUs (exact diameter/size titles) take precedence over generic catalog families
+  const orderedMatNrs = [
+    ...[...sol1Block.matchAll(/\b(100\d{5})\b/g)].map((m) => m[1]),
+    ...[...text.matchAll(/\b(100\d{5})\b/g)].map((m) => m[1]),
+  ];
+  const uniqueMatNrs = [...new Set(orderedMatNrs)];
+
+  for (const matNr of uniqueMatNrs) {
+    if (bom.length >= MAX_BOM_ITEMS) break;
     const shopItem = SHOP_BY_MATNR.get(matNr);
     if (shopItem) {
       addBom({
@@ -646,8 +657,11 @@ function extractClampingDossier({
         category: classifyBomCategory(shopItem.title, shopItem.category),
         image: shopItem.image ? `/shop-img/${shopItem.image}` : undefined,
       });
-      continue;
     }
+  }
+  for (const matNr of uniqueMatNrs) {
+    if (bom.length >= MAX_BOM_ITEMS) break;
+    if (SHOP_BY_MATNR.has(matNr)) continue;
     const catItem = CATALOG_BY_MATNR.get(matNr);
     if (catItem) {
       const h = getHeroForProduct(catItem.name);
@@ -660,11 +674,12 @@ function extractClampingDossier({
     }
   }
 
-  // Pass 2: Structured component mentions in bullet lines
-  if (bom.length < 6) {
-    const bomLines = text.match(/(?:[-*•]\s*(?:\d+\s*[x×]\s*)?(?:HAINBUCH\s+)?([^\n|]+))/gi) || [];
+  // Pass 2: Structured component mentions in bullet lines (Solution 1 first)
+  if (bom.length < 4) {
+    const bomSource = `${sol1Block}\n${text}`;
+    const bomLines = bomSource.match(/(?:[-*•]\s*(?:\d+\s*[x×]\s*)?(?:HAINBUCH\s+)?([^\n|]+))/gi) || [];
     for (const bl of bomLines) {
-      if (bom.length >= 8) break;
+      if (bom.length >= MAX_BOM_ITEMS) break;
       const clean = bl.replace(/^[-*•\s]+(?:\d+\s*[x×]\s*)?/i, "").replace(/[*`]/g, "").trim();
       if (clean.length < 8 || /http|Quellen|Option\s+[AB]/i.test(clean)) continue;
       const matM = clean.match(/\b(100\d{5}|[6789]\d{4,7})\b/);

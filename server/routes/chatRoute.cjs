@@ -367,7 +367,7 @@ async function handleChat(req, res) {
       const lines = catalogHits.map((p) => {
         const hero = getHeroForProduct(p.name);
         const img = hero ? ` | Foto: ![${p.name}](/hero-img/${hero})` : "";
-        return `- ${p.name}${p.fields ? " | Technische Daten: " + catalogText(p) : ""} | Materialnummern: ${(p.matnr || []).join(", ") || "—"}${img}`;
+        return `- ${p.name}${p.fields ? " | Technische Daten: " + catalogText(p) : ""} | Materialnummern: ${(p.matnr || []).slice(0, 2).join(", ") || "—"}${img}`;
       });
       catalogContext = `\n\nHAINBUCH-KATALOG-PRODUKTE MIT OFFIZIELLEN TECHNISCHEN DATEN (maßgeblich – diese Werte in Tabellen übernehmen; Fotos direkt einbinden):\n${lines.join("\n")}`;
     }

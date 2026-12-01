@@ -23,6 +23,7 @@ export function AnalysisBlock({
   onOpenSetupSheet?: () => void;
 }) {
   const [dimsOpen, setDimsOpen] = useState(true);
+  const [bomOpen, setBomOpen] = useState(false);
   const [copiedBom, setCopiedBom] = useState(false);
 
   const isDe = lang === 'de';
@@ -30,7 +31,21 @@ export function AnalysisBlock({
   const dims = analysis.drawingDimensions || [];
   const fits = analysis.fitSolutions || [];
   const dossier = analysis.clampingDossier;
-  const bom = dossier?.bom || [];
+
+  // Defensive deduplication so even previously cached messages never show duplicate family cards
+  const bom = (() => {
+    const raw = dossier?.bom || [];
+    const seen = new Set<string>();
+    const out = [];
+    for (const item of raw) {
+      const key = String(item.name || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      out.push(item);
+      if (out.length >= 5) break;
+    }
+    return out;
+  })();
 
   if (!checks.length && !dims.length && !fits.length && !bom.length) return null;
 
@@ -38,7 +53,7 @@ export function AnalysisBlock({
     const heading = isDe ? 'HAINBUCH Stückliste' : 'HAINBUCH Bill of Materials';
     const lines = [
       `${heading}${dossier?.title ? ` — ${dossier.title}` : ''}`,
-      ...bom.map((b) => `- Pos ${b.pos}: ${b.matNr ? `[${b.matNr}] ` : ''}${b.name} (${b.category}) ×${b.qty}`),
+      ...bom.map((b, idx) => `- Pos ${idx + 1}: ${b.matNr ? `[${b.matNr}] ` : ''}${b.name} (${b.category}) ×${b.qty}`),
     ];
     navigator.clipboard.writeText(lines.join('\n'));
     setCopiedBom(true);
@@ -46,10 +61,10 @@ export function AnalysisBlock({
   };
 
   return (
-    <div className="mt-3.5 space-y-3">
+    <div className="mt-3.5 space-y-2.5">
       {/* 1) Verified Deterministic Engineering Checks */}
       {checks.length > 0 && (
-        <div className="border border-emerald-200/80 rounded-xl bg-emerald-50/35 px-3 py-2.5">
+        <div className="border border-emerald-200/80 rounded-xl bg-emerald-50/35 px-3 py-2">
           <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-1.5">
             <ShieldCheck size={12} className="text-emerald-600 shrink-0" />
             <span>{isDe ? 'Verifizierte Engineering-Checks' : 'Verified Engineering Checks'}</span>
@@ -122,26 +137,34 @@ export function AnalysisBlock({
       {/* 3) Interactive ISO 286 Fit Diagrams */}
       {fits.length > 0 && fits.map((fit, i) => <FitDiagram key={i} fit={fit} />)}
 
-      {/* 3) Verified HAINBUCH BOM & Quick-Order Strip */}
+      {/* 4) Compact Collapsible HAINBUCH BOM & Setup Sheet Bar (closed by default) */}
       {bom.length > 0 && (
-        <div className="no-print border border-neutral-200/90 rounded-xl bg-neutral-50/70 p-3 sm:p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <div className="flex items-center gap-2 min-w-0">
-              <ShoppingCart size={14} className="text-red-600 shrink-0" />
+        <div className="no-print border border-neutral-200/90 rounded-xl bg-neutral-50/80 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-3 py-2">
+            <button
+              type="button"
+              onClick={() => setBomOpen((o) => !o)}
+              aria-expanded={bomOpen}
+              className="flex items-center gap-1.5 min-w-0 text-left hover:text-red-700 transition-colors cursor-pointer"
+            >
+              <ShoppingCart size={13} className="text-red-600 shrink-0" />
               <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-800 truncate">
-                {isDe
-                  ? `HAINBUCH Stückliste & Direktbestellung (${bom.length})`
-                  : `HAINBUCH BOM & Direct Shop Links (${bom.length})`}
+                {isDe ? `Stückliste (${bom.length})` : `BOM (${bom.length})`}
               </span>
-            </div>
+              <ChevronDown
+                size={14}
+                className={`text-neutral-400 transition-transform shrink-0 ${bomOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={copyBom}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-neutral-200 hover:border-neutral-400 text-[11px] font-semibold text-neutral-700 transition-colors cursor-pointer"
+                title={isDe ? 'BOM kopieren' : 'Copy BOM'}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-neutral-200 hover:border-neutral-400 text-[11px] font-semibold text-neutral-700 transition-colors cursor-pointer"
               >
                 {copiedBom ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
-                <span>{copiedBom ? t.copied : (isDe ? 'BOM kopieren' : 'Copy BOM')}</span>
+                <span className="hidden sm:inline">{copiedBom ? t.copied : (isDe ? 'BOM kopieren' : 'Copy BOM')}</span>
               </button>
               {onOpenSetupSheet && (
                 <button
@@ -156,32 +179,31 @@ export function AnalysisBlock({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            {bom.map((b) => (
-              <a
-                key={`${b.pos}-${b.matNr || b.name}`}
-                href={b.shopUrl || `https://shop.hainbuch.com/search?q=${encodeURIComponent(b.matNr || b.name)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-white border border-neutral-200/80 hover:border-red-300 hover:bg-red-50/20 transition-all"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
+          {bomOpen && (
+            <div className="border-t border-neutral-200/80 bg-white divide-y divide-neutral-100">
+              {bom.map((b, idx) => (
+                <a
+                  key={`${idx}-${b.matNr || b.name}`}
+                  href={b.shopUrl || `https://shop.hainbuch.com/search?q=${encodeURIComponent(b.matNr || b.name)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex items-center justify-between gap-2 px-3 py-1.5 hover:bg-red-50/40 transition-colors"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
                     {b.matNr && (
-                      <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200/70 shrink-0">
+                      <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-700 group-hover:bg-red-50 group-hover:text-red-700 shrink-0">
                         {b.matNr}
                       </span>
                     )}
-                    <span className="text-xs font-semibold text-neutral-900 group-hover:text-red-700 truncate">
+                    <span className="text-xs font-medium text-neutral-800 group-hover:text-red-700 truncate">
                       {b.name}
                     </span>
                   </div>
-                  <span className="text-[10px] text-neutral-400 block mt-0.5 truncate">{b.category}</span>
-                </div>
-                <ExternalLink size={12} className="text-neutral-300 group-hover:text-red-600 shrink-0" />
-              </a>
-            ))}
-          </div>
+                  <ExternalLink size={11} className="text-neutral-300 group-hover:text-red-600 shrink-0" />
+                </a>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
