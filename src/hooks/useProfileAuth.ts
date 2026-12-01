@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { T, type UiLang } from '../i18n';
 import { fetchStatus, refreshApiBase, onSessionExpired, onApiBaseChange } from '../lib/apiClient';
-import { loadProfile, saveProfile, clearProfile, suggestedLangFor, type Profile } from '../lib/profile';
+import { loadProfile, saveProfile, saveEffectiveLang, clearProfile, suggestedLangFor, type Profile } from '../lib/profile';
+import { STORAGE_KEYS, safeRemoveItem } from '../lib/storage';
 import { logoutSession, deleteAccount } from '../lib/historyApi';
 
 /** Country (via Cloudflare CF-IPCountry) → UI language */
@@ -19,7 +20,7 @@ export function useProfileAuth(
   onNotify?: (msg: string) => void
 ) {
   const [profile, setProfile] = useState<Profile>(() => loadProfile());
-  const [uiLang, setUiLang] = useState<UiLang>(() => profile.uiLangOverride || 'de');
+  const [uiLang, setUiLang] = useState<UiLang>(() => profile.uiLangOverride || profile.lastLang || 'de');
   const [geoCountry, setGeoCountry] = useState('');
   const [llmOnline, setLlmOnline] = useState<boolean | null>(null);
   const [apiBaseVersion, setApiBaseVersion] = useState(0);
@@ -40,6 +41,27 @@ export function useProfileAuth(
 
   // React to rotated Cloudflare tunnel URLs so already-open tabs refresh dynamic image URLs
   useEffect(() => onApiBaseChange(() => setApiBaseVersion((v) => v + 1)), []);
+
+  // Cross-tab sync: if another tab logs out, logs in, or changes language/country, reflect immediately
+  useEffect(() => {
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key && ev.key !== STORAGE_KEYS.PROFILE) return;
+      const prevToken = profileRef.current.token;
+      const next = loadProfile();
+      profileRef.current = next;
+      setProfile(next);
+      const syncedLang = next.uiLangOverride || next.lastLang;
+      if (syncedLang && syncedLang !== uiLangRef.current) {
+        setUiLang(syncedLang);
+      }
+      // If user signed out or switched accounts in another tab, clear active conversation in this tab too
+      if (prevToken && prevToken !== next.token) {
+        onResetChatRef.current?.();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   // Auto-logout cleanly when a stored Bearer token is rejected with 401 'login required'
   useEffect(() => {
@@ -103,24 +125,30 @@ export function useProfileAuth(
     };
   }, []);
 
-  // Sync uiLang with localStorage for apiHeaders
+  // Sync effective uiLang into the single consolidated hb-profile-v1 key
   useEffect(() => {
-    try { localStorage.setItem('ui-lang', uiLang); } catch { /* ignore */ }
+    saveEffectiveLang(uiLang);
   }, [uiLang]);
 
   const handleAuthSaved = (r: { email: string; displayName: string; country: string; token: string }) => {
+    // Purge guest localStorage draft upon sign-in so guest chats never leak into an authenticated session
+    safeRemoveItem(STORAGE_KEYS.GUEST_DRAFT);
     const next: Profile = {
       ...profile,
       email: r.email,
       displayName: r.displayName,
       country: r.country || profile.country || geoCountry,
       token: r.token,
+      lastLang: uiLang,
     };
     profileRef.current = next;
     if (!next.uiLangOverride) {
       const s = (next.country && suggestedLangFor(next.country))
         || (geoCountry && COUNTRY_LANG[geoCountry]) || null;
-      if (s) setUiLang(s);
+      if (s) {
+        next.lastLang = s;
+        setUiLang(s);
+      }
     }
     setProfile(next);
     saveProfile(next);
@@ -146,7 +174,7 @@ export function useProfileAuth(
 
   const handleCountryPick = (country: string, lang: UiLang) => {
     setUiLang(lang);
-    const next: Profile = { ...profile, country, uiLangOverride: lang };
+    const next: Profile = { ...profile, country, uiLangOverride: lang, lastLang: lang };
     setProfile(next);
     saveProfile(next);
   };

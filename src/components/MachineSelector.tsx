@@ -119,9 +119,10 @@ interface Props {
   selected: MachineProfile;
   onSelect: (m: MachineProfile) => void;
   t?: (typeof T)[keyof typeof T];
+  authToken?: string;
 }
 
-export default function MachineSelector({ selected, onSelect, t }: Props) {
+export default function MachineSelector({ selected, onSelect, t, authToken }: Props) {
   const [open, setOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<'all' | 'lathe' | 'mill' | 'millturn'>('all');
   const [showAddForm, setShowAddForm] = useState(false);
@@ -146,18 +147,57 @@ export default function MachineSelector({ selected, onSelect, t }: Props) {
   const [formDrawtube, setFormDrawtube] = useState('');
   const [formTable, setFormTable] = useState('');
 
-  // Load custom machines
+  // Load custom machines: localStorage for guests, SQLite /api/machines synced across devices when logged in
   useEffect(() => {
-    try {
-      const savedCustom = localStorage.getItem(STORAGE_KEY);
-      if (savedCustom) {
+    let cancelled = false;
+    const readLocal = (): MachineProfile[] => {
+      try {
+        const savedCustom = localStorage.getItem(STORAGE_KEY);
+        if (!savedCustom) return [];
         const parsed = JSON.parse(savedCustom);
-        if (Array.isArray(parsed)) setCustomMachines(parsed.filter((m) => m && typeof m.id === 'string' && typeof m.name === 'string'));
+        return Array.isArray(parsed)
+          ? parsed.filter((m) => m && typeof m.id === 'string' && typeof m.name === 'string')
+          : [];
+      } catch {
+        return [];
       }
-    } catch {
-      // ignore
+    };
+
+    if (!authToken) {
+      setCustomMachines(readLocal());
+      return;
     }
-  }, []);
+
+    (async () => {
+      try {
+        const { fetchRemoteMachines, saveRemoteMachine } = await import('../lib/machinesApi');
+        const remote = await fetchRemoteMachines();
+        if (cancelled) return;
+        const local = readLocal();
+        const remoteIds = new Set(remote.map((m) => m.id));
+        const toUpload = local.filter((m) => !remoteIds.has(m.id));
+        if (toUpload.length > 0) {
+          const uploaded: MachineProfile[] = [];
+          for (const m of toUpload) {
+            try {
+              const saved = await saveRemoteMachine(m);
+              if (saved) uploaded.push(saved);
+            } catch { /* ignore individual failure */ }
+          }
+          if (!cancelled) {
+            setCustomMachines([...uploaded, ...remote]);
+            try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+          }
+        } else {
+          setCustomMachines(remote);
+        }
+      } catch {
+        if (!cancelled) setCustomMachines(readLocal());
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [authToken]);
 
   // Close popup when clicking outside or pressing Escape
   useEffect(() => {
@@ -205,12 +245,16 @@ export default function MachineSelector({ selected, onSelect, t }: Props) {
       isCustom: true,
     };
 
-    const updated = [...customMachines, newMachine];
+    const updated = [newMachine, ...customMachines];
     setCustomMachines(updated);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // ignore
+    if (authToken) {
+      void import('../lib/machinesApi').then(({ saveRemoteMachine }) => saveRemoteMachine(newMachine).catch(() => {}));
+    } else {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
     }
 
     onSelect(newMachine);
@@ -225,10 +269,14 @@ export default function MachineSelector({ selected, onSelect, t }: Props) {
     e.stopPropagation();
     const updated = customMachines.filter(m => m.id !== id);
     setCustomMachines(updated);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // ignore
+    if (authToken) {
+      void import('../lib/machinesApi').then(({ deleteRemoteMachine }) => deleteRemoteMachine(id).catch(() => {}));
+    } else {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
     }
     if (selected.id === id) onSelect(PRESET_MACHINES[0]);
   };

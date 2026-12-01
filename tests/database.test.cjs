@@ -21,10 +21,10 @@ describe("Production SQLite Layer (Migrations, Transactions, FTS5, Retention, VA
     try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
   });
 
-  test("initializes WAL pragmas, user_version v3, FTS5 index, and rich health stats", () => {
+  test("initializes WAL pragmas, user_version v4, FTS5 index, and rich health stats", () => {
     assert.strictEqual(db.ok(), true);
     const st = db.stats();
-    assert.strictEqual(st.schemaVersion, 3);
+    assert.strictEqual(st.schemaVersion, 4);
     assert.strictEqual(st.ftsEnabled, true);
     assert.ok(st.dbBytes > 0);
   });

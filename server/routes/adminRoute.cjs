@@ -4,6 +4,7 @@ const path = require("path");
 const { ADMIN_KEY, ROOT_DIR, RATE_PER_HOUR, RATE_PER_DAY } = require("../config.cjs");
 const { isLoopback } = require("../middleware/rateLimiter.cjs");
 const { sendJson, sendError } = require("../utils/http.cjs");
+const { getStorageHealth } = require("../services/storageHealthService.cjs");
 
 let histDb = null;
 let histAuth = null;
@@ -56,11 +57,13 @@ function handleAdmin(req, res, rawUrl) {
   }
 
   const dbStats = histDb ? histDb.stats() : { disabled: "no module" };
+  const storage = getStorageHealth({ rootDir: ROOT_DIR, dbPath: histDb && histDb.dbPath });
   return sendJson(req, res, 200, {
     feedback,
     ratePerHour: RATE_PER_HOUR,
     ratePerDay: RATE_PER_DAY,
     db: dbStats,
+    storage,
     authMode: histAuth ? histAuth.mode() : "none",
     llm: histDb ? histDb.getLlmStats(7) : [],
   });

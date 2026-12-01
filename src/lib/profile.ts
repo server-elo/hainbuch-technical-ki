@@ -1,15 +1,17 @@
 import type { UiLang } from '../i18n';
+import { STORAGE_KEYS, safeGetItem, safeSetItem, safeRemoveItem } from './storage';
 
 export interface Profile {
   email: string;
   displayName: string;
   country: string; // ISO-3166-1 alpha-2, e.g. 'DE'
   uiLangOverride: UiLang | ''; // '' = automatic (geo suggestion)
-  token: string; // session token from /api/auth/sync (stub phase)
+  lastLang?: UiLang | ''; // effective UI language cached in single profile key (replaces legacy 'ui-lang')
+  token: string; // session token from /api/auth/sync
   consentMarketing: boolean;
 }
 
-const KEY = 'hb-profile-v1';
+const VALID_LANGS = new Set<UiLang>(['de', 'en', 'zh', 'es', 'fr', 'it', 'tr']);
 
 /** HAINBUCH markets: country → suggested UI language (user can always override). */
 export const COUNTRIES: { code: string; name: string; lang: UiLang }[] = [
@@ -26,6 +28,7 @@ export const COUNTRIES: { code: string; name: string; lang: UiLang }[] = [
   { code: 'AR', name: 'Argentina', lang: 'es' },
   { code: 'CO', name: 'Colombia', lang: 'es' },
   { code: 'CL', name: 'Chile', lang: 'es' },
+  { code: 'PE', name: 'Perú', lang: 'es' },
   { code: 'CN', name: '中国', lang: 'zh' },
   { code: 'TW', name: '台灣', lang: 'zh' },
   { code: 'HK', name: '香港', lang: 'zh' },
@@ -54,23 +57,39 @@ export const LANG_NAMES: Record<UiLang, string> = {
 };
 
 const EMPTY: Profile = {
-  email: '', displayName: '', country: '', uiLangOverride: '', token: '', consentMarketing: false,
+  email: '', displayName: '', country: '', uiLangOverride: '', lastLang: '', token: '', consentMarketing: false,
 };
+
+function sanitizeLang(v: unknown): UiLang | '' {
+  return typeof v === 'string' && VALID_LANGS.has(v as UiLang) ? (v as UiLang) : '';
+}
 
 export function loadProfile(): Profile {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return { ...EMPTY };
+    const raw = safeGetItem(STORAGE_KEYS.PROFILE);
+    const legacyLang = sanitizeLang(safeGetItem(STORAGE_KEYS.LEGACY_UI_LANG));
+    if (!raw) {
+      if (legacyLang) {
+        const migrated: Profile = { ...EMPTY, lastLang: legacyLang };
+        safeSetItem(STORAGE_KEYS.PROFILE, JSON.stringify(migrated));
+        safeRemoveItem(STORAGE_KEYS.LEGACY_UI_LANG);
+        return migrated;
+      }
+      return { ...EMPTY };
+    }
     const p = JSON.parse(raw);
     const token = typeof p.token === 'string' ? p.token : '';
     // Email without a session token = legacy/unverified → treat as logged out
-    // (the server only trusts the Bearer token).
     const email = token && typeof p.email === 'string' ? p.email : '';
+    const uiLangOverride = sanitizeLang(p.uiLangOverride);
+    const lastLang = sanitizeLang(p.lastLang) || uiLangOverride || legacyLang;
+    if (legacyLang) safeRemoveItem(STORAGE_KEYS.LEGACY_UI_LANG);
     return {
       email,
       displayName: token && typeof p.displayName === 'string' ? p.displayName : '',
       country: typeof p.country === 'string' ? p.country : '',
-      uiLangOverride: typeof p.uiLangOverride === 'string' ? p.uiLangOverride : '',
+      uiLangOverride,
+      lastLang,
       token,
       consentMarketing: !!p.consentMarketing,
     };
@@ -80,16 +99,25 @@ export function loadProfile(): Profile {
 }
 
 export function saveProfile(p: Profile) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(p));
-    if (p.uiLangOverride) localStorage.setItem('ui-lang', p.uiLangOverride);
-  } catch { /* storage unavailable */ }
+  const normalized: Profile = {
+    ...p,
+    lastLang: sanitizeLang(p.lastLang) || sanitizeLang(p.uiLangOverride) || '',
+  };
+  safeSetItem(STORAGE_KEYS.PROFILE, JSON.stringify(normalized));
+  safeRemoveItem(STORAGE_KEYS.LEGACY_UI_LANG);
+}
+
+export function saveEffectiveLang(lang: UiLang) {
+  const cur = loadProfile();
+  if (cur.lastLang === lang) return;
+  safeSetItem(STORAGE_KEYS.PROFILE, JSON.stringify({ ...cur, lastLang: lang }));
+  safeRemoveItem(STORAGE_KEYS.LEGACY_UI_LANG);
 }
 
 export function clearProfile() {
-  try {
-    localStorage.removeItem(KEY);
-  } catch { /* ignore */ }
+  safeRemoveItem(STORAGE_KEYS.PROFILE);
+  safeRemoveItem(STORAGE_KEYS.GUEST_DRAFT);
+  safeRemoveItem(STORAGE_KEYS.LEGACY_UI_LANG);
 }
 
 export function suggestedLangFor(countryCode: string): UiLang | null {
