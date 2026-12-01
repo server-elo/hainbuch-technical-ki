@@ -162,14 +162,8 @@ export function apiHeaders(extra?: Record<string, string>): Record<string, strin
     if (raw) {
       const p = JSON.parse(raw);
       if (p && typeof p.token === 'string' && p.token) h['Authorization'] = `Bearer ${p.token}`;
-      if (p && typeof p.uiLangOverride === 'string' && p.uiLangOverride) h['x-ui-lang'] = p.uiLangOverride;
-      else {
-        const l = localStorage.getItem('ui-lang');
-        if (l) h['x-ui-lang'] = l;
-      }
-    } else {
-      const l = localStorage.getItem('ui-lang');
-      if (l) h['x-ui-lang'] = l;
+      const lang = (p && (p.uiLangOverride || p.lastLang)) || '';
+      if (typeof lang === 'string' && lang) h['x-ui-lang'] = lang;
     }
   } catch { /* storage unavailable */ }
   return extra ? { ...h, ...extra } : h;

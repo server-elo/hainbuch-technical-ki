@@ -1170,11 +1170,22 @@ export const T = {
 } as const;
 
 export function useUiLang(): [UiLang, (l: UiLang) => void] {
-  const [lang, setLang] = useState<UiLang>(
-    () => (localStorage.getItem('ui-lang') as UiLang) || 'de'
-  );
+  const [lang, setLang] = useState<UiLang>(() => {
+    try {
+      const raw = localStorage.getItem('hb-profile-v1');
+      const p = raw ? JSON.parse(raw) : null;
+      return (p?.uiLangOverride || p?.lastLang || 'de') as UiLang;
+    } catch {
+      return 'de';
+    }
+  });
   useEffect(() => {
-    localStorage.setItem('ui-lang', lang);
+    try {
+      const raw = localStorage.getItem('hb-profile-v1');
+      const p = raw ? JSON.parse(raw) : {};
+      localStorage.setItem('hb-profile-v1', JSON.stringify({ ...p, lastLang: lang }));
+      localStorage.removeItem('ui-lang');
+    } catch { /* ignore */ }
   }, [lang]);
   return [lang, setLang];
 }

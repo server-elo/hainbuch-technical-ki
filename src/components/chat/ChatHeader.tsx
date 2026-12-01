@@ -277,7 +277,7 @@ export function ChatHeader({
       <div className="no-print shrink-0 border-b border-neutral-200/80 bg-neutral-50/70 backdrop-blur relative z-30 overflow-visible">
         <div className="measure flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-6 py-1.5 relative overflow-visible">
           <div className="shrink-0 relative overflow-visible">
-            <MachineSelector selected={selectedMachine} onSelect={onSelectMachine} t={t} />
+            <MachineSelector selected={selectedMachine} onSelect={onSelectMachine} t={t} authToken={profile.token} />
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto scroll-thin flex-1 min-w-0 py-0.5">

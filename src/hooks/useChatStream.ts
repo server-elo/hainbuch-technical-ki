@@ -5,7 +5,7 @@ import { ApiError, generateRequestId, streamNdjson, type ApiErrorKind } from '..
 import type { MachineProfile } from '../components/MachineSelector';
 import type { Profile } from '../lib/profile';
 
-const DRAFT_KEY = 'hb-guest-draft-v1';
+import { STORAGE_KEYS, DRAFT_MAX_BYTES, utf8ByteLength, safeGetItem, safeSetItem, safeRemoveItem } from '../lib/storage';
 
 /** Pipeline stages the i18n stage list covers (same order as t.stages). */
 export const STAGE_INDEX: Record<string, number> = {
@@ -21,30 +21,49 @@ export function stageLabelFor(stage: string, t: (typeof T)[keyof typeof T]): str
   return idx !== undefined ? t.stages[idx] : t.analyzing;
 }
 
-function loadDraftMessages(): ChatMessage[] {
+function loadDraftMessages(isAuthenticated: boolean): ChatMessage[] {
+  if (isAuthenticated) {
+    safeRemoveItem(STORAGE_KEYS.GUEST_DRAFT);
+    return [{ role: 'model', parts: [{ text: '' }] }];
+  }
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw) return [{ role: 'model', parts: [{ text: '' }] }];
+    const raw = safeGetItem(STORAGE_KEYS.GUEST_DRAFT);
+    if (!raw || utf8ByteLength(raw) > DRAFT_MAX_BYTES) return [{ role: 'model', parts: [{ text: '' }] }];
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 1) return parsed;
   } catch { /* ignore */ }
   return [{ role: 'model', parts: [{ text: '' }] }];
 }
 
-function saveDraftMessages(msgs: ChatMessage[]) {
-  try {
-    if (msgs.length <= 1) {
-      localStorage.removeItem(DRAFT_KEY);
-      return;
-    }
-    // Strip heavy base64 payloads & transient errors so localStorage stays compact across reloads
-    const compact = msgs.slice(-20).map((m) => ({
+function saveDraftMessages(msgs: ChatMessage[], isAuthenticated: boolean) {
+  // Authenticated users persist history server-side in SQLite — never store their chats in localStorage
+  if (isAuthenticated || msgs.length <= 1) {
+    safeRemoveItem(STORAGE_KEYS.GUEST_DRAFT);
+    return;
+  }
+  // Zero-retention for raw uploads: strip all binary inlineData and transient errors
+  let compact = msgs
+    .filter((m) => !m.error)
+    .slice(-16)
+    .map((m) => ({
       role: m.role,
       parts: m.parts.map((p) => (p.text ? { text: p.text } : null)).filter(Boolean),
       ...(m.analysis ? { analysis: m.analysis } : {}),
     }));
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(compact));
-  } catch { /* storage quota or private mode */ }
+
+  // Enforce strict 256 KB UTF-8 budget by trimming oldest turns first, then dropping heavy analysis blocks
+  let serialized = JSON.stringify(compact);
+  while (compact.length > 2 && utf8ByteLength(serialized) > DRAFT_MAX_BYTES) {
+    compact = [compact[0], ...compact.slice(2)];
+    serialized = JSON.stringify(compact);
+  }
+  if (utf8ByteLength(serialized) > DRAFT_MAX_BYTES) {
+    compact = compact.map(({ role, parts }) => ({ role, parts }));
+    serialized = JSON.stringify(compact);
+  }
+  if (utf8ByteLength(serialized) <= DRAFT_MAX_BYTES) {
+    safeSetItem(STORAGE_KEYS.GUEST_DRAFT, serialized);
+  }
 }
 
 /**
@@ -85,7 +104,8 @@ export function useChatStream({
   conversationId,
   setConversationId,
 }: UseChatStreamOptions) {
-  const [messages, setMessages] = useState<ChatMessage[]>(() => loadDraftMessages());
+  const isAuthenticated = Boolean(profile.token);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => loadDraftMessages(Boolean(profile.token)));
   const [isLoading, setIsLoading] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [pipeline, setPipeline] = useState<PipelineStatus | null>(null);
@@ -95,8 +115,8 @@ export function useChatStream({
   const messagesRef = useRef(messages);
   useEffect(() => {
     messagesRef.current = messages;
-    saveDraftMessages(messages);
-  }, [messages]);
+    saveDraftMessages(messages, isAuthenticated);
+  }, [messages, isAuthenticated]);
   const lastRequestRef = useRef<ChatMessage[] | null>(null);
 
   const stopGeneration = () => {
@@ -252,7 +272,7 @@ export function useChatStream({
     const fresh: ChatMessage[] = [{ role: 'model', parts: [{ text: '' }] }];
     messagesRef.current = fresh;
     setMessages(fresh);
-    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+    safeRemoveItem(STORAGE_KEYS.GUEST_DRAFT);
   };
 
   return {

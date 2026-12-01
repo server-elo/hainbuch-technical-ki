@@ -22,6 +22,7 @@ const { handleFeedback } = require("./routes/feedbackRoute.cjs");
 const { handleAdmin } = require("./routes/adminRoute.cjs");
 const { handleAuthSync, handleAuthLogout, handleAccountDelete } = require("./routes/authRoute.cjs");
 const { handleHistory } = require("./routes/historyRoute.cjs");
+const { handleMachines } = require("./routes/machinesRoute.cjs");
 
 function isOriginAllowed(origin) {
   if (!origin) return false;
@@ -63,7 +64,7 @@ function createServer() {
     }
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, x-app-key, x-admin-key, x-request-id, Authorization, x-ui-lang");
-    res.setHeader("Access-Control-Expose-Headers", "x-request-id, Retry-After");
+    res.setHeader("Access-Control-Expose-Headers", "x-request-id, Retry-After, ETag");
     res.setHeader("Access-Control-Max-Age", "86400");
     res.setHeader("X-Content-Type-Options", "nosniff");
 
@@ -87,7 +88,7 @@ function createServer() {
       return handleStatus(req, res);
     }
 
-    // 2. Static catalog and shop product images
+    // 2. Static catalog and shop product images with ETag, Last-Modified, 304 Not Modified & 30-day cache
     if ((req.method === "GET" || req.method === "HEAD") && (rawUrl.startsWith("/hero-img/") || rawUrl.startsWith("/shop-img/"))) {
       let file;
       try {
@@ -107,9 +108,34 @@ function createServer() {
         res.writeHead(404);
         return res.end();
       }
+      let stat;
+      try {
+        stat = fs.statSync(resolved);
+      } catch {
+        res.writeHead(404);
+        return res.end();
+      }
       const ext = path.extname(resolved).toLowerCase();
       const imgType = ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : ext === ".svg" ? "image/svg+xml" : "image/jpeg";
-      res.writeHead(200, { "Content-Type": imgType, "Cache-Control": "public, max-age=86400" });
+      const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+      const lastModified = stat.mtime.toUTCString();
+      const cacheHeaders = {
+        "Content-Type": imgType,
+        "Cache-Control": "public, max-age=2592000, stale-while-revalidate=86400",
+        ETag: etag,
+        "Last-Modified": lastModified,
+      };
+
+      const inm = req.headers["if-none-match"];
+      const ims = req.headers["if-modified-since"];
+      const notModifiedByEtag = typeof inm === "string" && inm.split(",").map((s) => s.trim()).includes(etag);
+      const notModifiedByDate = !inm && typeof ims === "string" && !Number.isNaN(Date.parse(ims)) && Math.floor(stat.mtimeMs / 1000) <= Math.floor(Date.parse(ims) / 1000);
+      if (notModifiedByEtag || notModifiedByDate) {
+        res.writeHead(304, cacheHeaders);
+        return res.end();
+      }
+
+      res.writeHead(200, { ...cacheHeaders, "Content-Length": stat.size });
       if (req.method === "HEAD") return res.end();
       const imgStream = fs.createReadStream(resolved);
       imgStream.on("error", () => {
@@ -151,9 +177,12 @@ function createServer() {
       return handleAccountDelete(req, res);
     }
 
-    // 7. Conversation History
+    // 7. Conversation History & Custom Machine Sync
     if (rawUrl === "/api/history" || rawUrl.startsWith("/api/history/")) {
       return handleHistory(req, res, rawUrl);
+    }
+    if (rawUrl === "/api/machines" || rawUrl.startsWith("/api/machines/")) {
+      return handleMachines(req, res, rawUrl);
     }
 
     // 8. Static Web UI (dist/) + SPA Fallback
