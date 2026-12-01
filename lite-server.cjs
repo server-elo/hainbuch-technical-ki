@@ -13,15 +13,37 @@ process.on("unhandledRejection", (reason) => {
 
 const server = createServer();
 
+// Match Cloudflare Tunnel upstream connection pooling (60s+) to avoid sporadic 502 races.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
+server.requestTimeout = 0;
+
 // Loopback only: public traffic arrives via cloudflared on 127.0.0.1. Binding
 // all interfaces let LAN clients skip Cloudflare and spoof CF-Connecting-IP.
 const HOST = process.env.HOST || "127.0.0.1";
 
 server.listen(PORT, HOST, () => {
   console.log(`HAINBUCH Gemini-only API auf http://${HOST}:${PORT}`);
-  if (!process.env.BASE_URL) {
-    console.warn("[Config] BASE_URL not set — photo URLs fall back to localhost and will be broken on the live site. Set BASE_URL=https://<tunnel-url>");
-  }
   if (!APP_KEY) console.warn("[Config] APP_KEY not set — /api/chat + /api/feedback are open.");
   if (!ADMIN_KEY) console.warn("[Config] ADMIN_KEY not set — /api/admin allows loopback without key.");
 });
+
+let shuttingDown = false;
+function gracefulShutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[server] ${signal} received — draining active connections…`);
+  const forceTimer = setTimeout(() => {
+    console.warn("[server] Graceful drain timed out after 15s — forcing exit.");
+    process.exit(0);
+  }, 15_000);
+  forceTimer.unref?.();
+  server.close(() => {
+    clearTimeout(forceTimer);
+    console.log("[server] All connections drained cleanly.");
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));

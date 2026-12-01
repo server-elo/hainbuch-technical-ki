@@ -10,6 +10,8 @@ const {
   FEEDBACK_MAX_PER_HOUR,
 } = require("../config.cjs");
 
+const { sendError } = require("../utils/http.cjs");
+
 let histDb = null;
 try { histDb = require("../../lib/db.cjs"); } catch {}
 
@@ -80,8 +82,7 @@ function checkRateLimit(req, res) {
   const hits = (rateBuckets.get(ip) || []).filter((t) => now - t < 3_600_000);
 
   const deny = (msg, retryAfterSec) => {
-    res.writeHead(429, { "Content-Type": "application/json", "Retry-After": String(retryAfterSec) });
-    res.end(JSON.stringify({ error: msg }));
+    sendError(req, res, 429, msg, { "Retry-After": String(retryAfterSec) });
     return true;
   };
 
@@ -134,8 +135,7 @@ function checkFeedbackLimit(req, res) {
 
   if (hits.length >= FEEDBACK_MAX_PER_HOUR) {
     const retryAfter = Math.max(1, Math.ceil((hits[0] + 3_600_000 - now) / 1000));
-    res.writeHead(429, { "Content-Type": "application/json", "Retry-After": String(retryAfter) });
-    res.end(JSON.stringify({ error: "rate limited" }));
+    sendError(req, res, 429, "rate limited", { "Retry-After": String(retryAfter) });
     return true;
   }
 
@@ -163,8 +163,7 @@ function checkAuthLimit(req, res) {
   const hits = (authBuckets.get(ip) || []).filter((t) => now - t < 900_000);
   if (hits.length >= AUTH_MAX_PER_15MIN) {
     const retryAfter = Math.max(1, Math.ceil((hits[0] + 900_000 - now) / 1000));
-    res.writeHead(429, { "Content-Type": "application/json", "Retry-After": String(retryAfter) });
-    res.end(JSON.stringify({ error: "too-many-attempts" }));
+    sendError(req, res, 429, "too-many-attempts", { "Retry-After": String(retryAfter) });
     return true;
   }
   hits.push(now);

@@ -2,7 +2,7 @@
  *  Config comes from build-time VITE_FIREBASE_* vars (public browser keys).
  *  Until the console enables a provider AND the backend sets
  *  FIREBASE_PROJECT_ID, this module is inert and the stub flow is used. */
-import { apiFetch, apiHeaders } from '../config';
+import { apiJson } from './apiClient';
 
 const apiKey = import.meta.env.VITE_FIREBASE_API_KEY || '';
 const authDomain = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '';
@@ -48,20 +48,14 @@ export async function syncWithFirebase(body: {
   idToken: string; displayName?: string; country?: string; uiLang?: string;
   consentTerms: boolean; consentMarketing: boolean;
 }): Promise<{ token: string; user: { id: string; email: string; displayName: string; country: string; uiLang: string } }> {
-  const r = await apiFetch('/api/auth/sync', {
+  const j = await apiJson<{ token: string; user: { id: string; email: string; displayName: string; country: string; uiLang: string } }>('/api/auth/sync', {
     method: 'POST',
-    headers: { ...apiHeaders(), 'Content-Type': 'application/json', Authorization: `Bearer ${body.idToken}` },
+    headers: { Authorization: `Bearer ${body.idToken}` },
     body: JSON.stringify({
       displayName: body.displayName, country: body.country, uiLang: body.uiLang,
       consentTerms: body.consentTerms, consentMarketing: body.consentMarketing,
     }),
   });
-  if (!r.ok) {
-    const err: Error & { status?: number } = new Error(`HTTP ${r.status}`);
-    err.status = r.status;
-    throw err;
-  }
-  const j = await r.json();
   // Server verified the Google identity, linked the account and issued its
   // own session token — store that (long-lived, revocable), not the ID token.
   return { token: j.token, user: j.user };

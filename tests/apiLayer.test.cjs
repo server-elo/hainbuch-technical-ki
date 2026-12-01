@@ -1,0 +1,158 @@
+const { test, describe, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const zlib = require("node:zlib");
+const { Readable } = require("node:stream");
+
+const { createServer } = require("../server/app.cjs");
+const { attachRequestId, sendJson, readJsonBody } = require("../server/utils/http.cjs");
+const { cleanLaTeX } = require("../server/services/llmService.cjs");
+
+function rawRequest({ port, method = "GET", path = "/", headers = {}, body = null }) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: "127.0.0.1", port, method, path, headers }, (res) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => {
+        const buf = Buffer.concat(chunks);
+        resolve({ status: res.statusCode, headers: res.headers, raw: buf });
+      });
+    });
+    req.on("error", reject);
+    if (body !== null) req.write(body);
+    req.end();
+  });
+}
+
+describe("API & Communication Layer Contracts", () => {
+  let server;
+  let port;
+
+  before(async () => {
+    server = createServer();
+    await new Promise((resolve) => {
+      server.listen(0, "127.0.0.1", () => {
+        port = server.address().port;
+        resolve();
+      });
+    });
+  });
+
+  after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  test("echoes valid client x-request-id and replaces malformed ones with generated hb- ID", async () => {
+    const r1 = await rawRequest({
+      port,
+      path: "/health",
+      headers: { "x-request-id": "hb-client-trace-42" },
+    });
+    assert.strictEqual(r1.status, 200);
+    assert.strictEqual(r1.headers["x-request-id"], "hb-client-trace-42");
+
+    const r2 = await rawRequest({
+      port,
+      path: "/health",
+      headers: { "x-request-id": "bad id with spaces!!" },
+    });
+    assert.strictEqual(r2.status, 200);
+    assert.match(String(r2.headers["x-request-id"]), /^hb-[0-9a-f]{12}$/);
+  });
+
+  test("CORS exposes x-request-id & Retry-After and excludes legacy x-user-email", async () => {
+    const r = await rawRequest({
+      port,
+      method: "OPTIONS",
+      path: "/api/chat",
+      headers: { Origin: "https://hainbuchki.web.app" },
+    });
+    assert.strictEqual(r.status, 204);
+    assert.ok(String(r.headers["access-control-expose-headers"] || "").includes("x-request-id"));
+    assert.ok(String(r.headers["access-control-expose-headers"] || "").includes("Retry-After"));
+    assert.ok(!String(r.headers["access-control-allow-headers"] || "").includes("x-user-email"));
+  });
+
+  test("POST /api/chat validates JSON and messages BEFORE opening NDJSON stream (HTTP 400 + requestId)", async () => {
+    const appKey = process.env.APP_KEY || "";
+    const headers = {
+      "Content-Type": "application/json",
+      "x-request-id": "hb-bad-chat-1",
+      ...(appKey ? { "x-app-key": appKey } : {}),
+    };
+    const r1 = await rawRequest({ port, method: "POST", path: "/api/chat", headers, body: "{broken-json" });
+    assert.strictEqual(r1.status, 400);
+    assert.ok(String(r1.headers["content-type"]).includes("application/json"));
+    const j1 = JSON.parse(r1.raw.toString("utf8"));
+    assert.strictEqual(j1.error, "messages missing");
+    assert.strictEqual(j1.requestId, "hb-bad-chat-1");
+
+    const r2 = await rawRequest({ port, method: "POST", path: "/api/chat", headers, body: JSON.stringify({ messages: [] }) });
+    assert.strictEqual(r2.status, 400);
+  });
+
+  test("GET /api/history with invalid Bearer returns HTTP 401 login required + requestId", async () => {
+    const appKey = process.env.APP_KEY || "";
+    const r = await rawRequest({
+      port,
+      path: "/api/history",
+      headers: {
+        Authorization: "Bearer invalid-expired-token-xyz",
+        "x-request-id": "hb-exp-401",
+        ...(appKey ? { "x-app-key": appKey } : {}),
+      },
+    });
+    assert.strictEqual(r.status, 401);
+    const j = JSON.parse(r.raw.toString("utf8"));
+    assert.strictEqual(j.error, "login required");
+    assert.strictEqual(j.requestId, "hb-exp-401");
+  });
+
+  test("sendJson gzip-compresses JSON payloads >= 1024 bytes when Accept-Encoding: gzip", () => {
+    const largePayload = { items: Array.from({ length: 80 }, (_, i) => ({ id: i, title: `HAINBUCH Spannkopf SK ${i}` })) };
+    let statusCode = 0;
+    let outHeaders = {};
+    let outBody = Buffer.alloc(0);
+    const fakeReq = { headers: { "accept-encoding": "gzip, deflate, br" } };
+    const fakeRes = {
+      setHeader(k, v) { outHeaders[k.toLowerCase()] = v; },
+      getHeader(k) { return outHeaders[k.toLowerCase()]; },
+      writeHead(code, h) {
+        statusCode = code;
+        for (const [k, v] of Object.entries(h || {})) outHeaders[k.toLowerCase()] = v;
+      },
+      end(buf) { outBody = Buffer.isBuffer(buf) ? buf : Buffer.from(buf || ""); },
+    };
+    attachRequestId(fakeReq, fakeRes);
+    sendJson(fakeReq, fakeRes, 200, largePayload);
+
+    assert.strictEqual(statusCode, 200);
+    assert.strictEqual(outHeaders["content-encoding"], "gzip");
+    assert.ok(String(outHeaders["vary"]).toLowerCase().includes("accept-encoding"));
+    const inflated = JSON.parse(zlib.gunzipSync(outBody).toString("utf8"));
+    assert.strictEqual(inflated.items.length, 80);
+  });
+
+  test("readJsonBody enforces accurate UTF-8 byte limits", async () => {
+    // 500 4-byte emoji chars = 2000 UTF-8 bytes (> 1024 byte limit, even though string length is 500)
+    const multiByteStr = JSON.stringify({ text: "🔧".repeat(400) });
+    const req = Readable.from([Buffer.from(multiByteStr, "utf8")]);
+    req.destroy = () => {};
+    const res = await readJsonBody(req, 1024);
+    assert.strictEqual(res.__tooLarge, true);
+  });
+
+  test("cleanLaTeX normalizes volatile tunnel/localhost media URLs to canonical relative paths", () => {
+    const md = [
+      "### Lösung 1: TOPlus premium Gr. 65",
+      "![TOPlus premium](https://stale-tunnel-123.trycloudflare.com/hero-img/hero_60.jpg)",
+      "![Spannkopf SK 65](https://stale-tunnel-123.trycloudflare.com/shop-img/81157.jpg)",
+      "![SPANNTOP nova](http://localhost:3002/hero-img/hero_94.jpg)",
+    ].join("\n");
+    const cleaned = cleanLaTeX(md, "");
+    assert.ok(cleaned.includes("![TOPlus premium](/hero-img/hero_48.jpg)"), `Expected canonical hero_48.jpg, got:\n${cleaned}`);
+    assert.ok(cleaned.includes("![Spannkopf SK 65](/shop-img/81157.jpg)"), `Expected canonical /shop-img/, got:\n${cleaned}`);
+    assert.ok(cleaned.includes("![SPANNTOP nova](/hero-img/hero_94.jpg)"), `Expected canonical /hero-img/, got:\n${cleaned}`);
+    assert.ok(!cleaned.includes("trycloudflare.com"), "Stale tunnel URL must not remain in cleaned Markdown");
+  });
+});

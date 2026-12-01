@@ -1,7 +1,6 @@
 // Conversation history endpoint (/api/history and /api/history/:id)
 const { APP_KEY } = require("../config.cjs");
-const { readJsonBody } = require("../services/llmService.cjs");
-const { firebaseMode } = require("./authRoute.cjs");
+const { sendJson, sendError, requireAppKey, readJsonBody } = require("../utils/http.cjs");
 
 let histDb = null;
 let histAuth = null;
@@ -18,28 +17,22 @@ async function resolveHistoryUser(req) {
 }
 
 async function handleHistory(req, res, rawUrl) {
-  if (APP_KEY && req.headers["x-app-key"] !== APP_KEY) {
-    res.writeHead(401, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ error: "unauthorized" }));
-  }
+  if (!requireAppKey(req, res, APP_KEY)) return;
 
   const { user, err } = await resolveHistoryUser(req);
   if (err) {
-    res.writeHead(err === "login required" ? 401 : 503, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ error: err }));
+    return sendError(req, res, err === "login required" ? 401 : 503, err);
   }
 
   // Collection: GET /api/history or POST /api/history
   if (rawUrl === "/api/history") {
     if (req.method === "GET") {
-      res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ conversations: histDb.listConversations(user.id) }));
+      return sendJson(req, res, 200, { conversations: histDb.listConversations(user.id) });
     }
     if (req.method === "POST") {
       const p = await readJsonBody(req);
       if (p.__tooLarge || p.__invalid) {
-        res.writeHead(p.__tooLarge ? 413 : 400, { "Content-Type": "application/json" });
-        return res.end(JSON.stringify({ error: "invalid body" }));
+        return sendError(req, res, p.__tooLarge ? 413 : 400, p.__tooLarge ? "payload too large" : "invalid body");
       }
       const conv = histDb.createConversation({
         userId: user.id,
@@ -48,42 +41,38 @@ async function handleHistory(req, res, rawUrl) {
         uiLang: String(p.uiLang || user.ui_lang || "").slice(0, 8),
         machine: p.machine,
       });
-      res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ conversation: conv }));
+      return sendJson(req, res, 200, { conversation: conv });
     }
   }
 
   // Individual item: /api/history/:id
   if (rawUrl.startsWith("/api/history/")) {
-    const id = decodeURIComponent(rawUrl.slice("/api/history/".length)).split("/")[0].slice(0, 64);
+    let id;
+    try {
+      id = decodeURIComponent(rawUrl.slice("/api/history/".length)).split("/")[0].slice(0, 64);
+    } catch {
+      return sendError(req, res, 400, "invalid id");
+    }
     if (req.method === "GET") {
       const conv = histDb.getConversation(id, user.id);
-      if (!conv) {
-        res.writeHead(404, { "Content-Type": "application/json" });
-        return res.end(JSON.stringify({ error: "not found" }));
-      }
-      res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ conversation: conv }));
+      if (!conv) return sendError(req, res, 404, "not found");
+      return sendJson(req, res, 200, { conversation: conv });
     }
     if (req.method === "DELETE") {
       const okDel = histDb.deleteConversation(id, user.id);
-      res.writeHead(okDel ? 200 : 404, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify(okDel ? { ok: true } : { error: "not found" }));
+      return okDel ? sendJson(req, res, 200, { ok: true }) : sendError(req, res, 404, "not found");
     }
     if (req.method === "PUT") {
       const p = await readJsonBody(req);
       if (p.__tooLarge || p.__invalid) {
-        res.writeHead(p.__tooLarge ? 413 : 400, { "Content-Type": "application/json" });
-        return res.end(JSON.stringify({ error: "invalid body" }));
+        return sendError(req, res, p.__tooLarge ? 413 : 400, p.__tooLarge ? "payload too large" : "invalid body");
       }
       const okRen = histDb.renameConversation(id, user.id, p.title);
-      res.writeHead(okRen ? 200 : 404, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify(okRen ? { ok: true } : { error: "not found" }));
+      return okRen ? sendJson(req, res, 200, { ok: true }) : sendError(req, res, 404, "not found");
     }
   }
 
-  res.writeHead(405, { "Content-Type": "application/json" });
-  return res.end(JSON.stringify({ error: "method not allowed" }));
+  return sendError(req, res, 405, "method not allowed");
 }
 
 module.exports = {

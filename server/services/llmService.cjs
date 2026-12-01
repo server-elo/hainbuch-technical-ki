@@ -10,12 +10,15 @@ const {
   BASE_URL,
 } = require("../config.cjs");
 
+const { readJsonBody } = require("../utils/http.cjs");
+
 let histDb = null;
 try { histDb = require("../../lib/db.cjs"); } catch {}
 
 const LLM_URLS = (process.env.LLM_URLS || LLM_URL).split(",").map((s) => s.trim()).filter(Boolean);
 const FALLBACK_CHAIN = [MODEL_FALLBACK, "gemini-3-flash", "gemini-3.5-flash-lite", "gemini-4-argon-high"].filter(Boolean);
 const FIRST_TOKEN_TIMEOUT_MS = Number(process.env.LLM_FIRST_TOKEN_TIMEOUT_MS || 25000);
+const INTER_CHUNK_TIMEOUT_MS = Number(process.env.LLM_INTER_CHUNK_TIMEOUT_MS || 35000);
 const NON_STREAM_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS || 40000);
 
 function modelOrderFor(requested) {
@@ -68,7 +71,7 @@ async function llmFetch(payload, signal, kind) {
 
 /**
  * Stream chat completions via OpenAI SSE format and invoke `onDelta(text)` as chunks arrive.
- * Includes a first-token watchdog so a stalled model fails over automatically before any chunk is emitted.
+ * Includes both a first-token watchdog (auto-failover) and an inter-chunk stall watchdog (35s).
  */
 async function llmFetchStream(payload, signal, kind, onDelta) {
   const models = modelOrderFor(payload.model);
@@ -87,6 +90,13 @@ async function llmFetchStream(payload, signal, kind, onDelta) {
         let firstTokenTimer = setTimeout(() => {
           if (!emittedAny) attemptAborter.abort(new DOMException("First-token timeout", "TimeoutError"));
         }, FIRST_TOKEN_TIMEOUT_MS);
+        let chunkIdleTimer = null;
+        const resetChunkWatchdog = () => {
+          if (chunkIdleTimer) clearTimeout(chunkIdleTimer);
+          chunkIdleTimer = setTimeout(() => {
+            attemptAborter.abort(new DOMException("Stream stalled mid-response", "TimeoutError"));
+          }, INTER_CHUNK_TIMEOUT_MS);
+        };
 
         try {
           const r = await fetch(u, {
@@ -115,6 +125,7 @@ async function llmFetchStream(payload, signal, kind, onDelta) {
           for (;;) {
             const { done, value } = await reader.read();
             if (done) break;
+            if (emittedAny) resetChunkWatchdog();
             buf += decoder.decode(value, { stream: true });
             const lines = buf.split("\n");
             buf = lines.pop() || "";
@@ -132,24 +143,29 @@ async function llmFetchStream(payload, signal, kind, onDelta) {
                   emittedAny = true;
                   clearTimeout(firstTokenTimer);
                 }
+                resetChunkWatchdog();
                 full += delta;
                 if (onDelta) onDelta(delta);
               }
             }
           }
           clearTimeout(firstTokenTimer);
+          if (chunkIdleTimer) clearTimeout(chunkIdleTimer);
           statLlm(kind, m, Date.now() - started, usage, null);
           return { text: full, model: m, usage };
         } catch (e) {
           clearTimeout(firstTokenTimer);
-          lastErr = e;
-          statLlm(kind, m, Date.now() - started, null, String((e && e.message) || e).slice(0, 120));
+          if (chunkIdleTimer) clearTimeout(chunkIdleTimer);
+          const timedOut = attemptAborter.signal.reason && attemptAborter.signal.reason.name === "TimeoutError";
+          lastErr = timedOut ? attemptAborter.signal.reason : e;
+          statLlm(kind, m, Date.now() - started, null, String((lastErr && lastErr.message) || lastErr).slice(0, 120));
           if (signal && signal.aborted) throw e;
-          if (emittedAny) throw e; // Never retry mid-stream after sending partial tokens
-          if (attemptAborter.signal.reason && attemptAborter.signal.reason.name === "TimeoutError") break; // Move immediately to next fallback model
+          if (emittedAny) throw lastErr; // Never retry mid-stream after sending partial tokens
+          if (timedOut) break; // Move immediately to next fallback model
           await new Promise((r) => setTimeout(r, 350 * (t + 1)));
         } finally {
           clearTimeout(firstTokenTimer);
+          if (chunkIdleTimer) clearTimeout(chunkIdleTimer);
           if (signal) signal.removeEventListener("abort", onOuterAbort);
         }
       }
@@ -192,27 +208,6 @@ function logChatInteraction(entry) {
   });
 }
 
-function readJsonBody(req, limit = 256 * 1024) {
-  return new Promise((resolve) => {
-    let body = "";
-    let done = false;
-    const finish = (v) => { if (!done) { done = true; resolve(v); } };
-    req.on("data", (c) => {
-      if (done) return;
-      body += c;
-      if (body.length > limit) {
-        try { req.destroy(); } catch {}
-        finish({ __tooLarge: true });
-      }
-    });
-    req.on("end", () => {
-      if (done) return;
-      try { finish(JSON.parse(body || "{}")); } catch { finish({ __invalid: true }); }
-    });
-    req.on("error", () => finish({ __invalid: true }));
-  });
-}
-
 function redactMessages(messages) {
   if (!Array.isArray(messages)) return [];
   return messages.map((m) => {
@@ -230,7 +225,8 @@ function redactMessages(messages) {
   });
 }
 
-function cleanLaTeX(t, baseUrl = BASE_URL) {
+function cleanLaTeX(t, baseUrl = "") {
+  const prefix = baseUrl ? String(baseUrl).replace(/\/+$/, "") : "";
   let s = t || "";
   s = s.replace(/\\varnothing/g, "Ø");
   s = s.replace(/\\(mu|pi|Omega|sigma)\\text\{([^}]*)\}/g, (m, g, r) => ({mu:"µ",pi:"π",Omega:"Ω",sigma:"σ"}[g]) + r);
@@ -253,16 +249,25 @@ function cleanLaTeX(t, baseUrl = BASE_URL) {
   s = s.replace(/\\\$/g, "$");
   s = s.replace(/  +/g, " ");
 
-  s = s.replace(/(###[^#\n]*SPANNTOP\s+nova[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${baseUrl}/hero-img/hero_94.jpg)`);
-  s = s.replace(/(###[^#\n]*SPANNTOP\s+mini[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${baseUrl}/hero-img/hero_74.jpg)`);
-  s = s.replace(/(###[^#\n]*TOPlus\s+mini[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${baseUrl}/hero-img/hero_28.jpg)`);
-  s = s.replace(/(###[^#\n]*TOPlus\s+(?:nova|premium|kombi)[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${baseUrl}/hero-img/hero_60.jpg)`);
-  s = s.replace(/(###[^#\n]*InoFlex[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${baseUrl}/hero-img/hero_136.jpg)`);
-  s = s.replace(/(###[^#\n]*MANOK[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${baseUrl}/hero-img/hero_246.jpg)`);
-  s = s.replace(/(###[^#\n]*MANDO\s+T21[12][^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${baseUrl}/hero-img/hero_178.jpg)`);
-  s = s.replace(/(###[^#\n]*MANDO\s+Adapt[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${baseUrl}/hero-img/hero_272.jpg)`);
-  s = s.replace(/(###[^#\n]*centroteX[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${baseUrl}/hero-img/hero_242.jpg)`);
-  s = s.replace(/(###[^#\n]*B-Top[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${baseUrl}/hero-img/hero_146.jpg)`);
+  // Normalize volatile tunnel/localhost image links to canonical relative /hero-img/ & /shop-img/ paths
+  if (!prefix) {
+    s = s.replace(
+      /(!\[[^\]]*\]\()https?:\/\/(?:[a-z0-9-]+\.trycloudflare\.com|localhost(?::\d+)?|127\.0\.0\.1(?::\d+)?)\/(hero-img|shop-img)\//gi,
+      "$1/$2/"
+    );
+  }
+
+  s = s.replace(/(###[^#\n]*SPANNTOP\s+nova[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${prefix}/hero-img/hero_94.jpg)`);
+  s = s.replace(/(###[^#\n]*SPANNTOP\s+mini[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${prefix}/hero-img/hero_74.jpg)`);
+  s = s.replace(/(###[^#\n]*TOPlus\s+mini[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${prefix}/hero-img/hero_28.jpg)`);
+  s = s.replace(/(###[^#\n]*TOPlus\s+premium[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${prefix}/hero-img/hero_48.jpg)`);
+  s = s.replace(/(###[^#\n]*TOPlus\s+(?:nova|kombi)[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${prefix}/hero-img/hero_60.jpg)`);
+  s = s.replace(/(###[^#\n]*InoFlex[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${prefix}/hero-img/hero_136.jpg)`);
+  s = s.replace(/(###[^#\n]*MANOK[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${prefix}/hero-img/hero_246.jpg)`);
+  s = s.replace(/(###[^#\n]*MANDO\s+T21[12][^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${prefix}/hero-img/hero_178.jpg)`);
+  s = s.replace(/(###[^#\n]*MANDO\s+Adapt[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${prefix}/hero-img/hero_272.jpg)`);
+  s = s.replace(/(###[^#\n]*centroteX[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${prefix}/hero-img/hero_242.jpg)`);
+  s = s.replace(/(###[^#\n]*B-Top[^#\n]*\n[^#]*?)!\[([^\]]*)\]\([^)]+\)/gi, `$1![$2](${prefix}/hero-img/hero_146.jpg)`);
 
   if (s.includes("## Quellen")) {
     const qIdx = s.indexOf("## Quellen");

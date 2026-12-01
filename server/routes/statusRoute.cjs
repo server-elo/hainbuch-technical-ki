@@ -3,6 +3,8 @@ const { MODEL_ID } = require("../config.cjs");
 const { checkLlm } = require("../services/llmService.cjs");
 const { getCounts } = require("../services/catalogService.cjs");
 
+const { sendJson } = require("../utils/http.cjs");
+
 let histDb = null;
 let histAuth = null;
 try { histDb = require("../../lib/db.cjs"); } catch {}
@@ -13,8 +15,7 @@ async function handleStatus(req, res) {
   const llmOnline = url === "/health" ? true : await checkLlm();
   const counts = getCounts();
 
-  res.writeHead(200, { "Content-Type": "application/json" });
-  return res.end(JSON.stringify({
+  return sendJson(req, res, 200, {
     model: MODEL_ID,
     llmOnline,
     mode: "hainbuch-gemini-only",
@@ -25,7 +26,7 @@ async function handleStatus(req, res) {
     country: typeof req.headers["cf-ipcountry"] === "string"
       ? req.headers["cf-ipcountry"].toUpperCase()
       : null,
-  }));
+  });
 }
 
 module.exports = {

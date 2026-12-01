@@ -58,25 +58,32 @@ export interface FitSolution {
 export interface ChatMessage {
   role: 'user' | 'model';
   parts: ChatMessagePart[];
-  /** failed turn: rendered as styled error bubble with retry (not sent to API) */
+  /** failed or interrupted turn: rendered with styled error/retry bar (not sent to API) */
   error?: {
-    kind: 'rate' | 'offline' | 'server';
+    kind: 'rate' | 'offline' | 'timeout' | 'payload_too_large' | 'unauthorized' | 'server';
     /** seconds until retry makes sense (from Retry-After header) */
     retryAfterSec?: number;
+    /** end-to-end correlation ID echoed by the backend */
+    requestId?: string;
+    /** true if partial streamed markdown was preserved above the retry bar */
+    partial?: boolean;
   } | null;
   /** structured workholding pipeline result rendered cleanly under/alongside message text */
   analysis?: {
     fitSolutions?: FitSolution[] | null;
     clampingDossier?: ClampingDossier | null;
     drawingDimensions?: DrawingDimension[] | null;
+    drawingSummary?: string | null;
   };
 }
 
 export interface ChatResponse {
   message: string;
+  requestId?: string;
   fitSolutions?: FitSolution[];
   clampingDossier?: ClampingDossier | null;
   drawingDimensions?: DrawingDimension[];
+  drawingSummary?: string;
 }
 
 export interface PipelineStatus {

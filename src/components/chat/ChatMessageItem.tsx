@@ -180,6 +180,8 @@ export function ChatMessageItem({
     );
   }
 
+  const hasPartialError = Boolean(msg.error?.partial && msg.parts.some(p => (p.text || '').trim().length > 0));
+
   // Model responses: open Engineering Dossier layout for full-width readability
   return (
     <div className="animate-slide-up msg-group flex gap-3 items-start">
@@ -188,17 +190,21 @@ export function ChatMessageItem({
       </div>
       <div
         className={`flex-1 min-w-0 rounded-2xl transition-all ${
-          msg.error
+          msg.error && !hasPartialError
             ? 'border border-red-200 bg-red-50/60 px-4 py-3.5 max-w-2xl'
-            : isDossier
-              ? 'bg-white border border-neutral-200/80 border-t-2 border-t-red-600 shadow-xs px-4 sm:px-6 py-4 sm:py-5'
-              : 'bg-white border border-neutral-200/80 shadow-2xs px-4 py-3 max-w-2xl'
+            : hasPartialError
+              ? 'bg-white border border-amber-300/90 shadow-xs px-4 sm:px-6 py-4'
+              : isDossier
+                ? 'bg-white border border-neutral-200/80 border-t-2 border-t-red-600 shadow-xs px-4 sm:px-6 py-4 sm:py-5'
+                : 'bg-white border border-neutral-200/80 shadow-2xs px-4 py-3 max-w-2xl'
         }`}
       >
-        {msg.error ? (
+        {msg.error && !hasPartialError ? (
           <ErrorBubble
             kind={msg.error.kind}
             retryAfterSec={msg.error.retryAfterSec}
+            requestId={msg.error.requestId}
+            uiLang={uiLang}
             onRetry={onRetryLast}
             t={t}
           />
@@ -238,6 +244,20 @@ export function ChatMessageItem({
                 )}
               </div>
             ))}
+
+            {msg.error && hasPartialError && (
+              <div className="mt-3.5 pt-3 border-t border-red-200/80 rounded-xl bg-red-50/70 px-3.5 py-3">
+                <ErrorBubble
+                  kind={msg.error.kind}
+                  retryAfterSec={msg.error.retryAfterSec}
+                  requestId={msg.error.requestId}
+                  partial
+                  uiLang={uiLang}
+                  onRetry={onRetryLast}
+                  t={t}
+                />
+              </div>
+            )}
           </>
         )}
 

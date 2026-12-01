@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import type { ChatMessage, PipelineStatus } from '../types';
 import { T, type UiLang } from '../i18n';
-import { apiFetch, apiHeaders } from '../config';
+import { ApiError, generateRequestId, streamNdjson, type ApiErrorKind } from '../lib/apiClient';
 import type { MachineProfile } from '../components/MachineSelector';
 import type { Profile } from '../lib/profile';
 
@@ -45,6 +45,27 @@ function saveDraftMessages(msgs: ChatMessage[]) {
     }));
     localStorage.setItem(DRAFT_KEY, JSON.stringify(compact));
   } catch { /* storage quota or private mode */ }
+}
+
+/**
+ * Keep Base64 drawings/PDFs ONLY on the current (latest) user turn.
+ * Prior turns replace binary inlineData with a tiny text marker because the server
+ * already persisted their transcribed dimensions in `lastAnalysis.drawingSummary`.
+ */
+export function buildCompactApiMessages(newMessages: ChatMessage[]) {
+  const filtered = newMessages.filter((msg, idx) => !(idx === 0 && msg.role === 'model') && !msg.error);
+  const lastIdx = filtered.length - 1;
+  return filtered.map(({ role, parts }, idx) => {
+    if (idx === lastIdx) return { role, parts };
+    const slimParts = parts
+      .map((p) => {
+        if (p.text) return { text: p.text };
+        if (p.inlineData) return { text: '[Anhang aus vorheriger Nachricht wurde bereits analysiert]' };
+        return null;
+      })
+      .filter((p): p is { text: string } => Boolean(p));
+    return { role, parts: slimParts.length ? slimParts : [{ text: '' }] };
+  });
 }
 
 export interface UseChatStreamOptions {
@@ -95,76 +116,75 @@ export function useChatStream({
     abortControllerRef.current = controller;
     setPipeline({ stage: 'intent', label: '', infos: [], log: [], startedAt: Date.now() });
 
-    try {
-      const apiMessages = newMessages
-        .filter((msg, idx) => !(idx === 0 && msg.role === 'model'))
-        .map(({ role, parts }) => ({ role, parts }));
+    const reqId = generateRequestId();
+    let accStream = '';
+    let result: any = null;
+    let streamErr: { code?: string; message: string; requestId?: string } | null = null;
+    let echoedRequestId = reqId;
 
+    try {
+      const apiMessages = buildCompactApiMessages(newMessages);
       const prevAnalysis = [...newMessages].reverse().find(m => m.role === 'model' && m.analysis)?.analysis;
 
-      const response = await apiFetch('/api/chat', {
-        method: 'POST',
-        headers: apiHeaders(),
-        body: JSON.stringify({
-          messages: apiMessages,
-          machine: machineOverride || selectedMachine,
-          ...(prevAnalysis ? { lastAnalysis: prevAnalysis } : {}),
-          conversationId: conversationId || undefined,
-          country: profile.country || undefined,
-          uiLang,
-        }),
-        signal: controller.signal,
-      });
-
-      if (!response.ok || !response.body) {
-        const retryAfter = Number(response.headers.get('Retry-After') || 0);
-        const err: Error & { status?: number; retryAfterSec?: number } = new Error(`HTTP ${response.status}`);
-        err.status = response.status;
-        err.retryAfterSec = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined;
-        throw err;
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = '';
-      let result: any = null;
-      let errMsg: string | null = null;
-      let accStream = '';
-
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const lines = buf.split('\n');
-        buf = lines.pop() || '';
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          let ev: any;
-          try { ev = JSON.parse(line); } catch { continue; }
-          if (ev.type === 'status') {
-            const label = ev.label || stageLabelFor(ev.stage, t);
-            setPipeline(p => p ? { ...p, stage: ev.stage, label, log: p.log[p.log.length - 1] === label ? p.log : [...p.log, label] } : p);
-          } else if (ev.type === 'info') {
-            setPipeline(p => p ? { ...p, infos: [...p.infos, ev.label], log: [...p.log, ev.label] } : p);
-          } else if (ev.type === 'delta' && typeof ev.text === 'string') {
-            accStream += ev.text;
-            setStreamingText(accStream);
-          } else if (ev.type === 'result') {
-            result = ev.data;
-          } else if (ev.type === 'error') {
-            errMsg = ev.error;
-          }
+      const { requestId: respReqId } = await streamNdjson(
+        '/api/chat',
+        {
+          method: 'POST',
+          requestId: reqId,
+          body: JSON.stringify({
+            messages: apiMessages,
+            machine: machineOverride || selectedMachine,
+            ...(prevAnalysis ? { lastAnalysis: prevAnalysis } : {}),
+            conversationId: conversationId || undefined,
+            country: profile.country || undefined,
+            uiLang,
+          }),
+          signal: controller.signal,
+        },
+        {
+          idleTimeoutMs: 45_000,
+          onEvent: (ev) => {
+            if (ev.type === 'status') {
+              const label = ev.label || stageLabelFor(ev.stage || '', t);
+              setPipeline(p => p ? { ...p, stage: ev.stage || p.stage, label, log: p.log[p.log.length - 1] === label ? p.log : [...p.log, label] } : p);
+            } else if (ev.type === 'info' && ev.label) {
+              setPipeline(p => p ? { ...p, infos: [...p.infos, ev.label!], log: [...p.log, ev.label!] } : p);
+            } else if (ev.type === 'delta' && typeof ev.text === 'string') {
+              accStream += ev.text;
+              setStreamingText(accStream);
+            } else if (ev.type === 'result') {
+              result = ev.data;
+              if (ev.data?.requestId) echoedRequestId = ev.data.requestId;
+            } else if (ev.type === 'error') {
+              streamErr = {
+                code: ev.code,
+                message: ev.error || 'LLM error',
+                requestId: ev.requestId || echoedRequestId,
+              };
+            }
+          },
         }
-      }
+      );
+      echoedRequestId = respReqId || echoedRequestId;
 
-      if (errMsg) throw new Error(errMsg);
-      if (!result) throw new Error('NO_RESULT');
+      if (streamErr) {
+        const se: { code?: string; message: string; requestId?: string } = streamErr;
+        throw new ApiError(se.message, {
+          kind: se.code === 'timeout' ? 'timeout' : 'server',
+          code: se.code,
+          requestId: se.requestId || echoedRequestId,
+        });
+      }
+      if (!result) {
+        throw new ApiError('NO_RESULT', { kind: 'server', requestId: echoedRequestId });
+      }
       if (result.conversationId) setConversationId(result.conversationId);
 
       const hasAnalysis =
         (Array.isArray(result.fitSolutions) && result.fitSolutions.length > 0) ||
         (result.clampingDossier && typeof result.clampingDossier === 'object') ||
-        (Array.isArray(result.drawingDimensions) && result.drawingDimensions.length > 0);
+        (Array.isArray(result.drawingDimensions) && result.drawingDimensions.length > 0) ||
+        (typeof result.drawingSummary === 'string' && result.drawingSummary.length > 0);
 
       setMessages(prev => [...prev, {
         role: 'model',
@@ -174,22 +194,35 @@ export function useChatStream({
             fitSolutions: Array.isArray(result.fitSolutions) ? result.fitSolutions : null,
             clampingDossier: result.clampingDossier ?? null,
             drawingDimensions: Array.isArray(result.drawingDimensions) ? result.drawingDimensions : null,
+            drawingSummary: typeof result.drawingSummary === 'string' ? result.drawingSummary : null,
           },
         } : {}),
       }]);
     } catch (error: unknown) {
-      const errObj = error as { name?: string; status?: number; message?: string; retryAfterSec?: number } | null;
+      const errObj = error as { name?: string; status?: number; message?: string; retryAfterSec?: number; requestId?: string; kind?: ApiErrorKind } | null;
       if (errObj?.name === 'AbortError' || controller.signal.aborted) {
         return;
       }
       console.error('Chat API Error:', error);
-      const kind = errObj?.status === 429 ? 'rate'
-        : (error instanceof TypeError || errObj?.message === 'Failed to fetch') ? 'offline'
-        : 'server';
+      const kind: ApiErrorKind = error instanceof ApiError
+        ? error.kind
+        : errObj?.status === 429
+          ? 'rate'
+          : errObj?.status === 413
+            ? 'payload_too_large'
+            : (error instanceof TypeError || errObj?.message === 'Failed to fetch')
+              ? 'offline'
+              : 'server';
+      const hasPartial = accStream.trim().length > 20;
       setMessages(prev => [...prev, {
         role: 'model',
-        parts: [{ text: '' }],
-        error: { kind, retryAfterSec: errObj?.retryAfterSec },
+        parts: [{ text: hasPartial ? accStream : '' }],
+        error: {
+          kind,
+          retryAfterSec: errObj?.retryAfterSec,
+          requestId: errObj?.requestId || echoedRequestId,
+          ...(hasPartial ? { partial: true } : {}),
+        },
       }]);
     } finally {
       setIsLoading(false);
