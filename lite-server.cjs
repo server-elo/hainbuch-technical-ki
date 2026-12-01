@@ -28,19 +28,27 @@ server.listen(PORT, HOST, () => {
   if (!ADMIN_KEY) console.warn("[Config] ADMIN_KEY not set — /api/admin allows loopback without key.");
 });
 
+let histDb = null;
+try { histDb = require("./lib/db.cjs"); } catch {}
+
 let shuttingDown = false;
 function gracefulShutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`[server] ${signal} received — draining active connections…`);
+  const closeDb = () => {
+    try { if (histDb && histDb.close) histDb.close(); } catch {}
+  };
   const forceTimer = setTimeout(() => {
     console.warn("[server] Graceful drain timed out after 15s — forcing exit.");
+    closeDb();
     process.exit(0);
   }, 15_000);
   forceTimer.unref?.();
   server.close(() => {
     clearTimeout(forceTimer);
-    console.log("[server] All connections drained cleanly.");
+    closeDb();
+    console.log("[server] All connections drained and database closed cleanly.");
     process.exit(0);
   });
 }

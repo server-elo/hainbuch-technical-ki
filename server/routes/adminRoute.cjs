@@ -45,9 +45,15 @@ function handleAdmin(req, res, rawUrl) {
   }
 
   let feedback = [];
-  try {
-    feedback = fs.readFileSync(FEEDBACK_FILE, "utf8").trim().split("\n").slice(-50).map((l) => JSON.parse(l));
-  } catch {}
+  if (histDb && histDb.ok() && histDb.listFeedback) {
+    try {
+      feedback = histDb.listFeedback(50);
+    } catch {}
+  } else {
+    try {
+      feedback = fs.readFileSync(FEEDBACK_FILE, "utf8").trim().split("\n").slice(-50).map((l) => JSON.parse(l));
+    } catch {}
+  }
 
   const dbStats = histDb ? histDb.stats() : { disabled: "no module" };
   return sendJson(req, res, 200, {

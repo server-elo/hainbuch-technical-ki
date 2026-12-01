@@ -79,15 +79,26 @@ async function persistChatTurn(req, parsed, questionText, cleaned, durationMs, m
       convId = conv && conv.id;
     }
     if (!convId) return null;
-    histDb.addMessage({ conversationId: convId, role: "user", content: questionText });
-    histDb.addMessage({
-      conversationId: convId,
-      role: "assistant",
-      content: cleaned,
-      analysis: analysis || undefined,
-      model: model || MODEL_ID,
-      durationMs,
-    });
+    if (histDb.addChatTurn) {
+      histDb.addChatTurn({
+        conversationId: convId,
+        userText: questionText,
+        assistantText: cleaned,
+        analysis: analysis || undefined,
+        model: model || MODEL_ID,
+        durationMs,
+      });
+    } else {
+      histDb.addMessage({ conversationId: convId, role: "user", content: questionText });
+      histDb.addMessage({
+        conversationId: convId,
+        role: "assistant",
+        content: cleaned,
+        analysis: analysis || undefined,
+        model: model || MODEL_ID,
+        durationMs,
+      });
+    }
     return convId;
   } catch (e) {
     console.warn("[history] persist failed:", e.message);

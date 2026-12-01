@@ -28,33 +28,40 @@ async function handleFeedback(req, res) {
     return sendError(req, res, 400, "rating must be up|down");
   }
 
-  const entry = {
-    ts: new Date().toISOString(),
-    requestId: req.requestId || null,
-    rating,
-    message: typeof message === "string" ? message.slice(0, 2000) : "",
-    country: typeof req.headers["cf-ipcountry"] === "string" ? req.headers["cf-ipcountry"] : null,
-  };
+  const country = typeof req.headers["cf-ipcountry"] === "string" ? req.headers["cf-ipcountry"] : "";
+  const cleanMsg = typeof message === "string" ? message.slice(0, 2000) : "";
 
-  fs.appendFile(FEEDBACK_FILE, JSON.stringify(entry) + "\n", (err) => {
-    if (err) console.error("[Feedback]", err);
-  });
-
-  (async () => {
-    try {
-      if (histDb && histDb.ok()) {
-        const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
-        histDb.saveFeedback({
-          userId: (auth && auth.uid) || "",
-          conversationId: String(conversationId).slice(0, 64),
-          rating,
-          message: entry.message,
-        });
-      }
-    } catch (e) {
-      console.warn("[Feedback] db mirror failed:", e.message);
+  let persistedToDb = false;
+  try {
+    if (histDb && histDb.ok()) {
+      const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
+      const savedId = histDb.saveFeedback({
+        userId: (auth && auth.uid) || "",
+        conversationId: String(conversationId).slice(0, 64),
+        rating,
+        message: cleanMsg,
+        country,
+        requestId: req.requestId || "",
+      });
+      persistedToDb = Boolean(savedId);
     }
-  })();
+  } catch (e) {
+    console.warn("[Feedback] db write failed, falling back to jsonl:", e.message);
+  }
+
+  // Only fall back to flat feedback.jsonl if SQLite DB is disabled/unavailable
+  if (!persistedToDb) {
+    const entry = {
+      ts: new Date().toISOString(),
+      requestId: req.requestId || null,
+      rating,
+      message: cleanMsg,
+      country: country || null,
+    };
+    fs.appendFile(FEEDBACK_FILE, JSON.stringify(entry) + "\n", (err) => {
+      if (err) console.error("[Feedback]", err);
+    });
+  }
 
   return sendJson(req, res, 200, { ok: true });
 }
