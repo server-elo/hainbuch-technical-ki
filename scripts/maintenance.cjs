@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// HAINBUCH maintenance: log rotation + SQLite checkpoint + DB backup.
-// Safe to run while lite-server is live. Run manually or via launchd.
+// HAINBUCH maintenance: DB retention pruning + atomic VACUUM INTO backup (quick_check verified)
+// + WAL checkpoint + log rotation. Safe to run while lite-server is live.
 // Usage: node scripts/maintenance.cjs [--dry-run]
 const fs = require("fs");
 const path = require("path");
@@ -18,20 +18,38 @@ const CHATS_MAX_BYTES = 5 * 1024 * 1024;
 const KEEP_ROTATED_CHATS = 7;
 const KEEP_BACKUPS = 7;
 const DAILY_KEEP_DAYS = 30;
+const SOFT_DELETE_RETENTION_DAYS = Number(process.env.SOFT_DELETE_RETENTION_DAYS || 30);
 
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-const mb = (n) => (n / 1048576).toFixed(1) + "MB";
+const mb = (n) => (n / 1048576).toFixed(2) + "MB";
 const log = (...a) => console.log("[maintenance]", ...a);
 const rm = (f) => { if (!DRY) fs.rmSync(f, { force: true }); };
+
+const histDb = require("../lib/db.cjs");
+
+function runDbRetention() {
+  if (!fs.existsSync(DB)) return "no db file, skipped";
+  if (DRY) return `dry-run (would prune expired sessions & soft-deleted chats > ${SOFT_DELETE_RETENTION_DAYS}d)`;
+  try {
+    const res = histDb.runMaintenance({
+      softDeleteRetentionDays: SOFT_DELETE_RETENTION_DAYS,
+      rateUsageRetentionDays: 7,
+    });
+    return `sessions=-${res.expiredSessions}, convs=-${res.purgedConversations}, msgs=-${res.purgedMessages}, rate=-${res.prunedRateUsage}`;
+  } catch (e) {
+    return `retention failed (non-fatal): ${e.message}`;
+  }
+}
 
 function checkpointWal() {
   try {
     const { DatabaseSync } = require("node:sqlite");
     if (!fs.existsSync(DB)) return "no db file, skipped";
     const before = fs.existsSync(DB + "-wal") ? fs.statSync(DB + "-wal").size : 0;
+    if (DRY) return `dry-run (WAL currently ${mb(before)})`;
     const db = new DatabaseSync(DB);
-    // TRUNCATE collapses WAL back into the db file; BUSY_SNAPSHOT/PASSIVE
-    // fallback keeps it safe while the server holds the db open.
+    db.exec("PRAGMA busy_timeout = 5000;");
+    // TRUNCATE collapses WAL back into the db file; PASSIVE fallback keeps it safe under live reads.
     let r = db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
     if (!r || r.busy) r = db.prepare("PRAGMA wal_checkpoint(PASSIVE)").get();
     db.close();
@@ -46,13 +64,15 @@ function backupDb() {
   if (!fs.existsSync(DB)) return "no db file, skipped";
   if (!DRY) fs.mkdirSync(BACKUPS, { recursive: true });
   const dest = path.join(BACKUPS, `app-${stamp()}.db`);
-  if (!DRY) fs.copyFileSync(DB, dest);
+  if (DRY) {
+    return `dry-run (would run atomic VACUUM INTO -> ${path.basename(dest)} + quick_check)`;
+  }
+  const res = histDb.backupTo(dest);
   const files = fs.existsSync(BACKUPS)
     ? fs.readdirSync(BACKUPS).filter((f) => f.startsWith("app-") && f.endsWith(".db")).sort()
     : [];
-  // prune old backups (account for the one we just wrote in non-dry runs)
   while (files.length > KEEP_BACKUPS) rm(path.join(BACKUPS, files.shift()));
-  return `backup -> ${path.basename(dest)} (${mb(fs.existsSync(dest) && !DRY ? fs.statSync(dest).size : fs.statSync(DB).size)}), kept ${files.length}`;
+  return `VACUUM INTO -> ${path.basename(dest)} (${mb(res.bytes)}, quick_check=${res.check}), kept ${files.length}`;
 }
 
 function rotateChats() {
@@ -78,8 +98,10 @@ function pruneDaily() {
 }
 
 log(DRY ? "dry run" : "run", new Date().toISOString());
-log("checkpoint:", checkpointWal());
+log("retention:", runDbRetention());
 log("backup:", backupDb());
+log("checkpoint:", checkpointWal());
 log("rotate:", rotateChats());
 log("prune:", pruneDaily());
+try { histDb.close(); } catch {}
 log("done.");

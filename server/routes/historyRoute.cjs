@@ -24,10 +24,22 @@ async function handleHistory(req, res, rawUrl) {
     return sendError(req, res, err === "login required" ? 401 : 503, err);
   }
 
-  // Collection: GET /api/history or POST /api/history
+  // Collection: GET /api/history?q=...&limit=...&offset=... or POST /api/history
   if (rawUrl === "/api/history") {
     if (req.method === "GET") {
-      return sendJson(req, res, 200, { conversations: histDb.listConversations(user.id) });
+      const qs = new URL(req.url || "/api/history", "http://x").searchParams;
+      const q = (qs.get("q") || "").trim().slice(0, 120);
+      const limit = Number(qs.get("limit") || 30);
+      const offset = Number(qs.get("offset") || 0);
+      if (histDb.searchConversations) {
+        const page = histDb.searchConversations(user.id, { q, limit, offset });
+        return sendJson(req, res, 200, {
+          conversations: page.conversations,
+          hasMore: page.hasMore,
+          ...(q ? { q } : {}),
+        });
+      }
+      return sendJson(req, res, 200, { conversations: histDb.listConversations(user.id), hasMore: false });
     }
     if (req.method === "POST") {
       const p = await readJsonBody(req);

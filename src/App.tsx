@@ -163,7 +163,12 @@ export default function App() {
     histItems,
     setHistItems,
     histLoading,
+    histLoadingMore,
+    histHasMore,
+    histQuery,
+    setHistQuery,
     refreshHistList,
+    loadMoreHist,
     openHistoryPanel,
     openConversation,
     handleRenameHist,
@@ -585,10 +590,16 @@ export default function App() {
           <HistorySidebar
             open={showHistory}
             t={t}
+            uiLang={uiLang}
             items={histItems}
             loading={histLoading}
+            loadingMore={histLoadingMore}
+            hasMore={histHasMore}
+            query={histQuery}
             activeId={conversationId}
             onClose={() => setShowHistory(false)}
+            onQueryChange={setHistQuery}
+            onLoadMore={() => { void loadMoreHist(); }}
             onOpen={id => { void openConversation(id); }}
             onRename={handleRenameHist}
             onDelete={handleDeleteHist}

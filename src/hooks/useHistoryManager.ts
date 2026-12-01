@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import type { ChatMessage } from '../types';
 import type { Profile } from '../lib/profile';
 import type { MachineProfile } from '../components/MachineSelector';
-import { listHist, getHist, renameHist, deleteHist, type HistoryItem } from '../lib/historyApi';
+import { listHistPage, getHist, renameHist, deleteHist, type HistoryItem } from '../lib/historyApi';
+
+const PAGE_SIZE = 30;
 
 export function useHistoryManager({
   profile,
@@ -26,22 +28,68 @@ export function useHistoryManager({
   const [showHistory, setShowHistory] = useState(false);
   const [histItems, setHistItems] = useState<HistoryItem[]>([]);
   const [histLoading, setHistLoading] = useState(false);
+  const [histLoadingMore, setHistLoadingMore] = useState(false);
+  const [histHasMore, setHistHasMore] = useState(false);
+  const [histQuery, setHistQuery] = useState('');
 
-  const refreshHistList = async () => {
+  const reqSeqRef = useRef(0);
+  const queryRef = useRef(histQuery);
+  queryRef.current = histQuery;
+
+  const refreshHistList = async (qOverride?: string) => {
     if (!profile.email && !profile.token) return;
+    const seq = ++reqSeqRef.current;
+    const q = qOverride !== undefined ? qOverride : queryRef.current;
     setHistLoading(true);
     try {
-      setHistItems(await listHist());
+      const page = await listHistPage({ q, limit: PAGE_SIZE, offset: 0 });
+      if (seq !== reqSeqRef.current) return;
+      setHistItems(page.conversations);
+      setHistHasMore(page.hasMore);
     } catch {
-      // offline — sidebar shows empty state
+      // offline or 401 handled globally by apiClient
     } finally {
-      setHistLoading(false);
+      if (seq === reqSeqRef.current) setHistLoading(false);
     }
   };
 
+  const loadMoreHist = async () => {
+    if (histLoading || histLoadingMore || !histHasMore) return;
+    if (!profile.email && !profile.token) return;
+    const seq = reqSeqRef.current;
+    const q = queryRef.current;
+    setHistLoadingMore(true);
+    try {
+      const page = await listHistPage({ q, limit: PAGE_SIZE, offset: histItems.length });
+      if (seq !== reqSeqRef.current) return;
+      setHistItems((prev) => {
+        const seen = new Set(prev.map((x) => x.id));
+        const next = [...prev];
+        for (const item of page.conversations) {
+          if (!seen.has(item.id)) next.push(item);
+        }
+        return next;
+      });
+      setHistHasMore(page.hasMore);
+    } catch {
+      /* ignore transient errors */
+    } finally {
+      setHistLoadingMore(false);
+    }
+  };
+
+  // Debounced server-side FTS5 full-text search whenever query changes while panel is open
+  useEffect(() => {
+    if (!showHistory) return;
+    const timer = window.setTimeout(() => {
+      void refreshHistList(histQuery);
+    }, histQuery.trim() ? 220 : 0);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [histQuery, showHistory]);
+
   const openHistoryPanel = () => {
     setShowHistory(true);
-    void refreshHistList();
   };
 
   const openConversation = async (id: string) => {
@@ -105,7 +153,12 @@ export function useHistoryManager({
     histItems,
     setHistItems,
     histLoading,
+    histLoadingMore,
+    histHasMore,
+    histQuery,
+    setHistQuery,
     refreshHistList,
+    loadMoreHist,
     openHistoryPanel,
     openConversation,
     handleRenameHist,

@@ -30,9 +30,26 @@ export async function syncProfile(body: {
   return req('/api/auth/sync', { method: 'POST', body: JSON.stringify(body) });
 }
 
+export async function listHistPage(opts?: {
+  q?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ conversations: HistoryItem[]; hasMore: boolean }> {
+  const params = new URLSearchParams();
+  if (opts?.q && opts.q.trim()) params.set('q', opts.q.trim());
+  if (opts?.limit) params.set('limit', String(opts.limit));
+  if (opts?.offset) params.set('offset', String(opts.offset));
+  const qs = params.toString();
+  const j = await req<{ conversations?: HistoryItem[]; hasMore?: boolean }>(`/api/history${qs ? `?${qs}` : ''}`);
+  return {
+    conversations: Array.isArray(j.conversations) ? j.conversations : [],
+    hasMore: Boolean(j.hasMore),
+  };
+}
+
 export async function listHist(): Promise<HistoryItem[]> {
-  const j = await req('/api/history');
-  return Array.isArray(j.conversations) ? j.conversations : [];
+  const page = await listHistPage({ limit: 50, offset: 0 });
+  return page.conversations;
 }
 
 export async function createHist(title: string): Promise<HistoryItem | null> {
