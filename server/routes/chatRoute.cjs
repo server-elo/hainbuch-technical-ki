@@ -1,5 +1,8 @@
-// Chat route handler (/api/chat) with real token streaming, DXF parsing,
-// progressive multi-stage status events, structured ISO 286 fitSolutions & 2-pass QA
+// Chat route handler (/api/chat) orchestrating the full multi-layer AI pipeline:
+// 5-way intent routing + temperature tiering, Stage-1 structured JSON vision OCR + DXF parsing,
+// Hybrid BM25+ONNX vector RRF retrieval (user-only query scoping), deterministic physics/ROI/sizing
+// engines, budgeted modular prompt assembly, real-time NDJSON streaming, <5ms deterministic
+// post-verification (Mat.-Nr., disk images, ISO 286, G-Code), and Explainable AI check badges.
 const { MODEL_ID, MODEL_QA, MODEL_FALLBACK } = require("../config.cjs");
 const { sendError, readJsonBody } = require("../utils/http.cjs");
 const {
@@ -10,18 +13,18 @@ const {
   logChatInteraction,
 } = require("../services/llmService.cjs");
 const {
-  buildKbContext,
+  buildKbContextHybrid,
   retrieveShop,
   getHeroForProduct,
 } = require("../services/catalogService.cjs");
 const {
-  retrieveCatalog,
+  retrieveCatalogHybrid,
   retrieveGoldStandards,
 } = require("../services/goldStandardService.cjs");
+const { embedQuery } = require("../services/embeddingService.cjs");
 const {
   precomputeFits,
   extractFitSolutions,
-  verifyFitNumbers,
 } = require("../services/fitsService.cjs");
 const { parseDxfBase64 } = require("../services/dxfService.cjs");
 const {
@@ -29,6 +32,10 @@ const {
   parseDrawingDimensions,
   extractClampingDossier,
 } = require("../services/workholdingEngine.cjs");
+const { classifyIntent } = require("../services/intentRouter.cjs");
+const { transcribeDrawingStructured } = require("../services/visionService.cjs");
+const { assembleSystemPrompt } = require("../services/promptAssembler.cjs");
+const { postVerifyResponse } = require("../services/postVerifier.cjs");
 const {
   clientIp,
   hashIp,
@@ -36,7 +43,6 @@ const {
 const {
   UI_LANG_MAP,
   getStatusLabel,
-  SYSTEM_PROMPT_BODY,
 } = require("../prompts/systemPrompt.cjs");
 const { buildQaSystemPrompt } = require("../prompts/qaChecklist.cjs");
 
@@ -55,8 +61,7 @@ function emit(res, obj) {
 async function persistChatTurn(req, parsed, questionText, cleaned, durationMs, model, analysis) {
   try {
     if (!histDb || !histDb.ok()) return null;
-    // Only verified sessions get server-side history; guests are logged to
-    // chats.jsonl only. Never trust a claimed email (body or header).
+    // Only verified sessions get server-side history; guests are logged to chats.jsonl only.
     const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
     const user = auth && auth.uid ? histDb.getUserById(auth.uid) : null;
     if (!user) return null;
@@ -113,6 +118,15 @@ function catalogText(p) {
     .join(" | ");
 }
 
+function extractMessageText(m) {
+  if (!m) return "";
+  if (typeof m.content === "string") return m.content;
+  if (Array.isArray(m.content)) {
+    return m.content.filter((c) => c.type === "text").map((c) => c.text).join(" ");
+  }
+  return "";
+}
+
 async function handleChat(req, res) {
   const parsed = await readJsonBody(req, 15 * 1024 * 1024);
   if (parsed.__tooLarge) {
@@ -131,7 +145,6 @@ async function handleChat(req, res) {
         .map((p) => p.text || "")
         .filter(Boolean);
 
-      // Parse DXF CAD files server-side so their geometry & dimensions reach the model
       for (const p of m.parts) {
         if (p.inlineData && p.inlineData.mimeType === "application/dxf") {
           const dxf = parseDxfBase64(p.inlineData.data);
@@ -190,23 +203,16 @@ async function handleChat(req, res) {
                 ? "tr"
                 : "de";
   const langInfo = UI_LANG_MAP[uiLang] || UI_LANG_MAP.de;
+  const isDe = uiLang === "de";
 
-  const lastQuestion = [...messages].reverse().find((m) => m.role === "user");
-  const questionText =
-    typeof lastQuestion?.content === "string"
-      ? lastQuestion.content
-      : Array.isArray(lastQuestion?.content)
-        ? lastQuestion.content.filter((c) => c.type === "text").map((c) => c.text).join(" ")
-        : "";
+  const userMessages = messages.filter((m) => m.role === "user");
+  const lastQuestion = userMessages[userMessages.length - 1];
+  const questionText = extractMessageText(lastQuestion);
 
-  const allMessagesText = messages
-    .map((m) =>
-      typeof m.content === "string"
-        ? m.content
-        : Array.isArray(m.content)
-          ? m.content.filter((c) => c.type === "text").map((c) => c.text).join(" ")
-          : ""
-    )
+  // User-only RAG query scoping: never let long prior assistant responses pollute retrieval
+  const priorUserText = userMessages
+    .slice(Math.max(0, userMessages.length - 4), -1)
+    .map(extractMessageText)
     .join(" ");
 
   const startTime = Date.now();
@@ -220,31 +226,19 @@ async function handleChat(req, res) {
 
   const hasImages = messages.some((m) => Array.isArray(m.content) && m.content.some((c) => c.type === "image_url"));
   const hasDxf = dxfSummaries.length > 0;
-
-  // Fast-path for smalltalk ("Hey", "Danke", ...)
-  const isSmalltalk = (() => {
-    if (hasImages || hasDxf) return false;
-    const q = (questionText || "").trim();
-    if (!q || q.length > 40) return false;
-    if (/\d/.test(q)) return false;
-    if (/[Øø]|\bmm\b|\bµm\b|\bISO\b|\bH7\b|\bh6\b|\bk6\b|spann|futter|mando|toplus|manok|inoflex|centrotex|dreh|fräs|bohr|reib|werkst|passung|schnitt|maschine/i.test(q)) return false;
-    return /^(hi|hey|hello|hallo|guten\s*(tag|morgen|abend)?|moin|servus|grüezi|danke|thanks?|bitte|ok|okay|ja|nein|tschüss|bye|ciao)\b[.!?\s]*$/i.test(q);
-  })();
-
-  // Hard server-side block for direct G-Code / NC-program requests
-  const isGcodeRequest = (() => {
-    if (hasImages || hasDxf) return false;
-    const q = (questionText || "").trim();
-    if (!q) return false;
-    return /\b(g[\s-]?code|gcode|nc[\s-]?programm|cnc[\s-]?programm|nc[\s-]?code|sinumerik[\s-]?code|heidenhain[\s-]?klartext|cycle\s*9[57]|slot1|g71|g76)\b/i.test(q);
-  })();
-
-  const stripGcodeBlocks = (txt) =>
-    String(txt || "").replace(/```(?:gcode|g-code|nc|cnc|sinumerik|heidenhain|fanuc|iso)[\s\S]*?```/gi, "").replace(/\n{3,}/g, "\n\n").trim();
+  const prevPlan = parsed?.lastAnalysis;
+  const route = classifyIntent({
+    questionText,
+    hasImages,
+    hasDxf,
+    hasPriorAnalysis: Boolean(prevPlan && typeof prevPlan === "object"),
+    turnCount: userMessages.length,
+  });
 
   try {
-    if (isGcodeRequest) {
-      const gcodeRefusal = uiLang === "de"
+    // 1. G-Code Guard (zero LLM calls)
+    if (route.intent === "gcode_guard") {
+      const gcodeRefusal = isDe
         ? "CNC-Programme bzw. **G-Code** werden hier allgemein nicht erstellt. Ich unterstütze Sie jedoch gerne vollständig bei der **HAINBUCH-Spannmittel-Auslegung**, der optimalen **1-Futter-Baukasten-Strategie (OP 10)**, **Spannkraft- & ROI-Checks** sowie **ISO-286-Passungen**. Beschreiben Sie einfach Ihr Bauteil oder laden Sie eine Zeichnung hoch!"
         : "CNC programs / **G-code** are generally not generated here. However, I am happy to help with **HAINBUCH workholding selection**, **1-chuck modular clamping strategy (OP 10)**, **clamping-force & ROI checks**, and **ISO 286 fits**. Simply describe your workpiece or upload a drawing!";
       const convIdRefusal = await persistChatTurn(req, parsed, questionText, gcodeRefusal, Date.now() - startTime, "guard", null);
@@ -252,21 +246,23 @@ async function handleChat(req, res) {
       return;
     }
 
-    if (isSmalltalk) {
+    // 2. Smalltalk Fast-Path (Flash, temp 0.5)
+    if (route.intent === "smalltalk") {
       emit(res, { type: "status", stage: "chat", label: getStatusLabel("moment", uiLang) });
-      const smalltalkSys = uiLang === "de"
+      const smalltalkSys = isDe
         ? "Du bist der HAINBUCH Technical Advisor. Antworte kurz und freundlich auf Deutsch (1-2 Sätze): begrüße, stelle dich als Spanntechnik-Berater vor und bitte um Werkstückdaten / Zeichnung / Toleranzen. Keine Arbeitspläne, keine Tabellen, keine Quellen."
         : `You are the HAINBUCH Technical Advisor. Respond briefly and kindly in ${langInfo.name} (1-2 sentences): greet the user, introduce yourself as the HAINBUCH clamping technology advisor, and invite them to describe their workpiece or upload a technical drawing/tolerances. You MUST write strictly and exclusively in ${langInfo.name}. No operation plans, no tables, no sources.`;
 
       const { text: sRaw, model: fastModel } = await llmFetchStream({
-        model: MODEL_FALLBACK || MODEL_ID,
+        model: route.model,
+        temperature: route.temperature,
         messages: [
           { role: "system", content: smalltalkSys },
           ...messages.slice(-4),
         ],
       }, llmSignal(), "fast", (delta) => emit(res, { type: "delta", text: delta }));
 
-      const defaultWelcome = uiLang === "de"
+      const defaultWelcome = isDe
         ? "Hallo! Ich bin der HAINBUCH Technical Advisor für Spanntechnik. Beschreiben Sie gern Ihr Werkstück oder laden Sie eine Zeichnung hoch!"
         : uiLang === "en"
           ? "Hello! I am the HAINBUCH Technical Advisor for clamping technology. Feel free to describe your workpiece or upload a technical drawing!"
@@ -283,6 +279,7 @@ async function handleChat(req, res) {
       const sText = cleanLaTeX(sRaw || defaultWelcome, "");
       logChatInteraction({
         requestId: req.requestId || null,
+        intent: route.intent,
         ipHash: hashIp(clientIp(req)),
         country: req.headers["cf-ipcountry"] || null,
         messages: redactMessages(messages),
@@ -298,60 +295,72 @@ async function handleChat(req, res) {
       return;
     }
 
-    // Stage 1: Vision / DXF transcription (uses fast Flash OCR model so drawing uploads start streaming ~3x faster)
+    // Stage 1: Structured JSON Vision OCR (Flash, temp 0.0) & DXF Parsing
     let visionTranscript = "";
+    let structuredOcr = null;
+    let ocrDimensions = [];
     let drawingTranscript = dxfSummaries.join("\n\n");
+
     if (hasImages) {
       emit(res, { type: "status", stage: "retrieval-material", label: getStatusLabel("transcribing", uiLang) });
-      try {
-        const tr = await llmFetch({
-          model: MODEL_FALLBACK || MODEL_ID,
-          messages: [
-            { role: "system", content: "Du bist ein präziser Zeichnungs-Transkribierer. Lies das/die angehängte(n) Bild(er) oder PDF-Dokument(e) ZEICHENGETREU ab und liste ALLE sichtbaren technischen Angaben auf: Nennmaße mit Toleranzklassen und Abmaßen (z. B. Ø30 g6 -0,007/-0,020), Gewindebezeichnungen vollständig (z. B. M18x1,5 6g + Länge + Freistich), Form-/Lagetoleranzen MIT ihren Bezügen exakt wie dargestellt (z. B. Rundheit 0,003 |A — Bezüge niemals weglassen), Passfedernuten mit Norm, Oberflächen (Ra), Werkstoff, Härte, Losgröße, Zeichnungsnummer, Rev.-Stand. Erfinde NICHTS — Unleserliches als [unleserlich] markieren. Nüchterne Liste, keine Auslegung, keine Empfehlungen." },
-            ...messages,
-          ],
-        }, llmSignal(), "transcribe");
-        const imgText = String(tr.res.choices?.[0]?.message?.content || "").slice(0, 4000);
-        if (imgText) {
-          visionTranscript = imgText;
-          drawingTranscript = drawingTranscript ? `${drawingTranscript}\n\n${imgText}` : imgText;
-        }
-      } catch { /* best-effort */ }
+      const ocrRes = await transcribeDrawingStructured(messages, llmSignal());
+      structuredOcr = ocrRes.structured;
+      ocrDimensions = ocrRes.dimensions || [];
+      if (ocrRes.transcript) {
+        visionTranscript = ocrRes.transcript;
+        drawingTranscript = drawingTranscript ? `${drawingTranscript}\n\n${ocrRes.transcript}` : ocrRes.transcript;
+      }
     } else {
       emit(res, { type: "status", stage: "retrieval-material", label: getStatusLabel("rag", uiLang) });
     }
 
-    const prevPlan = parsed?.lastAnalysis;
     const carriedDrawingSummary = !drawingTranscript && typeof prevPlan?.drawingSummary === "string"
       ? prevPlan.drawingSummary.slice(0, 2500)
       : "";
+    const activeTranscript = drawingTranscript || carriedDrawingSummary;
 
-    const drawingDimensions = (hasImages || hasDxf)
-      ? parseDrawingDimensions({ visionTranscript, dxfParsedList, questionText })
-      : [];
-    if (drawingDimensions.length) {
-      emit(res, { type: "info", label: `${drawingDimensions.length} Zeichnungsmaße strukturiert erfasst` });
+    // Combine structured OCR dimensions + DXF + fallback regex dimensions (deduplicated)
+    let drawingDimensions = [];
+    if (hasImages || hasDxf) {
+      const regexDims = parseDrawingDimensions({ visionTranscript, dxfParsedList, questionText });
+      const seenDim = new Set();
+      for (const d of [...ocrDimensions, ...regexDims]) {
+        const k = `${d.label.toLowerCase()}|${d.value.toLowerCase()}`;
+        if (seenDim.has(k)) continue;
+        seenDim.add(k);
+        drawingDimensions.push(d);
+        if (drawingDimensions.length >= 12) break;
+      }
+      if (drawingDimensions.length) {
+        emit(res, {
+          type: "info",
+          label: isDe
+            ? `${drawingDimensions.length} Zeichnungsmaße strukturiert erfasst`
+            : `${drawingDimensions.length} drawing dimensions extracted`,
+        });
+      }
     }
 
-    // Stage 2: Retrieval across KB, Shop, Catalog, Gold Standards & Deterministic Workholding Anchor
-    const combinedQuery = `${questionText} ${allMessagesText} ${drawingTranscript || carriedDrawingSummary}`.trim();
+    // Stage 2: Hybrid RAG (BM25 + 384d Multilingual ONNX Vector RRF) with User-Only Query Scoping
+    const combinedQuery = `${questionText} ${questionText} ${priorUserText} ${activeTranscript}`.trim();
+    const semanticQueryText = `${questionText} ${activeTranscript}`.trim().slice(0, 512);
     emit(res, { type: "status", stage: "retrieval-catalog", label: getStatusLabel("searching", uiLang) });
 
-    const context = buildKbContext(combinedQuery);
-    const shopHits = retrieveShop(combinedQuery, 10);
+    const queryVec = await embedQuery(semanticQueryText, 1200);
+    const hybridActive = Boolean(queryVec);
+
+    const kbContext = route.topKb > 0 ? buildKbContextHybrid(combinedQuery, queryVec, route.topKb) : "";
+    const catalogHits = route.topCatalog > 0 ? retrieveCatalogHybrid(combinedQuery, queryVec, route.topCatalog) : [];
+    const shopHits = route.topShop > 0 ? retrieveShop(combinedQuery, route.topShop) : [];
+
     let shopContext = "";
     if (shopHits.length) {
       const lines = shopHits.map(
         (p) =>
           `- ${p.title} | Mat-Nr: ${p.materialNo || "—"} | Größe: ${p.size || "—"}${p.clampDiaMm ? " | Spann-Ø: " + p.clampDiaMm + " mm" : ""}${p.fits ? " | Passend für: " + p.fits.replace(/\n/g, ", ") : ""}${p.image ? ` | Foto: ![${p.title}](/shop-img/${p.image})` : ""}`
       );
-      shopContext = `\n\nKONKRETE HAINBUCH-SHOP-PRODUKTE MIT MAT-NUMMERN & FOTO ZU DIESER ANFRAGE (übernimm diese realen Artikelnummern in Stücklisten und Spann-Datenblatt):\n${lines.join("\n")}`;
+      shopContext = `\n\nKONKRETE HAINBUCH-SHOP-PRODUKTE MIT MAT-NUMMERN & FOTO ZU DIESER ANFRAGE (übernimm ausschließlich diese verifizierten Artikelnummern — erfinde keine neuen):\n${lines.join("\n")}`;
     }
-
-    const catalogHits = retrieveCatalog(combinedQuery, 8);
-    const fitsContext = precomputeFits(combinedQuery);
-    const machine = parsed?.machine;
-    const anchor = buildDeterministicAnchor({ query: combinedQuery, machine, catalogHits });
 
     let catalogContext = "";
     if (catalogHits.length) {
@@ -363,8 +372,36 @@ async function handleChat(req, res) {
       catalogContext = `\n\nHAINBUCH-KATALOG-PRODUKTE MIT OFFIZIELLEN TECHNISCHEN DATEN (maßgeblich – diese Werte in Tabellen übernehmen; Fotos direkt einbinden):\n${lines.join("\n")}`;
     }
 
+    // Stage 2b: Deterministic Physics, Sizing, ISO 286 Fits & Euro ROI Pre-Computation
+    const fitsContext = route.intent !== "clarify" ? precomputeFits(combinedQuery) : "";
+    const machine = parsed?.machine;
+    const anchor = route.intent === "engineering" || route.intent === "followup"
+      ? buildDeterministicAnchor({ query: combinedQuery, machine, catalogHits, structuredOcr })
+      : { block: "", candidates: catalogHits.slice(0, 3), primaryDia: null, mode: "millturn", thinWall: null, centrifugal: null, roi: null, engineeringChecks: [] };
+
     if (catalogHits.length || shopHits.length) {
-      emit(res, { type: "info", label: `${catalogHits.length} Katalog- & ${shopHits.length} Shop-Treffer abgeglichen` });
+      emit(res, {
+        type: "info",
+        label: isDe
+          ? `${hybridActive ? "Hybrid-RAG" : "BM25"}: ${catalogHits.length} Katalog- & ${shopHits.length} Shop-Treffer abgeglichen`
+          : `${hybridActive ? "Hybrid RAG" : "BM25"}: matched ${catalogHits.length} catalog & ${shopHits.length} shop items`,
+      });
+    }
+    if (anchor.thinWall && anchor.thinWall.level !== "normal") {
+      emit(res, {
+        type: "info",
+        label: isDe
+          ? `Anti-Polygon-Check: ${anchor.thinWall.check.value}`
+          : `Thin-wall check: ${anchor.thinWall.check.value}`,
+      });
+    }
+    if (anchor.centrifugal && anchor.centrifugal.exceeds) {
+      emit(res, {
+        type: "info",
+        label: isDe
+          ? `Drehzahl-Warnung: ${anchor.centrifugal.check.value}`
+          : `Speed warning: ${anchor.centrifugal.check.value}`,
+      });
     }
 
     let machineContext = "";
@@ -372,7 +409,7 @@ async function handleChat(req, res) {
       machineContext = `\n\nKUNDEN-MASCHINENPROFIL:\n- Ausgewählte Maschine: ${machine.name}\n- Spindelschnittstelle: ${machine.spindle || "Standard"}\n${machine.drawtube ? "- Zugrohranbindung: " + machine.drawtube + "\n" : ""}${machine.table ? "- Maschinentisch: " + machine.table + "\n" : ""}WICHTIG: Nutze diese Spindelschnittstelle, Zugrohr- bzw. Tischdaten für die passende HAINBUCH-Flansch- und Spannmittel-Auslegung (erstelle keinen G-Code / keine CNC-Programme).\n`;
     }
 
-    const goldContext = retrieveGoldStandards(combinedQuery);
+    const goldContext = route.useGoldStandards ? retrieveGoldStandards(combinedQuery, { uiLang }) : "";
     let followupContext = "";
     if (prevPlan && typeof prevPlan === "object") {
       try {
@@ -383,12 +420,11 @@ async function handleChat(req, res) {
       } catch {}
     }
 
-    const activeTranscript = drawingTranscript || carriedDrawingSummary;
     const transcriptContext = activeTranscript
       ? `\n\nZEICHNUNGS-TRANSKRIPT (wörtlich abgelesen / aus DXF extrahiert, VERBINDLICH für alle Zahlen — hat Vorrang vor jeder Normtabelle):\n${activeTranscript}`
       : "";
 
-    // Stage 3: Primary LLM Generation with real-time token streaming
+    // Stage 3: Intent-Aware Budgeted Prompt Assembly + Real-Time Token Streaming
     emit(res, {
       type: "status",
       stage: "plan",
@@ -397,92 +433,104 @@ async function handleChat(req, res) {
         : getStatusLabel("draft", uiLang),
     });
 
-    const langInstruction = uiLang === "de"
-      ? "\n\nSPRACHE: Antworte auf Deutsch.\n"
-      : `\n\n═══════════════════════════════════════════════════════════════
-STRICT LANGUAGE REQUIREMENT:
-The user has chosen ${langInfo.name} (code: '${uiLang}').
-You MUST formulate your ENTIRE response, engineering analysis, clamping strategy, table contents, and recommendations in ${langInfo.name}.
-Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centroteX, MANOK plus, MANDO) as they are, but all surrounding technical descriptions, steps, and explanations MUST be completely in ${langInfo.name}!
-═══════════════════════════════════════════════════════════════\n`;
-
-    const sysPrompt =
-      SYSTEM_PROMPT_BODY.replace(/BASE_URL_PLACEHOLDER/g, "") +
-      machineContext +
-      anchor.block +
-      goldContext +
-      followupContext +
-      fitsContext +
-      catalogContext +
-      shopContext +
-      context +
-      transcriptContext +
-      langInstruction;
+    const sysPrompt = assembleSystemPrompt({
+      intent: route.intent,
+      uiLang,
+      machineContext,
+      anchorBlock: anchor.block,
+      fitsContext,
+      transcriptContext,
+      followupContext,
+      catalogContext,
+      shopContext,
+      kbContext,
+      goldContext,
+    });
 
     const { text: rawStreamText, model: mainModel } = await llmFetchStream({
-      model: MODEL_ID,
+      model: route.model,
+      temperature: route.temperature,
       messages: [
         { role: "system", content: sysPrompt },
         ...messages,
       ],
-    }, llmSignal(), "main", (delta) => {
+    }, llmSignal(), route.intent === "engineering" || route.intent === "followup" ? "main" : "fast", (delta) => {
       emit(res, { type: "delta", text: delta });
     });
 
-    const answer = cleanLaTeX(
+    let finalAnswer = cleanLaTeX(
       rawStreamText || "Es ist ein Fehler bei der Modellabfrage aufgetreten. Bitte versuche es erneut.",
       ""
     );
 
-    // Stage 4: Optional 2nd-pass QA (opt-in via ENABLE_QA_PASS=1)
-    let finalAnswer = answer;
-    const needsQa = process.env.ENABLE_QA_PASS === "1" && hasImages && answer.length > 400;
-
+    // Stage 4: Optional 2nd-pass LLM QA (opt-in via ENABLE_QA_PASS=1)
+    const needsQa = process.env.ENABLE_QA_PASS === "1" && hasImages && finalAnswer.length > 400;
     if (needsQa) {
       emit(res, { type: "status", stage: "calc", label: getStatusLabel("qa", uiLang) });
       const qaSysPrompt = buildQaSystemPrompt(uiLang);
       try {
         const { res: qj } = await llmFetch({
           model: MODEL_QA,
+          temperature: 0,
           messages: [
             { role: "system", content: qaSysPrompt },
-            { role: "user", content: `NUTZERFRAGE:\n${questionText}\n\nVORBEBERECHNETE PASSUNGEN:\n${fitsContext || "—"}\n\nKATALOG-KONTEXT:\n${catalogContext || "—"}\n\nSHOP-KONTEXT:\n${shopContext || "—"}\n\nZEICHNUNGS-TRANSKRIPT (verbindlich, wörtlich abgelesen):\n${activeTranscript || "—"}\n\nENTWURF ZU PRÜFEN:\n${answer}` },
+            { role: "user", content: `NUTZERFRAGE:\n${questionText}\n\nVORBEBERECHNETE PASSUNGEN:\n${fitsContext || "—"}\n\nKATALOG-KONTEXT:\n${catalogContext || "—"}\n\nSHOP-KONTEXT:\n${shopContext || "—"}\n\nZEICHNUNGS-TRANSKRIPT (verbindlich, wörtlich abgelesen):\n${activeTranscript || "—"}\n\nENTWURF ZU PRÜFEN:\n${finalAnswer}` },
           ],
         }, llmSignal(), "qa");
         const fixed = qj.choices?.[0]?.message?.content;
-        if (fixed && fixed.length > 500) finalAnswer = fixed;
+        if (fixed && fixed.length > 500) finalAnswer = cleanLaTeX(fixed, "");
       } catch {}
     }
 
-    try {
-      const v = verifyFitNumbers(finalAnswer);
-      if (v.corrections.length && v.corrections.length <= 4) {
-        finalAnswer = v.fixed;
-      } else if (v.corrections.length) {
-        console.warn(`[fits] ${v.corrections.length} mismatches left untouched:`, v.corrections.map((c) => `${c.fit}: ${c.wrong}→${c.right}`).join("; "));
-      }
-    } catch (e) {
-      console.warn("[fits] verifier failed:", e.message);
+    // Stage 5: Fast (< 5 ms) Deterministic Post-Verifier (Mat.-Nr., Disk Images, ISO 286, G-Code)
+    const verified = postVerifyResponse(finalAnswer, { uiLang });
+    const cleaned = verified.text;
+
+    const fitSolutions = route.intent !== "clarify"
+      ? extractFitSolutions(`${questionText}\n${activeTranscript}\n${cleaned}`, 4)
+      : [];
+    const clampingDossier = route.intent === "engineering" || route.intent === "followup"
+      ? extractClampingDossier({
+          text: cleaned,
+          questionText,
+          machine,
+          shopHits,
+          catalogHits,
+          anchorCandidates: anchor.candidates,
+        })
+      : null;
+
+    // Build Explainable AI verification check badges
+    const engineeringChecks = [...(anchor.engineeringChecks || [])];
+    if (verified.stats.verifiedMatNrs.length > 0) {
+      engineeringChecks.push({
+        id: "matnr",
+        label: isDe ? "Mat.-Nr. geprüft" : "Part Nos. verified",
+        value: isDe
+          ? `${verified.stats.verifiedMatNrs.length} Shop-Artikel bestätigt`
+          : `${verified.stats.verifiedMatNrs.length} shop SKUs verified`,
+        status: "ok",
+      });
+    }
+    if (verified.stats.hallucinatedMatNrsFixed > 0) {
+      engineeringChecks.push({
+        id: "matnr_guard",
+        label: isDe ? "SKU-Guard" : "SKU Guard",
+        value: isDe
+          ? `${verified.stats.hallucinatedMatNrsFixed} ungeprüfte Nr. bereinigt`
+          : `${verified.stats.hallucinatedMatNrsFixed} unverified IDs cleaned`,
+        status: "info",
+      });
     }
 
-    const cleaned = stripGcodeBlocks(cleanLaTeX(finalAnswer, ""));
-    const fitSolutions = extractFitSolutions(`${questionText}\n${activeTranscript}\n${cleaned}`, 4);
-    const clampingDossier = extractClampingDossier({
-      text: cleaned,
-      questionText,
-      machine,
-      shopHits,
-      catalogHits,
-      anchorCandidates: anchor.candidates,
-    });
     const drawingSummary = activeTranscript ? activeTranscript.slice(0, 2500) : undefined;
-
     const analysisPayload =
-      fitSolutions.length || clampingDossier || drawingDimensions.length || drawingSummary
+      fitSolutions.length || clampingDossier || drawingDimensions.length || engineeringChecks.length || drawingSummary
         ? {
             ...(fitSolutions.length ? { fitSolutions } : {}),
             ...(clampingDossier ? { clampingDossier } : {}),
             ...(drawingDimensions.length ? { drawingDimensions } : {}),
+            ...(engineeringChecks.length ? { engineeringChecks } : {}),
             ...(drawingSummary ? { drawingSummary } : {}),
           }
         : null;
@@ -490,6 +538,10 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
     const imagesCited = (cleaned.match(/!\[[^\]]*\]\(([^)]+)\)/g) || []);
     logChatInteraction({
       requestId: req.requestId || null,
+      intent: route.intent,
+      model: mainModel,
+      hybridRag: hybridActive,
+      postVerify: verified.stats,
       ipHash: hashIp(clientIp(req)),
       country: req.headers["cf-ipcountry"] || null,
       messages: redactMessages(messages),
@@ -514,9 +566,11 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
         message: cleaned,
         conversationId: convId,
         requestId: req.requestId,
+        intent: route.intent,
         ...(fitSolutions.length ? { fitSolutions } : {}),
         ...(clampingDossier ? { clampingDossier } : {}),
         ...(drawingDimensions.length ? { drawingDimensions } : {}),
+        ...(engineeringChecks.length ? { engineeringChecks } : {}),
         ...(drawingSummary ? { drawingSummary } : {}),
       },
     });
@@ -526,6 +580,7 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
       const isTimeout = e && e.name === "TimeoutError";
       logChatInteraction({
         requestId: req.requestId || null,
+        intent: route.intent,
         ipHash: hashIp(clientIp(req)),
         country: req.headers["cf-ipcountry"] || null,
         messages: redactMessages(messages),

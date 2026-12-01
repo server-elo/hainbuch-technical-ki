@@ -184,6 +184,7 @@ export function useChatStream({
         (Array.isArray(result.fitSolutions) && result.fitSolutions.length > 0) ||
         (result.clampingDossier && typeof result.clampingDossier === 'object') ||
         (Array.isArray(result.drawingDimensions) && result.drawingDimensions.length > 0) ||
+        (Array.isArray(result.engineeringChecks) && result.engineeringChecks.length > 0) ||
         (typeof result.drawingSummary === 'string' && result.drawingSummary.length > 0);
 
       setMessages(prev => [...prev, {
@@ -194,6 +195,7 @@ export function useChatStream({
             fitSolutions: Array.isArray(result.fitSolutions) ? result.fitSolutions : null,
             clampingDossier: result.clampingDossier ?? null,
             drawingDimensions: Array.isArray(result.drawingDimensions) ? result.drawingDimensions : null,
+            engineeringChecks: Array.isArray(result.engineeringChecks) ? result.engineeringChecks : null,
             drawingSummary: typeof result.drawingSummary === 'string' ? result.drawingSummary : null,
           },
         } : {}),

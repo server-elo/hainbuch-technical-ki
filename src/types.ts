@@ -55,6 +55,13 @@ export interface FitSolution {
   puh: number;
 }
 
+export interface EngineeringCheck {
+  id: string;
+  label: string;
+  value: string;
+  status: 'ok' | 'warn' | 'info';
+}
+
 export interface ChatMessage {
   role: 'user' | 'model';
   parts: ChatMessagePart[];
@@ -73,6 +80,7 @@ export interface ChatMessage {
     fitSolutions?: FitSolution[] | null;
     clampingDossier?: ClampingDossier | null;
     drawingDimensions?: DrawingDimension[] | null;
+    engineeringChecks?: EngineeringCheck[] | null;
     drawingSummary?: string | null;
   };
 }
@@ -83,6 +91,7 @@ export interface ChatResponse {
   fitSolutions?: FitSolution[];
   clampingDossier?: ClampingDossier | null;
   drawingDimensions?: DrawingDimension[];
+  engineeringChecks?: EngineeringCheck[];
   drawingSummary?: string;
 }
 

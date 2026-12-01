@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { ChevronDown, Ruler, ExternalLink, ShoppingCart, Copy, Check, FileText } from 'lucide-react';
+import { ChevronDown, Ruler, ExternalLink, ShoppingCart, Copy, Check, FileText, ShieldCheck, AlertTriangle, Info } from 'lucide-react';
 import type { ChatMessage } from '../../types';
 import { T, type UiLang } from '../../i18n';
 import FitDiagram from '../FitDiagram';
 
 /**
  * Clean non-redundant structured panel below a model answer:
- * 1) Detected drawing / DXF dimensions (verifiable by the machinist)
- * 2) Interactive ISO 286 tolerance diagrams (FitDiagram)
- * 3) Verified HAINBUCH BOM quick-bar with direct Shop links & datasheet trigger
+ * 1) Verified deterministic engineering checks (sizing, thin-wall, speed, ROI, verified SKUs)
+ * 2) Detected drawing / DXF dimensions (verifiable by the machinist)
+ * 3) Interactive ISO 286 tolerance diagrams (FitDiagram)
+ * 4) Verified HAINBUCH BOM quick-bar with direct Shop links & datasheet trigger
  */
 export function AnalysisBlock({
   analysis,
@@ -25,12 +26,13 @@ export function AnalysisBlock({
   const [copiedBom, setCopiedBom] = useState(false);
 
   const isDe = lang === 'de';
+  const checks = analysis.engineeringChecks || [];
   const dims = analysis.drawingDimensions || [];
   const fits = analysis.fitSolutions || [];
   const dossier = analysis.clampingDossier;
   const bom = dossier?.bom || [];
 
-  if (!dims.length && !fits.length && !bom.length) return null;
+  if (!checks.length && !dims.length && !fits.length && !bom.length) return null;
 
   const copyBom = () => {
     const heading = isDe ? 'HAINBUCH Stückliste' : 'HAINBUCH Bill of Materials';
@@ -45,7 +47,41 @@ export function AnalysisBlock({
 
   return (
     <div className="mt-3.5 space-y-3">
-      {/* 1) Extracted Drawing / DXF Dimensions Check */}
+      {/* 1) Verified Deterministic Engineering Checks */}
+      {checks.length > 0 && (
+        <div className="border border-emerald-200/80 rounded-xl bg-emerald-50/35 px-3 py-2.5">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-1.5">
+            <ShieldCheck size={12} className="text-emerald-600 shrink-0" />
+            <span>{isDe ? 'Verifizierte Engineering-Checks' : 'Verified Engineering Checks'}</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {checks.map((c, ci) => (
+              <span
+                key={`${c.id}-${ci}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] border shadow-2xs ${
+                  c.status === 'warn'
+                    ? 'bg-amber-50 border-amber-300/90 text-amber-900'
+                    : c.status === 'ok'
+                      ? 'bg-white border-emerald-200/80 text-neutral-800'
+                      : 'bg-white border-neutral-200/90 text-neutral-700'
+                }`}
+              >
+                {c.status === 'warn' ? (
+                  <AlertTriangle size={11} className="text-amber-600 shrink-0" />
+                ) : c.status === 'ok' ? (
+                  <ShieldCheck size={11} className="text-emerald-600 shrink-0" />
+                ) : (
+                  <Info size={11} className="text-neutral-400 shrink-0" />
+                )}
+                <span className="text-neutral-500 font-medium">{c.label}:</span>
+                <span className="font-mono font-semibold">{c.value}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 2) Extracted Drawing / DXF Dimensions Check */}
       {dims.length > 0 && (
         <div className="border border-sky-200/80 rounded-xl bg-sky-50/40 overflow-hidden">
           <button
@@ -83,7 +119,7 @@ export function AnalysisBlock({
         </div>
       )}
 
-      {/* 2) Interactive ISO 286 Fit Diagrams */}
+      {/* 3) Interactive ISO 286 Fit Diagrams */}
       {fits.length > 0 && fits.map((fit, i) => <FitDiagram key={i} fit={fit} />)}
 
       {/* 3) Verified HAINBUCH BOM & Quick-Order Strip */}

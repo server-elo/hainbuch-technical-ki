@@ -26,6 +26,9 @@ server.listen(PORT, HOST, () => {
   console.log(`HAINBUCH Gemini-only API auf http://${HOST}:${PORT}`);
   if (!APP_KEY) console.warn("[Config] APP_KEY not set — /api/chat + /api/feedback are open.");
   if (!ADMIN_KEY) console.warn("[Config] ADMIN_KEY not set — /api/admin allows loopback without key.");
+  try {
+    require("./server/services/embeddingService.cjs").warmupEmbeddings();
+  } catch {}
 });
 
 let histDb = null;
