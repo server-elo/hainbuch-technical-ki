@@ -277,6 +277,7 @@ export function MessageText({
         const start = i;
         const roiHeaderMatch = t.match(/^#{2,4}\s+(.+)$/);
         const innerLines: string[] = [];
+        let nonEmptyRoi = 0;
         if (roiHeaderMatch) {
           i++;
         }
@@ -285,8 +286,9 @@ export function MessageText({
           if (i > start && (/^#{1,4}\s+/.test(cur) || /^(-{3,}|\*{3,}|_{3,})$/.test(cur))) break;
           if (/^(?:\*\*)?Quellen|📚/i.test(cur)) break;
           innerLines.push(slice[i]);
+          if (cur) nonEmptyRoi++;
           i++;
-          if (innerLines.length >= 14) break;
+          if (nonEmptyRoi >= 12) break;
         }
         const roiTitle = roiHeaderMatch ? roiHeaderMatch[1] : null;
         blocks.push(
@@ -311,19 +313,28 @@ export function MessageText({
         const groups: { title: string; body: string[]; nextIdx: number }[] = [];
         let cursor = i;
         while (cursor < slice.length && groups.length < 3) {
+          while (
+            cursor < slice.length &&
+            (!slice[cursor].trim() || /^(-{3,}|\*{3,}|_{3,})$/.test(slice[cursor].trim()))
+          ) {
+            cursor++;
+          }
+          if (cursor >= slice.length) break;
           const hCur = slice[cursor].trim().match(/^###\s+(.+)$/);
           if (!hCur || isRoiTrigger(slice[cursor].trim())) break;
           const body: string[] = [];
+          let nonEmpty = 0;
           let j = cursor + 1;
           while (j < slice.length) {
             const nt = slice[j].trim();
             if (/^#{1,3}\s+/.test(nt) || /^(-{3,}|\*{3,}|_{3,})$/.test(nt) || nt.startsWith('|')) break;
             body.push(slice[j]);
+            if (nt) nonEmpty++;
             j++;
-            if (body.length > 16) break;
+            if (nonEmpty > 14) break;
           }
           const hasImg = body.some((l) => Boolean(isStandaloneImg(l)));
-          if (!hasImg || body.length > 16) break;
+          if (!hasImg || nonEmpty > 14) break;
           groups.push({ title: hCur[1], body, nextIdx: j });
           cursor = j;
         }

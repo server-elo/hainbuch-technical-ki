@@ -13,6 +13,7 @@ import FitDiagram from '../FitDiagram';
 export function AnalysisBlock({
   analysis,
   t,
+  lang,
   onOpenSetupSheet,
 }: {
   analysis: NonNullable<ChatMessage['analysis']>;
@@ -23,6 +24,7 @@ export function AnalysisBlock({
   const [dimsOpen, setDimsOpen] = useState(true);
   const [copiedBom, setCopiedBom] = useState(false);
 
+  const isDe = lang === 'de';
   const dims = analysis.drawingDimensions || [];
   const fits = analysis.fitSolutions || [];
   const dossier = analysis.clampingDossier;
@@ -31,8 +33,9 @@ export function AnalysisBlock({
   if (!dims.length && !fits.length && !bom.length) return null;
 
   const copyBom = () => {
+    const heading = isDe ? 'HAINBUCH Stückliste' : 'HAINBUCH Bill of Materials';
     const lines = [
-      `HAINBUCH Stückliste${dossier?.title ? ` — ${dossier.title}` : ''}`,
+      `${heading}${dossier?.title ? ` — ${dossier.title}` : ''}`,
       ...bom.map((b) => `- Pos ${b.pos}: ${b.matNr ? `[${b.matNr}] ` : ''}${b.name} (${b.category}) ×${b.qty}`),
     ];
     navigator.clipboard.writeText(lines.join('\n'));
@@ -53,7 +56,11 @@ export function AnalysisBlock({
           >
             <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-sky-800">
               <Ruler size={13} className="text-sky-600 shrink-0" />
-              <span>Erkannte Zeichnungs- / DXF-Maße ({dims.length})</span>
+              <span>
+                {isDe
+                  ? `Erkannte Zeichnungs- / DXF-Maße (${dims.length})`
+                  : `Detected Drawing / DXF Dimensions (${dims.length})`}
+              </span>
             </span>
             <ChevronDown size={14} className={`text-sky-600 transition-transform shrink-0 ${dimsOpen ? 'rotate-180' : ''}`} />
           </button>
@@ -86,7 +93,9 @@ export function AnalysisBlock({
             <div className="flex items-center gap-2 min-w-0">
               <ShoppingCart size={14} className="text-red-600 shrink-0" />
               <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-800 truncate">
-                HAINBUCH Stückliste &amp; Direktbestellung ({bom.length})
+                {isDe
+                  ? `HAINBUCH Stückliste & Direktbestellung (${bom.length})`
+                  : `HAINBUCH BOM & Direct Shop Links (${bom.length})`}
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -96,7 +105,7 @@ export function AnalysisBlock({
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-neutral-200 hover:border-neutral-400 text-[11px] font-semibold text-neutral-700 transition-colors cursor-pointer"
               >
                 {copiedBom ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
-                <span>{copiedBom ? t.copied : 'BOM kopieren'}</span>
+                <span>{copiedBom ? t.copied : (isDe ? 'BOM kopieren' : 'Copy BOM')}</span>
               </button>
               {onOpenSetupSheet && (
                 <button

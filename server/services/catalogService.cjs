@@ -78,22 +78,51 @@ function expandQueryTerms(query) {
   return [...new Set([...baseTerms, ...extra])];
 }
 
-/** Extract candidate workpiece clamping diameters (in mm) from free text. */
-function extractDiameters(query) {
-  const out = new Set();
+/** Extract candidate workpiece clamping diameters (in mm) split by OD vs ID role. */
+function extractDiametersByRole(query) {
+  const all = new Set();
+  const od = new Set();
+  const id = new Set();
   const q = String(query || "");
-  const rx = /(?:[Øø]|durchmesser|bohrung|außen[\s-]*ø|innen[\s-]*ø|\bod\b|\bid\b)\s*[:=]?\s*(\d{1,3}(?:[.,]\d+)?)/gi;
+
+  const idRx = /(?:innen[\s-]*ø|innendurchmesser|bohrung(?:s-?ø)?|\bid\b)\s*[:=]?\s*[Øø]?\s*(\d{1,3}(?:[.,]\d+)?)/gi;
   let m;
+  while ((m = idRx.exec(q)) !== null) {
+    const d = parseFloat(m[1].replace(",", "."));
+    if (d >= 2 && d <= 600) { id.add(d); all.add(d); }
+  }
+  const boreFitRx = /\b(\d{1,3}(?:[.,]\d+)?)\s*(?:mm\b)?\s*(?:H[5-9]|P[6-9]|JS[5-8])\b/g;
+  while ((m = boreFitRx.exec(q)) !== null) {
+    const d = parseFloat(m[1].replace(",", "."));
+    if (d >= 2 && d <= 600) { id.add(d); all.add(d); }
+  }
+
+  const odRx = /(?:außen[\s-]*ø|außendurchmesser|welle|zapfen|\bod\b)\s*[:=]?\s*[Øø]?\s*(\d{1,3}(?:[.,]\d+)?)/gi;
+  while ((m = odRx.exec(q)) !== null) {
+    const d = parseFloat(m[1].replace(",", "."));
+    if (d >= 2 && d <= 600) { od.add(d); all.add(d); }
+  }
+  const shaftFitRx = /\b(\d{1,3}(?:[.,]\d+)?)\s*(?:mm\b)?\s*(?:h[5-9]|g[5-7]|f[6-8]|k[4-7]|js[5-8])\b/g;
+  while ((m = shaftFitRx.exec(q)) !== null) {
+    const d = parseFloat(m[1].replace(",", "."));
+    if (d >= 2 && d <= 600) { od.add(d); all.add(d); }
+  }
+
+  const rx = /(?:[Øø]|durchmesser|bohrung|außen[\s-]*ø|innen[\s-]*ø|\bod\b|\bid\b)\s*[:=]?\s*(\d{1,3}(?:[.,]\d+)?)/gi;
   while ((m = rx.exec(q)) !== null) {
     const d = parseFloat(m[1].replace(",", "."));
-    if (d >= 2 && d <= 600) out.add(d);
+    if (d >= 2 && d <= 600) all.add(d);
   }
   const rxMm = /\b(\d{1,3}(?:[.,]\d+)?)\s*(?:mm\b)?\s*(?:H[5-9]|h[5-9]|g[5-7]|f[6-8]|k[4-7]|js[5-8])\b/g;
   while ((m = rxMm.exec(q)) !== null) {
     const d = parseFloat(m[1].replace(",", "."));
-    if (d >= 2 && d <= 600) out.add(d);
+    if (d >= 2 && d <= 600) all.add(d);
   }
-  return [...out];
+  return { all: [...all], od: [...od], id: [...id] };
+}
+
+function extractDiameters(query) {
+  return extractDiametersByRole(query).all;
 }
 
 /** Parse numeric clamping diameter or range (e.g. "4 - 65" or "48") into [min, max]. */
@@ -163,26 +192,39 @@ try {
 const shopCache = new Map();
 function retrieveShop(query, top = 20) {
   const terms = expandQueryTerms(query).slice(0, 16);
-  const dias = extractDiameters(query);
+  const roles = extractDiametersByRole(query);
+  const dias = roles.all;
   if (!terms.length && !dias.length) return [];
-  const cacheKey = terms.slice().sort().join("|") + "@" + dias.join(",") + "#" + top;
+  const cacheKey = terms.slice().sort().join("|") + "@" + dias.join(",") + "/" + roles.od.join(",") + "/" + roles.id.join(",") + "#" + top;
   const cached = shopCache.get(cacheKey);
   if (cached) return cached;
+  const odSet = new Set(roles.od);
+  const idSet = new Set(roles.id);
+
   const scored = SHOP.map((p) => {
     let score = 0;
+    const isIdElem = /segmentspannbüchse|spanndorn|mando|maxxos|microspanndorn/i.test(`${p.title} ${p.category}`);
+    const isOdElem = /spannkopf/i.test(`${p.title} ${p.category}`) && !/adapter/i.test(p.title);
+
     for (const t of terms) {
       if (p.text.includes(t)) {
         score += (t === p.materialNo?.toLowerCase() || t === String(p.clampDiaMm) || t === `ø${p.clampDiaMm}`) ? 5 : 1;
       }
     }
-    // Numeric clamping diameter match: exact bore/collet size gets strong boost, containing range gets boost
+    // Numeric clamping diameter match with OD vs ID awareness
     if (dias.length && p.clampRange) {
       const [lo, hi] = p.clampRange;
       for (const d of dias) {
+        const isIdOnly = idSet.has(d) && !odSet.has(d);
+        const isOdOnly = odSet.has(d) && !idSet.has(d);
         if (Math.abs(lo - d) <= 0.5 && Math.abs(hi - d) <= 0.5) {
-          score += 7; // exact clamping element diameter
+          if (isIdOnly && isOdElem) score -= 4;
+          else if (isOdOnly && isIdElem) score -= 4;
+          else score += 8; // exact role-matching clamping element diameter
         } else if (d >= lo && d <= hi) {
-          score += 3; // diameter fits inside chuck/mandrel clamping range
+          if (isIdOnly && isOdElem) score -= 1;
+          else if (isOdOnly && isIdElem) score -= 1;
+          else score += 3; // diameter fits inside chuck/mandrel clamping range
         }
       }
     }
@@ -318,6 +360,7 @@ module.exports = {
   HERO,
   expandQueryTerms,
   extractDiameters,
+  extractDiametersByRole,
   parseDiaRange,
   retrieveKb,
   buildKbContext,
