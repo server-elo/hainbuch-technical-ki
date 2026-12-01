@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { FileDown, ThumbsUp, ThumbsDown, Copy, Check } from 'lucide-react';
 import type { ChatMessage } from '../../types';
 import { T } from '../../i18n';
-import { apiFetch, getApiBase, apiHeaders } from '../../config';
+import { sendFeedback } from '../../lib/apiClient';
+import { resolveImgUrl } from '../../utils';
 
 export const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -33,10 +34,7 @@ export function buildPrintHtml(msg: ChatMessage, t: (typeof T)[keyof typeof T]):
   let body = `<p class="msg">${nl2br(text)}</p>`;
 
   if (d) {
-    const apiBase = getApiBase();
-    const imgSrc = d.clamping.image
-      ? (d.clamping.image.startsWith('/hero-img/') ? d.clamping.image : `${apiBase}${d.clamping.image}`)
-      : '';
+    const imgSrc = d.clamping.image ? resolveImgUrl(d.clamping.image, d.clamping.system) : '';
     body += card(
       t.setupSheet || 'HAINBUCH Spann-Datenblatt',
       (imgSrc ? `<img class="prod" src="${esc(imgSrc)}">` : '') +
@@ -94,10 +92,10 @@ export function FeedbackButtons({ getText, conversationId }: { getText: () => st
   const send = (rating: 'up' | 'down') => {
     if (sent) return;
     setSent(rating);
-    apiFetch('/api/feedback', {
-      method: 'POST',
-      headers: apiHeaders(),
-      body: JSON.stringify({ rating, message: getText().slice(0, 2000), conversationId: conversationId || undefined }),
+    sendFeedback({
+      rating,
+      message: getText().slice(0, 2000),
+      conversationId: conversationId || undefined,
     }).catch(() => { /* feedback is best-effort */ });
   };
   return (

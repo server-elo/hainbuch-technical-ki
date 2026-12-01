@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const { ADMIN_KEY, ROOT_DIR, RATE_PER_HOUR, RATE_PER_DAY } = require("../config.cjs");
 const { isLoopback } = require("../middleware/rateLimiter.cjs");
+const { sendJson, sendError } = require("../utils/http.cjs");
 
 let histDb = null;
 let histAuth = null;
@@ -14,13 +15,11 @@ const FEEDBACK_FILE = path.join(ROOT_DIR, "feedback.jsonl");
 function authorizeAdmin(req, res) {
   if (ADMIN_KEY) {
     if (req.headers["x-admin-key"] !== ADMIN_KEY) {
-      res.writeHead(req.headers["x-admin-key"] ? 401 : 403, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: "localhost only" }));
+      sendError(req, res, req.headers["x-admin-key"] ? 401 : 403, "localhost only");
       return false;
     }
   } else if (!isLoopback(req)) {
-    res.writeHead(403, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ error: "localhost only" }));
+    sendError(req, res, 403, "localhost only");
     return false;
   }
   return true;
@@ -31,8 +30,7 @@ function handleAdmin(req, res, rawUrl) {
 
   if (rawUrl === "/api/admin/export") {
     if (!histDb || !histDb.ok()) {
-      res.writeHead(503, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ error: "history db disabled" }));
+      return sendError(req, res, 503, "history db disabled");
     }
     const q = new URL(req.url || "/", "http://x").searchParams;
     const data = histDb.exportTrainingData(q.get("since") || "1970-01-01");
@@ -43,8 +41,7 @@ function handleAdmin(req, res, rawUrl) {
       res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8" });
       return res.end(lines.join("\n") + (lines.length ? "\n" : ""));
     }
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify(data));
+    return sendJson(req, res, 200, data);
   }
 
   let feedback = [];
@@ -53,15 +50,14 @@ function handleAdmin(req, res, rawUrl) {
   } catch {}
 
   const dbStats = histDb ? histDb.stats() : { disabled: "no module" };
-  res.writeHead(200, { "Content-Type": "application/json" });
-  return res.end(JSON.stringify({
+  return sendJson(req, res, 200, {
     feedback,
     ratePerHour: RATE_PER_HOUR,
     ratePerDay: RATE_PER_DAY,
     db: dbStats,
     authMode: histAuth ? histAuth.mode() : "none",
     llm: histDb ? histDb.getLlmStats(7) : [],
-  }));
+  });
 }
 
 module.exports = {

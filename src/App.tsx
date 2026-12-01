@@ -102,7 +102,11 @@ export default function App() {
     handleLogout: authLogout,
     handleDeleteAccount: authDeleteAccount,
     handleCountryPick,
-  } = useProfileAuth(() => resetChat());
+  } = useProfileAuth(() => {
+    setHistItems([]);
+    setShowHistory(false);
+    resetChat();
+  }, showToast);
 
   // Chat Streaming
   const {

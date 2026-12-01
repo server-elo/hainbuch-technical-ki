@@ -15,6 +15,7 @@ const {
 } = require("./config.cjs");
 
 const { checkRateLimit } = require("./middleware/rateLimiter.cjs");
+const { attachRequestId, sendError, requireAppKey } = require("./utils/http.cjs");
 const { handleStatus } = require("./routes/statusRoute.cjs");
 const { handleChat } = require("./routes/chatRoute.cjs");
 const { handleFeedback } = require("./routes/feedbackRoute.cjs");
@@ -51,6 +52,8 @@ function isMutationOriginAllowed(req) {
 
 function createServer() {
   return http.createServer(async (req, res) => {
+    attachRequestId(req, res);
+
     const origin = req.headers.origin;
     if (origin && isOriginAllowed(origin)) {
       res.setHeader("Access-Control-Allow-Origin", origin);
@@ -59,7 +62,8 @@ function createServer() {
       res.setHeader("Access-Control-Allow-Origin", ALLOWED_ORIGINS[0] || "https://hainbuchki.web.app");
     }
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, x-app-key, x-admin-key, x-request-id, Authorization, x-user-email, x-ui-lang");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, x-app-key, x-admin-key, x-request-id, Authorization, x-ui-lang");
+    res.setHeader("Access-Control-Expose-Headers", "x-request-id, Retry-After");
     res.setHeader("Access-Control-Max-Age", "86400");
     res.setHeader("X-Content-Type-Options", "nosniff");
 
@@ -116,16 +120,12 @@ function createServer() {
     }
 
     if (["POST", "PUT", "DELETE"].includes(req.method) && !isMutationOriginAllowed(req)) {
-      res.writeHead(403, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ error: "origin forbidden" }));
+      return sendError(req, res, 403, "origin forbidden");
     }
 
     // 3. Chat Pipeline (SSE/NDJSON streaming)
     if (req.method === "POST" && rawUrl === "/api/chat") {
-      if (APP_KEY && req.headers["x-app-key"] !== APP_KEY) {
-        res.writeHead(401, { "Content-Type": "application/json" });
-        return res.end(JSON.stringify({ error: "unauthorized" }));
-      }
+      if (!requireAppKey(req, res, APP_KEY)) return;
       if (checkRateLimit(req, res)) return;
       return handleChat(req, res);
     }
@@ -166,8 +166,7 @@ function createServer() {
         return res.end();
       }
       if (urlPath.startsWith("/api/")) {
-        res.writeHead(404, { "Content-Type": "application/json" });
-        return res.end(JSON.stringify({ error: "not found" }));
+        return sendError(req, res, 404, "not found");
       }
 
       const rel = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
