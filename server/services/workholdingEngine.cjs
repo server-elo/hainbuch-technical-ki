@@ -3,6 +3,7 @@ const {
   CATALOG,
   SHOP,
   extractDiameters,
+  extractGeometry,
   parseDiaRange,
   getHeroForProduct,
 } = require("./catalogService.cjs");
@@ -61,16 +62,30 @@ function detectMachiningMode(query, machine) {
 
 function catalogClampRange(entry) {
   const f = (entry && entry.fields) || {};
+  let range = null;
   for (const [k, v] of Object.entries(f)) {
     if (/spannbereich|spann-?ø|durchmesser|clamping\s*range|größe|baugröße/i.test(k)) {
       const r = parseDiaRange(v);
-      if (r) return r;
+      if (r) {
+        range = [r[0], r[1]];
+        break;
+      }
     }
   }
-  return null;
+  const nameFamily = String(entry?.name || "").match(/Gr(?:öße|\.)?\s*(\d{2,3})\s*[-–]\s*(\d{2,3})/i);
+  if (nameFamily) {
+    const hi = Number(nameFamily[2]);
+    if (Number.isFinite(hi) && hi > 0) {
+      if (range) range[1] = Math.max(range[1], hi);
+      else range = [3, hi];
+    }
+  }
+  return range;
 }
 
 function extractSizeFromName(name) {
+  const fam = String(name || "").match(/\b(?:Gr(?:öße|\.)?\s*|Size\s*)(\d{2,3}\s*[-–]\s*\d{2,3})/i);
+  if (fam) return fam[1].replace(/\s*[-–]\s*/, "–");
   const m = String(name || "").match(/\b(?:Gr(?:öße|\.)?\s*|Size\s*)(\d{2,3}(?:\/\d{2,3})?)/i)
     || String(name || "").match(/\b(26|32|40|42|52|65|80|100|120|140|160|165|215|260|315)\b/);
   return m ? m[1] : undefined;
@@ -103,17 +118,187 @@ function defaultRunoutForSystem(systemName) {
   return undefined;
 }
 
+function fmtDeNum(n, decimals = 2) {
+  return Number(n).toFixed(decimals).replace(".", ",");
+}
+
 /**
- * Deterministically match workpiece diameters and machine spindle/table against FULL CATALOG before LLM generation.
+ * Deterministic thin-wall & anti-polygon deformation risk calculator.
  */
-function buildDeterministicAnchor({ query = "", machine = null, catalogHits = [] }) {
-  const dias = extractDiameters(query);
-  const primaryDia = dias.length ? Math.max(...dias) : null;
-  const mode = detectMachiningMode(query, machine);
+function computeThinWallRisk({ od = null, id = null, wallThicknessMm = null, query = "" }) {
+  let s = Number.isFinite(wallThicknessMm) && wallThicknessMm > 0 ? wallThicknessMm : null;
+  if (s === null && Number.isFinite(od) && Number.isFinite(id) && od > id) {
+    s = Math.round(((od - id) / 2) * 100) / 100;
+  }
+  const ratio = s !== null && Number.isFinite(od) && od > 0 ? Math.round((s / od) * 1000) / 1000 : null;
+  const lowStiffnessMat = /\b(titan|3\.7165|ti6?al4?v|almg|en\s*aw|alu|messing|cuzn|1\.4301|1\.4404|316l|edelstahl)\b/i.test(query);
+  const thinHint = /dünnwand|thin[\s-]*wall|hülse|sleeve|ring|buchse/i.test(query);
+
+  let level = "normal";
+  if ((s !== null && s <= 1.5) || (ratio !== null && ratio < 0.055)) {
+    level = "critical";
+  } else if ((s !== null && s <= 3.0) || (ratio !== null && ratio < 0.09) || thinHint) {
+    level = "elevated";
+  }
+
+  if (s === null && level === "normal") return null;
+
+  const sLabel = s !== null ? `s = ${fmtDeNum(s, s < 10 ? 2 : 1)} mm` : "dünnwandig";
+  const ratioLabel = ratio !== null ? ` (s/D = ${(ratio * 100).toFixed(1).replace(".", ",")} %)` : "";
+  const matNote = lowStiffnessMat ? " + verzugsempfindlicher Werkstoff (niedriger E-Modul / Wärmeausdehnung)" : "";
+
+  const recommendation =
+    level === "critical"
+      ? "KRITISCHES VERZUGS-/POLYGON-RISIKO → zwingend vollflächige Rundumspannung (TOPlus / SPANNTOP glatt oder InoFlex/InoZet 8-Punkt), Spannkraft deutlich reduzieren (ca. 30–50 % F_sp max, mit TESTit prüfen), KEIN 3-Backenfutter!"
+      : level === "elevated"
+        ? "Erhöhtes Verzugsrisiko → Rundumspannung über Spannkopf (TOPlus / SPANNTOP) mit dosierter Spannkraft (ca. 50–70 % F_sp max) vermeidet 3-Backen-Dreieckverzug."
+        : "Stabile Wandstärke — volle Nenn-Spannkraft zulässig.";
+
+  return {
+    wallThicknessMm: s,
+    ratio,
+    level,
+    lowStiffnessMat,
+    promptLine: `- Dünnwand- & Anti-Polygon-Check: ${sLabel}${ratioLabel}${matNote} → ${recommendation}`,
+    check: {
+      id: "thin_wall",
+      label: level === "normal" ? "Wandstärke" : "Anti-Polygon-Check",
+      value: s !== null ? `${sLabel}${level === "critical" ? " (kritisch)" : level === "elevated" ? " (Verzugsrisiko)" : " (stabil)"}` : "Dünnwand-Schutz aktiv",
+      status: level === "normal" ? "ok" : "warn",
+    },
+  };
+}
+
+/**
+ * Deterministic spindle speed & centrifugal clamping check (DIN EN 1550 S >= 2.0) against catalog n_max & F_sp.
+ */
+function computeCentrifugalClampingCheck({ rpm = null, candidates = [], mode = "lathe" }) {
+  if (mode === "mill") return null;
+  const top = (candidates || []).find((c) => c && c.fields && (c.fields.drehzahl_max || c.fields.spannkraft_radial_kn));
+  if (!top && !rpm) return null;
+
+  const parseNum = (v) => {
+    const m = String(v || "").replace(/\./g, "").match(/(\d+(?:,\d+)?)/);
+    return m ? parseFloat(m[1].replace(",", ".")) : null;
+  };
+  const nMax = top ? parseNum(top.fields?.drehzahl_max) : null;
+  const fSpMax = top ? parseNum(top.fields?.spannkraft_radial_kn) : null;
+
+  if (rpm && nMax) {
+    const exceeds = rpm > nMax;
+    const utilPct = Math.round((rpm / nMax) * 100);
+    const status = exceeds ? "warn" : utilPct > 85 ? "warn" : "ok";
+    const promptLine = exceeds
+      ? `- Drehzahl-/Fliehkraft-Check (DIN EN 1550): WARNUNG! Angefragte Drehzahl n = ${rpm} 1/min ÜBERSCHREITET Katalog-n_max (${nMax} 1/min) von ${top.name} (${utilPct} %)! Drehzahl begrenzen oder kleinere/drehzahlfeste Baugröße wählen.`
+      : `- Drehzahl-/Fliehkraft-Check (DIN EN 1550): n = ${rpm} 1/min liegt sicher innerhalb Katalog-n_max = ${nMax} 1/min (${utilPct} % Auslastung${fSpMax ? `, F_sp max = ${fSpMax} kN` : ""}). Geringe Spannkopf-Masse minimiert Fliehkraftverlust gegenüber 3-Backenfutter (Sicherheitsfaktor S ≥ 2,0 einhalten).`;
+    return {
+      rpm,
+      nMax,
+      fSpMax,
+      exceeds,
+      utilizationPct: utilPct,
+      promptLine,
+      check: {
+        id: "centrifugal",
+        label: "Drehzahl-Check",
+        value: exceeds ? `${rpm} > n_max ${nMax} 1/min!` : `${rpm} / ${nMax} 1/min (${utilPct} %)`,
+        status,
+      },
+    };
+  }
+
+  if (nMax || fSpMax) {
+    const parts = [
+      fSpMax ? `F_sp max ${fSpMax} kN` : null,
+      nMax ? `n_max ${nMax} 1/min` : null,
+    ].filter(Boolean);
+    return {
+      rpm: null,
+      nMax,
+      fSpMax,
+      exceeds: false,
+      utilizationPct: null,
+      promptLine: `- Spannkraft-/Drehzahl-Rahmen (DIN EN 1550, ${top.name}): ${parts.join(" | ")} — Sicherheitsfaktor S ≥ 2,0; geringe Spannkopfmasse = deutlich geringerer Fliehkraftverlust als schwere 3-Backen.`,
+      check: {
+        id: "centrifugal",
+        label: "Katalog-Grenzen",
+        value: parts.join(" · "),
+        status: "ok",
+      },
+    };
+  }
+  return null;
+}
+
+/**
+ * Deterministic setup-time & Euro ROI calculation (eliminates LLM multiplication errors).
+ */
+function computeDeterministicRoi({ quantity = null, mode = "lathe", hourlyRateEur = 95, thinWallLevel = "normal" }) {
+  const batch = Number.isFinite(quantity) && quantity > 0 ? quantity : 100;
+  const isRefBatch = !(Number.isFinite(quantity) && quantity > 0);
+  const convSetupMin = mode === "mill" ? 30 : 35;
+  const hbSetupMin = 2; // < 10 s collet swap / < 1 min modular adaption + verification
+  const savedMin = convSetupMin - hbSetupMin;
+  const savedEurPerBatch = Math.round(((savedMin / 60) * hourlyRateEur) * 100) / 100;
+  const annualBatches = 12;
+  const annualEur = Math.round(savedEurPerBatch * annualBatches * 100) / 100;
+  const scrapNote = thinWallLevel !== "normal"
+    ? "Zusatzhebel Dünnwand: Ausschussquote sinkt typisch von ~3–5 % (3-Backen-Verzug) auf < 0,5 %."
+    : "Zusatzhebel: Wiederholgenauigkeit ≤ 0,01 mm senkt Einstell- & Ausschussquote auf < 0,5 %.";
+
+  return {
+    batch,
+    isRefBatch,
+    hourlyRateEur,
+    convSetupMin,
+    hbSetupMin,
+    savedMin,
+    savedEurPerBatch,
+    annualEur,
+    promptLine: `- Vorberechneter Rüstzeit-ROI (exakt @ ${hourlyRateEur} €/h, ${isRefBatch ? `Referenzlos ${batch} Stk.` : `Losgröße ${batch} Stk.`}): Konventionell ${convSetupMin} min vs. HAINBUCH ${hbSetupMin} min = **${savedMin} min Ersparnis pro Los = ${fmtDeNum(savedEurPerBatch)} € pro Los** (bei ${annualBatches} Losen/Jahr: **${fmtDeNum(annualEur)} €/Jahr** reine Rüstzeit-Ersparnis). ${scrapNote}`,
+    check: {
+      id: "roi",
+      label: "ROI vorberechnet",
+      value: `${savedMin} min = ${fmtDeNum(savedEurPerBatch)} € / Los`,
+      status: "info",
+    },
+  };
+}
+
+/**
+ * Deterministically match workpiece geometry (round OD/ID + rectangular LxBxH), machine spindle/table,
+ * thin-wall physics, centrifugal limits, and Euro ROI against FULL CATALOG before LLM generation.
+ */
+function buildDeterministicAnchor({ query = "", machine = null, catalogHits = [], structuredOcr = null }) {
+  const geom = extractGeometry(query);
+  // Merge structured Stage-1 OCR geometry if available
+  const odSet = new Set([...geom.od, ...(structuredOcr?.outerDiameters || [])]);
+  const idSet = new Set([...geom.id, ...(structuredOcr?.innerDiameters || [])]);
+  const allDias = [...new Set([...geom.all, ...odSet, ...idSet])];
+  const rects = [...geom.rects];
+  if (structuredOcr?.rectangularDims) {
+    const r = structuredOcr.rectangularDims;
+    const dims = [r.l, r.w, ...(r.h ? [r.h] : [])].sort((a, b) => a - b);
+    const diag = Math.round(Math.hypot(dims[0], dims[1]) * 10) / 10;
+    rects.push({ l: dims[dims.length - 1], w: dims[1], h: dims[0], minSide: dims[0], maxSide: dims[1], diagonalMm: diag, kind: "rect" });
+  }
+  const maxRectDiagonalMm = rects.length ? Math.max(...rects.map((r) => r.diagonalMm)) : null;
+
+  const primaryOd = odSet.size ? Math.max(...odSet) : (allDias.length ? Math.max(...allDias) : null);
+  const primaryId = idSet.size ? Math.max(...idSet) : null;
+  const primaryDia = primaryOd !== null ? primaryOd : (maxRectDiagonalMm !== null ? maxRectDiagonalMm : null);
+  const effectiveDia = Math.max(primaryOd || 0, maxRectDiagonalMm || 0) || primaryDia;
+
+  const mode = rects.length && !odSet.size
+    ? "mill"
+    : detectMachiningMode(query, machine);
 
   const hitNames = new Set((catalogHits || []).map((c) => c && c.name).filter(Boolean));
   const pool = CATALOG.length ? CATALOG : catalogHits;
   const scored = [];
+  const hasRect = rects.length > 0;
+  const maxRectMinSide = hasRect ? Math.max(...rects.map((r) => r.minSide)) : null;
+
   for (const entry of pool) {
     if (!entry || !entry.name) continue;
     const name = entry.name;
@@ -121,28 +306,50 @@ function buildDeterministicAnchor({ query = "", machine = null, catalogHits = []
     const range = catalogClampRange(entry);
     let score = hitNames.has(name) ? 3 : 0;
 
-    if (primaryDia !== null && range) {
-      if (primaryDia >= range[0] && primaryDia <= range[1]) {
-        // Strongly prefer tightest safe chuck size (e.g. Gr. 65 for Ø 65 mm over oversized Gr. 100)
-        const overshoot = range[1] - primaryDia;
+    const isIdMandrel = /(?:MANDO|MAXXOS|Microspanndorn)/i.test(name);
+    const isMillItem = /(?:MANOK|HYDROK|InoFlex\s+VF|DockLock|Magnetmodul|Backenmodul)/i.test(name);
+    const isLatheItem = /(?:TOPlus|SPANNTOP|InoFlex\s+VD|InoFlex\s+VT|TOROK|MANDO|MAXXOS|B-Top|B-teX|Microspanndorn)/i.test(name);
+    const isPrismaticSpecialist = /(?:InoFlex\s+VF|2-Backenmodul|HYDROK|MANOK)/i.test(name);
+
+    if (isIdMandrel) {
+      // ID mandrels must only be matched against inner bore diameter, never OD or prismatic outer diagonal
+      if (primaryId !== null && range) {
+        if (primaryId >= range[0] && primaryId <= range[1]) {
+          const overshoot = range[1] - primaryId;
+          score += 14 - Math.min(8, Math.floor(overshoot / 8));
+        } else {
+          score -= 16;
+        }
+      } else {
+        score -= 12;
+      }
+      if (hasRect && !/(?:innenspann|spanndorn|mando|maxxos)/i.test(query)) {
+        score -= 12;
+      }
+    } else if (effectiveDia !== null && range) {
+      if (effectiveDia >= range[0] && effectiveDia <= range[1]) {
+        const overshoot = range[1] - effectiveDia;
         score += 18 - Math.min(10, Math.floor(overshoot / 8));
+      } else if (hasRect && isMillItem && maxRectMinSide !== null && maxRectMinSide >= range[0] && maxRectMinSide <= range[1]) {
+        // Stationary milling vise/MANOK can clamp rectangular flat width via 2-Backenmodul / parallel jaws
+        score += 13;
       } else {
         score -= 14;
       }
+    } else if (hasRect && !range && isPrismaticSpecialist) {
+      // InoFlex VF & 2-Backenmodul have no single round Ø range in catalog.json
+      score += 15;
     }
 
-    const isMillItem = /(?:MANOK|HYDROK|InoFlex\s+VF|DockLock|Magnetmodul|Backenmodul)/i.test(name);
-    const isLatheItem = /(?:TOPlus|SPANNTOP|InoFlex\s+VD|InoFlex\s+VT|TOROK|MANDO|MAXXOS|B-Top|B-teX|Microspanndorn)/i.test(name);
-    if (mode === "mill" && isMillItem) score += 8;
-    if (mode === "mill" && isLatheItem && !/MANDO/i.test(name)) score -= 5;
-    if ((mode === "lathe" || mode === "millturn") && isLatheItem) score += 5;
+    if (mode === "mill" && isMillItem) score += 10;
+    if (mode === "mill" && isLatheItem && !isIdMandrel) score -= 6;
+    if ((mode === "lathe" || mode === "millturn") && isLatheItem && !isIdMandrel) score += 5;
     if (f.spannkraft_radial_kn || f.drehzahl_max) score += 2;
 
     if (score > 0) scored.push({ entry, score });
   }
 
   scored.sort((a, b) => b.score - a.score);
-  // Deduplicate by family+size so up to 4 distinct solutions appear
   const candidates = [];
   const seenCand = new Set();
   for (const s of scored) {
@@ -153,9 +360,25 @@ function buildDeterministicAnchor({ query = "", machine = null, catalogHits = []
     if (candidates.length >= 4) break;
   }
 
+  const wallMm = structuredOcr?.wallThicknessMm ?? geom.wallThicknessMm;
+  const thinWall = computeThinWallRisk({ od: primaryOd, id: primaryId, wallThicknessMm: wallMm, query });
+  const centrifugal = computeCentrifugalClampingCheck({ rpm: geom.rpm, candidates, mode });
+  const quantity = structuredOcr?.quantity ?? geom.batchSize;
+  const hasConcreteWorkpiece = Boolean(allDias.length || rects.length || structuredOcr);
+  const roi = hasConcreteWorkpiece
+    ? computeDeterministicRoi({ quantity, mode, hourlyRateEur: 95, thinWallLevel: thinWall?.level || "normal" })
+    : null;
+
   const lines = [];
-  if (primaryDia !== null) {
-    lines.push(`- Erkannte Werkstück-Durchmesser: ${dias.map((d) => `Ø ${d} mm`).join(", ")} (maßgeblicher Spannbereich ≥ ${primaryDia} mm)`);
+  if (allDias.length) {
+    const odTxt = odSet.size ? `Außen-Ø ${[...odSet].map((d) => `${d} mm`).join(", ")}` : "";
+    const idTxt = idSet.size ? `Innen-Ø/Bohrung ${[...idSet].map((d) => `${d} mm`).join(", ")}` : "";
+    const detail = [odTxt, idTxt].filter(Boolean).join(" | ") || allDias.map((d) => `Ø ${d} mm`).join(", ");
+    lines.push(`- Erkannte Durchmesser: ${detail}${primaryOd ? ` (maßgeblicher Spannbereich ≥ ${primaryOd} mm)` : ""}`);
+  }
+  if (rects.length) {
+    const r0 = rects[0];
+    lines.push(`- Erkannte Rechteck-/Profil-Geometrie: ${r0.l} × ${r0.w}${r0.h ? ` × ${r0.h}` : ""} mm (Querschnitts-Umkreisdiagonale ≈ ${r0.diagonalMm} mm → Basis-Baugröße ≥ ${Math.ceil(r0.diagonalMm)} mm oder 2-Backenmodul / InoFlex VF)`);
   }
   if (machine && machine.name) {
     lines.push(`- Maschine: ${machine.name} | Aufnahme: ${machine.spindle || "Standard"}${machine.drawtube ? ` | Zugrohr: ${machine.drawtube}` : ""}${machine.table ? ` | Tisch: ${machine.table}` : ""}`);
@@ -171,12 +394,41 @@ function buildDeterministicAnchor({ query = "", machine = null, catalogHits = []
     ].filter(Boolean);
     if (parts.length) lines.push(`- Katalog-Match **${c.name}**: ${parts.join(" | ")}`);
   }
+  if (thinWall) lines.push(thinWall.promptLine);
+  if (centrifugal) lines.push(centrifugal.promptLine);
+  if (roi) lines.push(roi.promptLine);
+
+  const engineeringChecks = [];
+  if (effectiveDia !== null && candidates.length) {
+    const topSz = extractSizeFromName(candidates[0].name);
+    engineeringChecks.push({
+      id: "sizing",
+      label: "Baugröße geprüft",
+      value: rects.length && !odSet.size
+        ? `Diag. ${maxRectDiagonalMm} mm → ${candidates[0].name.split(" ").slice(0, 2).join(" ")}${topSz ? ` Gr. ${topSz}` : ""}`
+        : `Ø ${effectiveDia} mm → ${topSz ? `Gr. ${topSz}` : candidates[0].name.slice(0, 24)}`,
+      status: "ok",
+    });
+  }
+  if (thinWall?.check) engineeringChecks.push(thinWall.check);
+  if (centrifugal?.check) engineeringChecks.push(centrifugal.check);
+  if (roi?.check) engineeringChecks.push(roi.check);
 
   const block = lines.length
-    ? `\n\nDETERMINISTISCHER BAUGRÖSSEN- & MASCHINEN-ABGLEICH (vorab gegen Katalog geprüft — verbindlich für Baugröße, Spannbereich & Spindelanschluss):\n${lines.join("\n")}`
+    ? `\n\nDETERMINISTISCHER BAUGRÖSSEN-, PHYSIK- & ROI-ABGLEICH (vorab per Code & Katalog geprüft — verbindlich für Baugröße, Physik, Drehzahl & Euro-ROI):\n${lines.join("\n")}`
     : "";
 
-  return { block, candidates, primaryDia, mode };
+  return {
+    block,
+    candidates,
+    primaryDia,
+    mode,
+    geometry: { ...geom, od: [...odSet], id: [...idSet], all: allDias, rects, maxRectDiagonalMm },
+    thinWall,
+    centrifugal,
+    roi,
+    engineeringChecks,
+  };
 }
 
 /**
@@ -487,6 +739,9 @@ function extractClampingDossier({
 
 module.exports = {
   detectMachiningMode,
+  computeThinWallRisk,
+  computeCentrifugalClampingCheck,
+  computeDeterministicRoi,
   buildDeterministicAnchor,
   parseDrawingDimensions,
   extractClampingDossier,

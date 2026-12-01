@@ -2,7 +2,7 @@
 const { MODEL_ID } = require("../config.cjs");
 const { checkLlm } = require("../services/llmService.cjs");
 const { getCounts } = require("../services/catalogService.cjs");
-
+const { getEmbeddingStatus } = require("../services/embeddingService.cjs");
 const { sendJson } = require("../utils/http.cjs");
 
 let histDb = null;
@@ -21,6 +21,7 @@ async function handleStatus(req, res) {
     mode: "hainbuch-gemini-only",
     kb: counts.kb,
     catalog: counts.catalog,
+    hybridRag: getEmbeddingStatus().enabled,
     history: !!(histDb && histDb.ok()),
     authMode: histAuth ? histAuth.mode() : "none",
     country: typeof req.headers["cf-ipcountry"] === "string"
