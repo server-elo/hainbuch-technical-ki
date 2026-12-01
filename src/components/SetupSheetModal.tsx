@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
-import { X, Printer, Download, ShieldCheck, Layers, Gauge } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Printer, Download, ShieldCheck, Layers, Gauge, ExternalLink, Copy, Check, Mail } from 'lucide-react';
 import { T } from '../i18n';
+import { resolveImgUrl } from '../utils';
 
 export interface SetupSheetData {
   title: string;
@@ -11,6 +12,8 @@ export interface SetupSheetData {
   setupMode?: string;
   clamping: {
     system: string;
+    size?: string;
+    spindle?: string;
     colletOrJaw: string;
     pressureBar: string;
     forceKn: string;
@@ -24,6 +27,7 @@ export interface SetupSheetData {
     name: string;
     category: string;
     qty: number;
+    shopUrl?: string;
     image?: string;
   }[];
 }
@@ -36,6 +40,8 @@ interface Props {
 }
 
 export default function SetupSheetModal({ isOpen, onClose, data, t }: Props) {
+  const [copiedReq, setCopiedReq] = useState(false);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -72,6 +78,29 @@ export default function SetupSheetModal({ isOpen, onClose, data, t }: Props) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const buildInquiryText = () => {
+    const lines = [
+      `Anfrage HAINBUCH Spanntechnik — ${data.title}`,
+      data.drawingNo ? `Zeichnungs-Nr.: ${data.drawingNo}` : null,
+      data.material ? `Werkstoff: ${data.material}` : null,
+      data.isoFit ? `Passung: ${data.isoFit}` : null,
+      data.clamping.system ? `System: ${data.clamping.system}${data.clamping.size ? ` (${data.clamping.size})` : ''}` : null,
+      data.clamping.spindle ? `Spindel / Aufnahme: ${data.clamping.spindle}` : null,
+      '',
+      'Benötigte Positionen / Stückliste:',
+      ...data.bom.map(b => `- Pos ${b.pos}: ${b.matNr ? `Art.-Nr. ${b.matNr} | ` : ''}${b.name} (${b.qty}x)`),
+    ].filter((x) => x !== null);
+    return lines.join('\n');
+  };
+
+  const handleCopyInquiry = () => {
+    navigator.clipboard.writeText(buildInquiryText());
+    setCopiedReq(true);
+    setTimeout(() => setCopiedReq(false), 1800);
+  };
+
+  const mailtoHref = `mailto:info@hainbuch.de?subject=${encodeURIComponent(`Anfrage HAINBUCH Spanntechnik: ${data.title.slice(0, 60)}`)}&body=${encodeURIComponent(buildInquiryText())}`;
+
   return (
     <div
       role="dialog"
@@ -83,7 +112,7 @@ export default function SetupSheetModal({ isOpen, onClose, data, t }: Props) {
       <div className="bg-white text-neutral-900 w-full max-w-4xl rounded-2xl shadow-2xl border border-neutral-200 overflow-hidden flex flex-col my-auto max-h-[92dvh] print:max-h-none print:shadow-none print:border-none print:rounded-none print:max-w-none">
 
         {/* Action Header (Hidden in Print) */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-3.5 bg-neutral-50 border-b border-neutral-200 text-neutral-900 print:hidden shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-3.5 bg-neutral-50 border-b border-neutral-200 text-neutral-900 print:hidden shrink-0 gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center font-bold text-white tracking-wider text-xs shadow-sm shrink-0">
               HB
@@ -93,22 +122,41 @@ export default function SetupSheetModal({ isOpen, onClose, data, t }: Props) {
                 {t?.setupSheet || 'HAINBUCH Spann-Datenblatt'}
               </h2>
               <p className="text-[11px] sm:text-xs text-neutral-500 hidden sm:block">
-                DIN A4 Spannmittel-Übersicht &amp; Stückliste (BOM) für AV &amp; Werkstatt
+                DIN A4 Spannmittel-Übersicht, Stückliste (BOM) &amp; Shop-/Einkauf-Export
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
             {data.bom.length > 0 && (
-              <button
-                type="button"
-                onClick={handleExportCsv}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-white hover:bg-neutral-100 text-xs font-semibold text-neutral-700 rounded-xl transition-colors border border-neutral-300 shadow-sm h-9 cursor-pointer"
-                title="Stückliste als CSV herunterladen"
-              >
-                <Download size={14} className="text-red-600 shrink-0" />
-                <span className="hidden sm:inline">BOM CSV Export</span>
-                <span className="sm:hidden">CSV</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleCopyInquiry}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white hover:bg-neutral-100 text-xs font-semibold text-neutral-700 rounded-xl transition-colors border border-neutral-300 shadow-sm h-9 cursor-pointer"
+                  title="Stückliste & Anfrage-Text für Einkauf / HAINBUCH kopieren"
+                >
+                  {copiedReq ? <Check size={14} className="text-emerald-600 shrink-0" /> : <Copy size={14} className="text-neutral-600 shrink-0" />}
+                  <span className="hidden md:inline">{copiedReq ? (t?.copied || 'Kopiert') : 'Anfrage kopieren'}</span>
+                </button>
+                <a
+                  href={mailtoHref}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white hover:bg-neutral-100 text-xs font-semibold text-neutral-700 rounded-xl transition-colors border border-neutral-300 shadow-sm h-9"
+                  title="Per E-Mail bei HAINBUCH / internem Einkauf anfragen"
+                >
+                  <Mail size={14} className="text-red-600 shrink-0" />
+                  <span className="hidden lg:inline">E-Mail</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-white hover:bg-neutral-100 text-xs font-semibold text-neutral-700 rounded-xl transition-colors border border-neutral-300 shadow-sm h-9 cursor-pointer"
+                  title="Stückliste als CSV herunterladen"
+                >
+                  <Download size={14} className="text-red-600 shrink-0" />
+                  <span className="hidden sm:inline">BOM CSV</span>
+                  <span className="sm:hidden">CSV</span>
+                </button>
+              </>
             )}
             <button
               type="button"
@@ -136,7 +184,7 @@ export default function SetupSheetModal({ isOpen, onClose, data, t }: Props) {
 
           {/* Document Header */}
           <div className="border-b-2 border-neutral-900 pb-4 flex justify-between items-start gap-4">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 mb-1">
                 <span className="bg-red-600 text-white font-black text-sm px-2 py-0.5 rounded tracking-wider">HAINBUCH</span>
                 <span className="text-neutral-500 font-semibold text-xs tracking-widest uppercase">SPANN-DATENBLATT</span>
@@ -164,12 +212,22 @@ export default function SetupSheetModal({ isOpen, onClose, data, t }: Props) {
                 )}
               </p>
             </div>
-            <div className="text-right shrink-0">
-              <div className="text-[10px] font-mono uppercase text-neutral-400">
-                Datum: {new Date().toLocaleDateString('de-DE')}
-              </div>
-              <div className="text-[10px] font-mono text-emerald-700 font-bold flex items-center gap-1 justify-end mt-1">
-                <ShieldCheck size={13} /> HAINBUCH STANDARD
+            <div className="text-right shrink-0 flex items-center gap-3">
+              {data.clamping.image && (
+                <img
+                  src={resolveImgUrl(data.clamping.image, data.clamping.system)}
+                  alt={data.clamping.system}
+                  className="w-16 h-14 object-contain rounded-lg border border-neutral-200 bg-white p-1 hidden sm:block"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                />
+              )}
+              <div>
+                <div className="text-[10px] font-mono uppercase text-neutral-400">
+                  Datum: {new Date().toLocaleDateString('de-DE')}
+                </div>
+                <div className="text-[10px] font-mono text-emerald-700 font-bold flex items-center gap-1 justify-end mt-1">
+                  <ShieldCheck size={13} /> HAINBUCH STANDARD
+                </div>
               </div>
             </div>
           </div>
@@ -184,12 +242,20 @@ export default function SetupSheetModal({ isOpen, onClose, data, t }: Props) {
               <div className="space-y-2.5 text-[11px]">
                 <div>
                   <span className="text-neutral-500 block text-[10px]">Basis-Spannmittel:</span>
-                  <strong className="text-neutral-950 text-xs">{data.clamping.system || '—'}</strong>
+                  <strong className="text-neutral-950 text-xs">
+                    {data.clamping.system || '—'}{data.clamping.size ? ` (${data.clamping.size})` : ''}
+                  </strong>
                 </div>
                 <div>
                   <span className="text-neutral-500 block text-[10px]">Spannelement / Adaption:</span>
                   <strong className="text-neutral-900">{data.clamping.colletOrJaw || '—'}</strong>
                 </div>
+                {data.clamping.spindle && (
+                  <div>
+                    <span className="text-neutral-500 block text-[10px]">Maschinenschnittstelle:</span>
+                    <strong className="text-neutral-800">{data.clamping.spindle}</strong>
+                  </div>
+                )}
                 <div>
                   <span className="text-neutral-500 block text-[10px]">Aufspann-Konzept:</span>
                   <strong className="text-neutral-800">{data.setupMode || 'OP 10 (1-Aufspannungs-Ziel)'}</strong>
@@ -230,7 +296,7 @@ export default function SetupSheetModal({ isOpen, onClose, data, t }: Props) {
             </h3>
             {data.bom.length > 0 ? (
               <div className="overflow-x-auto rounded-xl border border-neutral-300 scroll-thin shadow-2xs">
-                <table className="w-full min-w-[500px] text-left text-[11px]">
+                <table className="w-full min-w-[520px] text-left text-[11px]">
                   <thead className="bg-neutral-100 text-neutral-700 font-semibold text-[10px] uppercase border-b border-neutral-300">
                     <tr>
                       <th className="py-2 px-3 w-10">Pos</th>
@@ -238,6 +304,7 @@ export default function SetupSheetModal({ isOpen, onClose, data, t }: Props) {
                       <th className="py-2 px-3">Bezeichnung</th>
                       <th className="py-2 px-3">Kategorie</th>
                       <th className="py-2 px-3 text-right w-12">Menge</th>
+                      <th className="py-2 px-3 text-right w-16 print:hidden">Shop</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-200">
@@ -248,6 +315,17 @@ export default function SetupSheetModal({ isOpen, onClose, data, t }: Props) {
                         <td className="py-2 px-3 text-neutral-900 font-medium">{b.name}</td>
                         <td className="py-2 px-3 text-neutral-600">{b.category}</td>
                         <td className="py-2 px-3 text-right font-bold">{b.qty}x</td>
+                        <td className="py-2 px-3 text-right print:hidden">
+                          <a
+                            href={b.shopUrl || `https://shop.hainbuch.com/search?q=${encodeURIComponent(b.matNr || b.name)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-red-600 hover:text-red-800 hover:underline"
+                          >
+                            <span>Shop</span>
+                            <ExternalLink size={10} />
+                          </a>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

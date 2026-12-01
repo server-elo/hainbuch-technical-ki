@@ -170,7 +170,7 @@ function buildSystemPrompt({ uiLang = "de", precomputed = "", machineProfile = n
   let prompt = SYSTEM_PROMPT_BODY.replace(/BASE_URL_PLACEHOLDER/g, baseUrl);
 
   if (machineProfile && machineProfile.name) {
-    prompt += `\n\nAKTUELLES MASCHINENPROFIL DES NUTZERS:\nName: ${machineProfile.name}\nKategorie: ${machineProfile.category || "universal"}\nSpindel: ${machineProfile.spindle || "universal"}\nSteuerung: ${machineProfile.control || "universal"}\nBerücksichtige diese Maschinendaten bei der Spannmittel- und Schnittwert-Auslegung!`;
+    prompt += `\n\nAKTUELLES MASCHINENPROFIL DES NUTZERS:\nName: ${machineProfile.name}\nKategorie: ${machineProfile.category || "universal"}\nSpindel: ${machineProfile.spindle || "universal"}\nBerücksichtige diese Maschinendaten bei der Spannmittel- und Baukasten-Auslegung!`;
   }
 
   if (precomputed) {

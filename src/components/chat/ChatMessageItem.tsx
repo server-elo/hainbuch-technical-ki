@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
 import { User, FileText, Image as ImageIcon, Sparkles, Cpu, Ruler, Layers } from 'lucide-react';
-import type { ChatMessage } from '../../types';
+import type { ChatMessage, ClampingDossier } from '../../types';
 import { T, type UiLang } from '../../i18n';
-import { parseSetupSheetFromMarkdown } from '../../utils';
+import { resolveSetupSheet } from '../../utils';
 import type { SetupSheetData } from '../SetupSheetModal';
 import ColletMark from './ColletMark';
 import MessageText from './MessageText';
@@ -24,8 +24,24 @@ export interface ChatMessageItemProps {
   onQuickFollowup?: (prompt: string) => void;
 }
 
-/** Auto-extract 1–3 high-signal KPI badges (system, material, ISO fit) from a technical dossier. */
-function extractKpiBadges(text: string): { icon: 'op' | 'sys' | 'mat' | 'fit'; label: string }[] {
+/** Auto-extract 1–4 high-signal KPI badges (OP 10, system, material, ISO fit) from backend dossier or Markdown text. */
+function extractKpiBadges(
+  text: string,
+  dossier?: ClampingDossier | null
+): { icon: 'op' | 'sys' | 'mat' | 'fit'; label: string }[] {
+  if (dossier) {
+    const out: { icon: 'op' | 'sys' | 'mat' | 'fit'; label: string }[] = [];
+    if (!dossier.setupMode || /OP\s*10/i.test(dossier.setupMode)) {
+      out.push({ icon: 'op', label: 'OP 10' });
+    }
+    if (dossier.clamping?.system && dossier.clamping.system !== '—') {
+      const sz = dossier.clamping.size ? ` (${dossier.clamping.size})` : '';
+      out.push({ icon: 'sys', label: `${dossier.clamping.system}${sz}` });
+    }
+    if (dossier.material) out.push({ icon: 'mat', label: dossier.material });
+    if (dossier.isoFit) out.push({ icon: 'fit', label: dossier.isoFit });
+    if (out.length) return out.slice(0, 4);
+  }
   if (!text || text.length < 350) return [];
   const badges: { icon: 'op' | 'sys' | 'mat' | 'fit'; label: string }[] = [];
 
@@ -62,11 +78,14 @@ export function ChatMessageItem({
   );
 
   const parsedSheet = useMemo(
-    () => (fullText ? parseSetupSheetFromMarkdown(fullText) : null),
-    [fullText]
+    () => (fullText ? resolveSetupSheet(fullText, msg.analysis?.clampingDossier) : null),
+    [fullText, msg.analysis?.clampingDossier]
   );
 
-  const kpis = useMemo(() => extractKpiBadges(fullText), [fullText]);
+  const kpis = useMemo(
+    () => extractKpiBadges(fullText, msg.analysis?.clampingDossier),
+    [fullText, msg.analysis?.clampingDossier]
+  );
   const isDossier = msg.role === 'model' && index > 0 && !msg.error && fullText.length > 350;
 
   const showFollowups = Boolean(
@@ -222,7 +241,14 @@ export function ChatMessageItem({
           </>
         )}
 
-        {msg.analysis && <AnalysisBlock analysis={msg.analysis} t={t} lang={uiLang} />}
+        {msg.analysis && (
+          <AnalysisBlock
+            analysis={msg.analysis}
+            t={t}
+            lang={uiLang}
+            onOpenSetupSheet={parsedSheet ? () => onOpenSetupSheet(parsedSheet) : undefined}
+          />
+        )}
 
         {index > 0 && !msg.error && (
           <div className="msg-actions no-print mt-3.5 pt-2.5 border-t border-neutral-100 flex flex-wrap justify-end items-center gap-2">

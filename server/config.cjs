@@ -13,7 +13,10 @@ const ADMIN_KEY = (process.env.ADMIN_KEY || "").trim();
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
 const TRUST_LOOPBACK = process.env.TRUST_LOOPBACK === "1";
 const RATE_PER_HOUR = Number(process.env.RATE_MAX_PER_HOUR || 120);
-const RATE_PER_DAY = Number(process.env.RATE_MAX_PER_DAY || 800);
+const RATE_PER_HOUR_IP = Number(process.env.RATE_MAX_PER_HOUR_IP || 40);
+const RATE_PER_DAY = Number(process.env.RATE_MAX_PER_DAY || 2500);
+const RATE_PER_DAY_IP = Number(process.env.RATE_MAX_PER_DAY_IP || 120);
+const RATE_PER_DAY_AUTH = Number(process.env.RATE_MAX_PER_DAY_AUTH || 250);
 const FEEDBACK_MAX_PER_HOUR = Number(process.env.FEEDBACK_MAX_PER_HOUR || 60);
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "https://hainbuchki.web.app,https://hainbuchki.firebaseapp.com")
   .split(",")
@@ -41,7 +44,10 @@ module.exports = {
   BASE_URL,
   TRUST_LOOPBACK,
   RATE_PER_HOUR,
+  RATE_PER_HOUR_IP,
   RATE_PER_DAY,
+  RATE_PER_DAY_IP,
+  RATE_PER_DAY_AUTH,
   FEEDBACK_MAX_PER_HOUR,
   ALLOWED_ORIGINS,
   KB_PATH,

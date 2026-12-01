@@ -1,7 +1,7 @@
 {
   "name": "HAINBUCH Technical Advisor",
   "short_name": "Technical Advisor",
-  "description": "Werkstoff, Arbeitsplan mit ISO-Zeiten, Passungsanalyse und Spannmittel-Empfehlung aus dem HAINBUCH-Katalog.",
+  "description": "HAINBUCH-Spanntechnik, 1-Futter-Baukasten (OP 10), Passungsanalyse nach ISO 286 und Stücklisten-Export.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

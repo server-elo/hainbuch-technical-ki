@@ -3,21 +3,32 @@ const crypto = require("crypto");
 const {
   TRUST_LOOPBACK,
   RATE_PER_HOUR,
+  RATE_PER_HOUR_IP,
   RATE_PER_DAY,
+  RATE_PER_DAY_IP,
+  RATE_PER_DAY_AUTH,
   FEEDBACK_MAX_PER_HOUR,
 } = require("../config.cjs");
 
+let histDb = null;
+try { histDb = require("../../lib/db.cjs"); } catch {}
+
 const rateBuckets = new Map();
+const dayIpBuckets = new Map();
 let dayBudget = { day: "", used: 0 };
 const fbBuckets = new Map();
 
 // Periodic cleanup of stale rate-limit buckets (every 10 min)
 setInterval(() => {
   const now = Date.now();
+  const today = new Date().toISOString().slice(0, 10);
   for (const [ip, hits] of rateBuckets) {
     const fresh = hits.filter((t) => now - t < 3_600_000);
     if (fresh.length === 0) rateBuckets.delete(ip);
     else rateBuckets.set(ip, fresh);
+  }
+  for (const [k] of dayIpBuckets) {
+    if (!k.startsWith(today + ":")) dayIpBuckets.delete(k);
   }
   for (const [ip, hits] of fbBuckets) {
     const fresh = hits.filter((t) => now - t < 3_600_000);
@@ -51,10 +62,21 @@ function hashIp(ip) {
   return crypto.createHash("sha256").update(String(ip)).digest("hex").slice(0, 12);
 }
 
+function hasValidSession(req) {
+  const auth = req && req.headers && req.headers.authorization;
+  if (typeof auth !== "string" || !auth.startsWith("Bearer ")) return false;
+  const tok = auth.slice(7).trim();
+  if (!tok || !histDb || !histDb.ok || !histDb.ok()) return false;
+  try { return Boolean(histDb.getUserByToken(tok)); } catch { return false; }
+}
+
 function checkRateLimit(req, res) {
   if (TRUST_LOOPBACK && isLoopback(req)) return false;
   const ip = clientIp(req);
   const now = Date.now();
+  const isAuth = hasValidSession(req);
+  const hourLimit = isAuth ? RATE_PER_HOUR : RATE_PER_HOUR_IP;
+  const dailyIpLimit = isAuth ? RATE_PER_DAY_AUTH : RATE_PER_DAY_IP;
   const hits = (rateBuckets.get(ip) || []).filter((t) => now - t < 3_600_000);
 
   const deny = (msg, retryAfterSec) => {
@@ -63,21 +85,44 @@ function checkRateLimit(req, res) {
     return true;
   };
 
-  if (hits.length >= RATE_PER_HOUR) {
+  if (hits.length >= hourLimit) {
     const retryAfter = Math.max(1, Math.ceil((hits[0] + 3_600_000 - now) / 1000));
     return deny("Zu viele Anfragen — bitte in einer Stunde erneut versuchen.", retryAfter);
   }
 
   const today = new Date().toISOString().slice(0, 10);
-  if (dayBudget.day !== today) dayBudget = { day: today, used: 0 };
-  if (dayBudget.used >= RATE_PER_DAY) {
-    const midnight = new Date(`${today}T24:00:00Z`).getTime();
-    return deny("Tagesbudget erreicht — bitte morgen erneut versuchen.", Math.max(1, Math.ceil((midnight - now) / 1000)));
+  const midnight = new Date(`${today}T24:00:00Z`).getTime();
+  const secUntilMidnight = Math.max(1, Math.ceil((midnight - now) / 1000));
+  const ipBucket = `ip:${hashIp(ip)}`;
+
+  if (histDb && histDb.consumeRateQuota && histDb.ok && histDb.ok()) {
+    const quota = histDb.consumeRateQuota({
+      ipBucket,
+      ipLimit: dailyIpLimit,
+      globalLimit: RATE_PER_DAY,
+    });
+    if (!quota.allowed) {
+      const msg = quota.scope === "ip"
+        ? "Persönliches Tageslimit erreicht — bitte später oder nach Login erneut versuchen."
+        : "Tagesbudget erreicht — bitte morgen erneut versuchen.";
+      return deny(msg, secUntilMidnight);
+    }
+  } else {
+    const dayKey = `${today}:${ipBucket}`;
+    const ipDayUsed = dayIpBuckets.get(dayKey) || 0;
+    if (ipDayUsed >= dailyIpLimit) {
+      return deny("Persönliches Tageslimit erreicht — bitte später oder nach Login erneut versuchen.", secUntilMidnight);
+    }
+    if (dayBudget.day !== today) dayBudget = { day: today, used: 0 };
+    if (dayBudget.used >= RATE_PER_DAY) {
+      return deny("Tagesbudget erreicht — bitte morgen erneut versuchen.", secUntilMidnight);
+    }
+    dayIpBuckets.set(dayKey, ipDayUsed + 1);
+    dayBudget.used++;
   }
 
   hits.push(now);
   rateBuckets.set(ip, hits);
-  dayBudget.used++;
   return false;
 }
 
