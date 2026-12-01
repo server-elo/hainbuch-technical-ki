@@ -31,6 +31,24 @@ function isOriginAllowed(origin) {
   return false;
 }
 
+function isMutationOriginAllowed(req) {
+  const origin = req.headers.origin;
+  if (origin) return isOriginAllowed(origin);
+  // Public traffic routed through Cloudflare must carry a valid browser Origin or Referer
+  if (req.headers["cf-ray"]) {
+    const ref = req.headers.referer;
+    if (typeof ref === "string" && ref) {
+      try {
+        return isOriginAllowed(new URL(ref).origin);
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+  return true;
+}
+
 function createServer() {
   return http.createServer(async (req, res) => {
     const origin = req.headers.origin;
@@ -95,6 +113,11 @@ function createServer() {
         try { res.end(); } catch {}
       });
       return imgStream.pipe(res);
+    }
+
+    if (["POST", "PUT", "DELETE"].includes(req.method) && !isMutationOriginAllowed(req)) {
+      res.writeHead(403, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ error: "origin forbidden" }));
     }
 
     // 3. Chat Pipeline (SSE/NDJSON streaming)
@@ -191,4 +214,5 @@ function createServer() {
 module.exports = {
   createServer,
   isOriginAllowed,
+  isMutationOriginAllowed,
 };

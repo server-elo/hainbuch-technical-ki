@@ -7,7 +7,9 @@ const { parseDxfText, parseDxfBase64 } = require("../server/services/dxfService.
 const { extractFitSolutions } = require("../server/services/fitsService.cjs");
 const { expandQueryTerms, extractDiameters, parseDiaRange, retrieveShop, retrieveKb } = require("../server/services/catalogService.cjs");
 const { getStatusLabel } = require("../server/prompts/systemPrompt.cjs");
-const { isOriginAllowed } = require("../server/app.cjs");
+const { isOriginAllowed, isMutationOriginAllowed } = require("../server/app.cjs");
+const { buildDeterministicAnchor, parseDrawingDimensions, extractClampingDossier } = require("../server/services/workholdingEngine.cjs");
+const { retrieveCatalog } = require("../server/services/goldStandardService.cjs");
 
 describe("DXF CAD Parser", () => {
   const sampleDxf = [
@@ -114,5 +116,79 @@ describe("Structured ISO 286 FitSolutions & Catalog Upgrades", () => {
       assert.ok(fs.existsSync(filePath), `Missing image asset: ${rel}`);
       assert.ok(fs.statSync(filePath).size > 1000, `Image asset appears empty/corrupt: ${rel}`);
     }
+  });
+});
+
+describe("Workholding Engine & Origin Mutation Security", () => {
+  test("buildDeterministicAnchor matches diameter to right chuck size and distinguishes mill vs lathe", () => {
+    const catLathe = retrieveCatalog("TOPlus SPANNTOP Ø 52 mm drehen", 8);
+    const latheAnchor = buildDeterministicAnchor({
+      query: "Welle aus 42CrMo4 Ø 52 h6 drehen",
+      machine: { name: "DMG NLX 2500", type: "lathe", spindle: "A2-6" },
+      catalogHits: catLathe,
+    });
+    assert.strictEqual(latheAnchor.mode, "lathe");
+    assert.strictEqual(latheAnchor.primaryDia, 52);
+    assert.ok(latheAnchor.block.includes("DETERMINISTISCHER BAUGRÖSSEN"));
+    assert.ok(latheAnchor.candidates.length > 0);
+
+    const catMill = retrieveCatalog("MANOK HYDROK 5-Achs Fräsen Lagerbock", 8);
+    const millAnchor = buildDeterministicAnchor({
+      query: "Lagerbock 5-Achs Fräsen",
+      machine: { name: "DMU 50", type: "mill", spindle: "T-Nuten 14 mm" },
+      catalogHits: catMill,
+    });
+    assert.strictEqual(millAnchor.mode, "mill");
+  });
+
+  test("parseDrawingDimensions and extractClampingDossier structure verified data accurately", () => {
+    const dims = parseDrawingDimensions({
+      visionTranscript: "Welle Ø 65 h6, Bohrung Ø 40 H7, M12x1,5, Ra 0,8, Werkstoff 42CrMo4, Losgröße 150 Stk.",
+      dxfParsedList: [{ bbox: { width: 140, height: 65 }, circles: [{ diameterMm: 40, count: 2 }], texts: [] }],
+      questionText: "",
+    });
+    assert.ok(dims.some((d) => d.source === "DXF" && d.label === "Hüllmaß"));
+    assert.ok(dims.some((d) => d.label === "Passung" && d.value.includes("65 h6")));
+    assert.ok(dims.some((d) => d.label === "Werkstoff" && d.value === "42CrMo4"));
+
+    const sampleAnswer = [
+      "## 1. Bauteil-Check",
+      "Flanschwelle 42CrMo4, Ø 65 h6, Ø 40 H7, 150 Stück.",
+      "## 2. Drei HAINBUCH-Lösungen",
+      "### Lösung 1: TOPlus mini Axzug Größe 65",
+      "- TOPlus mini Axzug Gr. 65 mit Spannkopf SE 65 (Mat-Nr: `10014283`)",
+      "## 3. OP 10 (Hauptspannung)",
+      "Spannkraft F_sp = 42 kN, Betriebsdruck 18 bar.",
+      "## 4. Rüstzeit- & Euro-Ersparnis-Rechnung (ROI)",
+      "Sie sparen 38 min pro Los = 60,17 €.",
+    ].join("\n");
+
+    const cat = retrieveCatalog("TOPlus mini Größe 65", 4);
+    const dossier = extractClampingDossier({
+      text: sampleAnswer,
+      questionText: "150 Stück 42CrMo4 Ø 65 h6",
+      machine: { name: "DMG CTX", spindle: "A2-6" },
+      catalogHits: cat,
+      shopHits: [],
+      anchorCandidates: cat,
+    });
+    assert.ok(dossier);
+    assert.ok(/TOPlus/i.test(dossier.clamping.system));
+    assert.strictEqual(dossier.material, "42CrMo4");
+    assert.strictEqual(dossier.quantity, 150);
+    assert.strictEqual(dossier.clamping.spindle, "A2-6");
+    assert.ok(dossier.bom.length >= 1);
+    assert.ok(dossier.bom[0].shopUrl.includes("shop.hainbuch.com"));
+  });
+
+  test("isMutationOriginAllowed blocks unknown origins and unreferenced public Cloudflare mutations", () => {
+    assert.strictEqual(isMutationOriginAllowed({ headers: { origin: "https://hainbuchki.web.app" } }), true);
+    assert.strictEqual(isMutationOriginAllowed({ headers: { origin: "https://evil.example" } }), false);
+    assert.strictEqual(isMutationOriginAllowed({ headers: { "cf-ray": "abc123" } }), false);
+    assert.strictEqual(
+      isMutationOriginAllowed({ headers: { "cf-ray": "abc123", referer: "https://hainbuchki.web.app/" } }),
+      true
+    );
+    assert.strictEqual(isMutationOriginAllowed({ headers: {} }), true);
   });
 });

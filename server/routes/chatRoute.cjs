@@ -24,6 +24,11 @@ const {
 } = require("../services/fitsService.cjs");
 const { parseDxfBase64 } = require("../services/dxfService.cjs");
 const {
+  buildDeterministicAnchor,
+  parseDrawingDimensions,
+  extractClampingDossier,
+} = require("../services/workholdingEngine.cjs");
+const {
   clientIp,
   hashIp,
 } = require("../middleware/rateLimiter.cjs");
@@ -32,7 +37,6 @@ const {
   getStatusLabel,
   SYSTEM_PROMPT_BODY,
 } = require("../prompts/systemPrompt.cjs");
-const { RAW_PROMPT } = require("../prompts/rawPrompt.cjs");
 const { buildQaSystemPrompt } = require("../prompts/qaChecklist.cjs");
 
 let histDb = null;
@@ -121,6 +125,7 @@ async function handleChat(req, res) {
     let messages;
     let parsed;
     const dxfSummaries = [];
+    const dxfParsedList = [];
     try {
       parsed = JSON.parse(body);
       if (!Array.isArray(parsed.messages) || parsed.messages.length === 0) throw new Error();
@@ -137,6 +142,7 @@ async function handleChat(req, res) {
               const dxf = parseDxfBase64(p.inlineData.data);
               if (dxf && dxf.summary) {
                 dxfSummaries.push(dxf.summary);
+                dxfParsedList.push(dxf);
                 textParts.push(dxf.summary);
               }
             }
@@ -237,8 +243,8 @@ async function handleChat(req, res) {
     try {
       if (isGcodeRequest) {
         const gcodeRefusal = uiLang === "de"
-          ? "CNC-Programme bzw. **G-Code** werden hier allgemein nicht erstellt. Ich unterstütze Sie jedoch gerne vollständig bei der **HAINBUCH-Spannmittel-Auslegung**, der optimalen **Spann- & Bearbeitungsstrategie** (Drehen, Fräsen, 5-Achs), **Schnittdaten** und **ISO-286-Passungen**. Beschreiben Sie einfach Ihr Bauteil oder laden Sie eine Zeichnung hoch!"
-          : "CNC programs / **G-code** are generally not generated here. However, I am happy to help with **HAINBUCH workholding selection**, **clamping & machining strategy** (turning, milling, 5-axis), **cutting data**, and **ISO 286 fits**. Simply describe your workpiece or upload a drawing!";
+          ? "CNC-Programme bzw. **G-Code** werden hier allgemein nicht erstellt. Ich unterstütze Sie jedoch gerne vollständig bei der **HAINBUCH-Spannmittel-Auslegung**, der optimalen **1-Futter-Baukasten-Strategie (OP 10)**, **Spannkraft- & ROI-Checks** sowie **ISO-286-Passungen**. Beschreiben Sie einfach Ihr Bauteil oder laden Sie eine Zeichnung hoch!"
+          : "CNC programs / **G-code** are generally not generated here. However, I am happy to help with **HAINBUCH workholding selection**, **1-chuck modular clamping strategy (OP 10)**, **clamping-force & ROI checks**, and **ISO 286 fits**. Simply describe your workpiece or upload a drawing!";
         const convIdRefusal = await persistChatTurn(req, parsed, questionText, gcodeRefusal, Date.now() - startTime, "guard", null);
         emit(res, { type: "result", data: { message: gcodeRefusal, conversationId: convIdRefusal } });
         return;
@@ -290,6 +296,7 @@ async function handleChat(req, res) {
       }
 
       // Stage 1: Vision / DXF transcription (uses fast Flash OCR model so drawing uploads start streaming ~3x faster)
+      let visionTranscript = "";
       let drawingTranscript = dxfSummaries.join("\n\n");
       if (hasImages) {
         emit(res, { type: "status", stage: "retrieval-material", label: getStatusLabel("transcribing", uiLang) });
@@ -303,6 +310,7 @@ async function handleChat(req, res) {
           }, llmSignal(), "transcribe");
           const imgText = String(tr.res.choices?.[0]?.message?.content || "").slice(0, 4000);
           if (imgText) {
+            visionTranscript = imgText;
             drawingTranscript = drawingTranscript ? `${drawingTranscript}\n\n${imgText}` : imgText;
           }
         } catch { /* best-effort */ }
@@ -310,7 +318,14 @@ async function handleChat(req, res) {
         emit(res, { type: "status", stage: "retrieval-material", label: getStatusLabel("rag", uiLang) });
       }
 
-      // Stage 2: Retrieval across KB, Shop, Catalog, Gold Standards & ISO 286 Fits
+      const drawingDimensions = (hasImages || hasDxf)
+        ? parseDrawingDimensions({ visionTranscript, dxfParsedList, questionText })
+        : [];
+      if (drawingDimensions.length) {
+        emit(res, { type: "info", label: `${drawingDimensions.length} Zeichnungsmaße strukturiert erfasst` });
+      }
+
+      // Stage 2: Retrieval across KB, Shop, Catalog, Gold Standards & Deterministic Workholding Anchor
       const combinedQuery = `${questionText} ${allMessagesText} ${drawingTranscript}`.trim();
       emit(res, { type: "status", stage: "retrieval-catalog", label: getStatusLabel("searching", uiLang) });
 
@@ -322,11 +337,14 @@ async function handleChat(req, res) {
           (p) =>
             `- ${p.title} | Mat-Nr: ${p.materialNo || "—"} | Größe: ${p.size || "—"}${p.clampDiaMm ? " | Spann-Ø: " + p.clampDiaMm + " mm" : ""}${p.fits ? " | Passend für: " + p.fits.replace(/\n/g, ", ") : ""}${p.image ? ` | Foto: ![${p.title}](${BASE_URL}/shop-img/${p.image})` : ""}`
         );
-        shopContext = `\n\nKONKRETE HAINBUCH-SHOP-PRODUKTE MIT MAT-NUMMERN & FOTO ZU DIESER ANFRAGE (übernimm diese realen Artikelnummern in Stücklisten und Einrichteblatt):\n${lines.join("\n")}`;
+        shopContext = `\n\nKONKRETE HAINBUCH-SHOP-PRODUKTE MIT MAT-NUMMERN & FOTO ZU DIESER ANFRAGE (übernimm diese realen Artikelnummern in Stücklisten und Spann-Datenblatt):\n${lines.join("\n")}`;
       }
 
       const catalogHits = retrieveCatalog(combinedQuery, 8);
       const fitsContext = precomputeFits(combinedQuery);
+      const machine = parsed?.machine;
+      const anchor = buildDeterministicAnchor({ query: combinedQuery, machine, catalogHits });
+
       let catalogContext = "";
       if (catalogHits.length) {
         const lines = catalogHits.map((p) => {
@@ -341,7 +359,6 @@ async function handleChat(req, res) {
         emit(res, { type: "info", label: `${catalogHits.length} Katalog- & ${shopHits.length} Shop-Treffer abgeglichen` });
       }
 
-      const machine = parsed?.machine;
       let machineContext = "";
       if (machine && machine.name) {
         machineContext = `\n\nKUNDEN-MASCHINENPROFIL:\n- Ausgewählte Maschine: ${machine.name}\n- Spindelschnittstelle: ${machine.spindle || "Standard"}\n${machine.drawtube ? "- Zugrohranbindung: " + machine.drawtube + "\n" : ""}${machine.table ? "- Maschinentisch: " + machine.table + "\n" : ""}WICHTIG: Nutze diese Spindelschnittstelle, Zugrohr- bzw. Tischdaten für die passende HAINBUCH-Flansch- und Spannmittel-Auslegung (erstelle keinen G-Code / keine CNC-Programme).\n`;
@@ -353,7 +370,7 @@ async function handleChat(req, res) {
       if (prevPlan && typeof prevPlan === "object") {
         try {
           const s = JSON.stringify(prevPlan).slice(0, 2000);
-          if (s.length > 20) followupContext = `\n\nVORHERIGER ARBEITSPLAN (Folgefrage bezieht sich ggf. darauf):\n${s}`;
+          if (s.length > 20) followupContext = `\n\nVORHERIGES SPANNKONZEPT (Folgefrage bezieht sich ggf. darauf):\n${s}`;
         } catch {}
       }
 
@@ -361,17 +378,13 @@ async function handleChat(req, res) {
         ? `\n\nZEICHNUNGS-TRANSKRIPT (wörtlich abgelesen / aus DXF extrahiert, VERBINDLICH für alle Zahlen — hat Vorrang vor jeder Normtabelle):\n${drawingTranscript}`
         : "";
 
-      const rawMode = parsed?.mode === "raw";
-
       // Stage 3: Primary LLM Generation with real-time token streaming
       emit(res, {
         type: "status",
         stage: "plan",
         label: hasImages
           ? getStatusLabel("drawing", uiLang)
-          : rawMode
-            ? getStatusLabel("raw", uiLang)
-            : getStatusLabel("draft", uiLang),
+          : getStatusLabel("draft", uiLang),
       });
 
       const langInstruction = uiLang === "de"
@@ -379,14 +392,22 @@ async function handleChat(req, res) {
         : `\n\n═══════════════════════════════════════════════════════════════
 STRICT LANGUAGE REQUIREMENT:
 The user has chosen ${langInfo.name} (code: '${uiLang}').
-You MUST formulate your ENTIRE response, engineering analysis, explanations, operation plan, table contents, and recommendations in ${langInfo.name}.
+You MUST formulate your ENTIRE response, engineering analysis, clamping strategy, table contents, and recommendations in ${langInfo.name}.
 Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centroteX, MANOK plus, MANDO) as they are, but all surrounding technical descriptions, steps, and explanations MUST be completely in ${langInfo.name}!
 ═══════════════════════════════════════════════════════════════\n`;
 
-      const sysPrompt = (rawMode
-        ? RAW_PROMPT
-        : SYSTEM_PROMPT_BODY.replace(/BASE_URL_PLACEHOLDER/g, BASE_URL) + machineContext + goldContext + followupContext + fitsContext + catalogContext + shopContext + context + transcriptContext)
-        + langInstruction;
+      const sysPrompt =
+        SYSTEM_PROMPT_BODY.replace(/BASE_URL_PLACEHOLDER/g, BASE_URL) +
+        machineContext +
+        anchor.block +
+        goldContext +
+        followupContext +
+        fitsContext +
+        catalogContext +
+        shopContext +
+        context +
+        transcriptContext +
+        langInstruction;
 
       const { text: rawStreamText, model: mainModel } = await llmFetchStream({
         model: MODEL_ID,
@@ -394,7 +415,7 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
           { role: "system", content: sysPrompt },
           ...messages,
         ],
-      }, llmSignal(), rawMode ? "raw" : "main", (delta) => {
+      }, llmSignal(), "main", (delta) => {
         emit(res, { type: "delta", text: delta });
       });
 
@@ -403,12 +424,11 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
         BASE_URL
       );
 
-      // Stage 4: Optional 2nd-pass QA (opt-in via ENABLE_QA_PASS=1; off by default because
-      // gemini-4-hydrogen-xhigh(low) already reasons inline and deterministic ISO 286 verification runs in 1ms below)
+      // Stage 4: Optional 2nd-pass QA (opt-in via ENABLE_QA_PASS=1)
       let finalAnswer = answer;
       const needsQa = process.env.ENABLE_QA_PASS === "1" && hasImages && answer.length > 400;
 
-      if (needsQa && !rawMode) {
+      if (needsQa) {
         emit(res, { type: "status", stage: "calc", label: getStatusLabel("qa", uiLang) });
         const qaSysPrompt = buildQaSystemPrompt(uiLang);
         try {
@@ -437,7 +457,23 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
 
       const cleaned = stripGcodeBlocks(cleanLaTeX(finalAnswer, BASE_URL));
       const fitSolutions = extractFitSolutions(`${questionText}\n${drawingTranscript}\n${cleaned}`, 4);
-      const analysisPayload = fitSolutions.length ? { fitSolutions } : null;
+      const clampingDossier = extractClampingDossier({
+        text: cleaned,
+        questionText,
+        machine,
+        shopHits,
+        catalogHits,
+        anchorCandidates: anchor.candidates,
+      });
+
+      const analysisPayload =
+        fitSolutions.length || clampingDossier || drawingDimensions.length
+          ? {
+              ...(fitSolutions.length ? { fitSolutions } : {}),
+              ...(clampingDossier ? { clampingDossier } : {}),
+              ...(drawingDimensions.length ? { drawingDimensions } : {}),
+            }
+          : null;
 
       const imagesCited = (cleaned.match(/!\[[^\]]*\]\(([^)]+)\)/g) || []);
       logChatInteraction({
@@ -465,6 +501,8 @@ Keep product names and trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centrote
           message: cleaned,
           conversationId: convId,
           ...(fitSolutions.length ? { fitSolutions } : {}),
+          ...(clampingDossier ? { clampingDossier } : {}),
+          ...(drawingDimensions.length ? { drawingDimensions } : {}),
         },
       });
     } catch (e) {

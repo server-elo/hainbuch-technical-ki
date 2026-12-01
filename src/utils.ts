@@ -1,5 +1,6 @@
 import { getApiBase } from './config';
 import type { SetupSheetData } from './components/SetupSheetModal';
+import type { ClampingDossier } from './types';
 
 /**
  * Resolve product photo URLs reliably across deployments & tunnel rotations:
@@ -197,6 +198,37 @@ export function parseSetupSheetFromMarkdown(text: string): SetupSheetData | null
   };
 }
 
+/**
+ * Prefer backend-verified ClampingDossier JSON when available; fall back to Markdown parsing for legacy chats.
+ */
+export function resolveSetupSheet(
+  text: string,
+  dossier?: ClampingDossier | null
+): SetupSheetData | null {
+  if (dossier && dossier.clamping) {
+    return {
+      title: dossier.title || 'HAINBUCH Spann-Datenblatt',
+      drawingNo: dossier.drawingNo,
+      material: dossier.material,
+      quantity: dossier.quantity,
+      isoFit: dossier.isoFit,
+      setupMode: dossier.setupMode,
+      clamping: {
+        system: dossier.clamping.system || '—',
+        size: dossier.clamping.size,
+        spindle: dossier.clamping.spindle,
+        colletOrJaw: dossier.clamping.colletOrJaw || '—',
+        pressureBar: dossier.clamping.pressureBar || '—',
+        forceKn: dossier.clamping.forceKn || '—',
+        maxRpm: dossier.clamping.maxRpm || '—',
+        runout: dossier.clamping.runout,
+        image: dossier.clamping.image,
+      },
+      bom: (dossier.bom || []).map((b) => ({ ...b })),
+    };
+  }
+  return parseSetupSheetFromMarkdown(text);
+}
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 

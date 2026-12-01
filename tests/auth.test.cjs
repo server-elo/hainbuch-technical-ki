@@ -124,4 +124,18 @@ describe("Auth & history ownership", () => {
     });
     assert.strictEqual(loginAgain.status, 404);
   });
+
+  test("per-IP daily rate quota isolates abusive IP without blocking other visitors", () => {
+    const db = require("../lib/db.cjs");
+    assert.ok(db.ok());
+    for (let i = 0; i < 3; i++) {
+      const q = db.consumeRateQuota({ ipBucket: "ip:bad-actor", ipLimit: 3, globalLimit: 100 });
+      assert.strictEqual(q.allowed, true);
+    }
+    const blocked = db.consumeRateQuota({ ipBucket: "ip:bad-actor", ipLimit: 3, globalLimit: 100 });
+    assert.strictEqual(blocked.allowed, false);
+    assert.strictEqual(blocked.scope, "ip");
+    const otherUser = db.consumeRateQuota({ ipBucket: "ip:good-visitor", ipLimit: 3, globalLimit: 100 });
+    assert.strictEqual(otherUser.allowed, true);
+  });
 });

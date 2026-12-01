@@ -23,7 +23,7 @@ export function stageLabelFor(stage: string, t: (typeof T)[keyof typeof T]): str
 
 function loadDraftMessages(): ChatMessage[] {
   try {
-    const raw = sessionStorage.getItem(DRAFT_KEY);
+    const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return [{ role: 'model', parts: [{ text: '' }] }];
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 1) return parsed;
@@ -34,16 +34,16 @@ function loadDraftMessages(): ChatMessage[] {
 function saveDraftMessages(msgs: ChatMessage[]) {
   try {
     if (msgs.length <= 1) {
-      sessionStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(DRAFT_KEY);
       return;
     }
-    // Strip heavy base64 payloads & transient errors so sessionStorage stays fast & small
+    // Strip heavy base64 payloads & transient errors so localStorage stays compact across reloads
     const compact = msgs.slice(-20).map((m) => ({
       role: m.role,
       parts: m.parts.map((p) => (p.text ? { text: p.text } : null)).filter(Boolean),
       ...(m.analysis ? { analysis: m.analysis } : {}),
     }));
-    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(compact));
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(compact));
   } catch { /* storage quota or private mode */ }
 }
 
@@ -68,7 +68,6 @@ export function useChatStream({
   const [isLoading, setIsLoading] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [pipeline, setPipeline] = useState<PipelineStatus | null>(null);
-  const [showProgress, setShowProgress] = useState(false);
   const [queuedMessages, setQueuedMessages] = useState<{ text: string; file: File | null }[]>([]);
 
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -87,7 +86,6 @@ export function useChatStream({
     setIsLoading(false);
     setStreamingText('');
     setPipeline(null);
-    setShowProgress(false);
   };
 
   const sendChat = async (newMessages: ChatMessage[], machineOverride?: MachineProfile) => {
@@ -112,7 +110,6 @@ export function useChatStream({
           machine: machineOverride || selectedMachine,
           ...(prevAnalysis ? { lastAnalysis: prevAnalysis } : {}),
           conversationId: conversationId || undefined,
-          email: profile.email || undefined,
           country: profile.country || undefined,
           uiLang,
         }),
@@ -121,7 +118,7 @@ export function useChatStream({
 
       if (!response.ok || !response.body) {
         const retryAfter = Number(response.headers.get('Retry-After') || 0);
-        const err: any = new Error(`HTTP ${response.status}`);
+        const err: Error & { status?: number; retryAfterSec?: number } = new Error(`HTTP ${response.status}`);
         err.status = response.status;
         err.retryAfterSec = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined;
         throw err;
@@ -165,43 +162,39 @@ export function useChatStream({
       if (result.conversationId) setConversationId(result.conversationId);
 
       const hasAnalysis =
-        (result.manufacturingAnalysis && typeof result.manufacturingAnalysis === 'object') ||
-        (Array.isArray(result.recommendations) && result.recommendations.length > 0) ||
-        (Array.isArray(result.fitSolutions) && result.fitSolutions.length > 0);
+        (Array.isArray(result.fitSolutions) && result.fitSolutions.length > 0) ||
+        (result.clampingDossier && typeof result.clampingDossier === 'object') ||
+        (Array.isArray(result.drawingDimensions) && result.drawingDimensions.length > 0);
 
       setMessages(prev => [...prev, {
         role: 'model',
         parts: [{ text: result.message }],
         ...(hasAnalysis ? {
           analysis: {
-            manufacturingAnalysis: result.manufacturingAnalysis ?? null,
-            recommendations: Array.isArray(result.recommendations) ? result.recommendations : null,
             fitSolutions: Array.isArray(result.fitSolutions) ? result.fitSolutions : null,
-            costComparison: result.costComparison ?? null,
-            clampingCheck: result.clampingCheck ?? null,
-            ecosystem: Array.isArray(result.ecosystem) ? result.ecosystem : null,
-            salesNudge: result.salesNudge ?? null,
+            clampingDossier: result.clampingDossier ?? null,
+            drawingDimensions: Array.isArray(result.drawingDimensions) ? result.drawingDimensions : null,
           },
         } : {}),
       }]);
-    } catch (error: any) {
-      if (error?.name === 'AbortError' || controller.signal.aborted) {
+    } catch (error: unknown) {
+      const errObj = error as { name?: string; status?: number; message?: string; retryAfterSec?: number } | null;
+      if (errObj?.name === 'AbortError' || controller.signal.aborted) {
         return;
       }
       console.error('Chat API Error:', error);
-      const kind = error?.status === 429 ? 'rate'
-        : (error instanceof TypeError || error?.message === 'Failed to fetch') ? 'offline'
+      const kind = errObj?.status === 429 ? 'rate'
+        : (error instanceof TypeError || errObj?.message === 'Failed to fetch') ? 'offline'
         : 'server';
       setMessages(prev => [...prev, {
         role: 'model',
         parts: [{ text: '' }],
-        error: { kind, retryAfterSec: error?.retryAfterSec },
+        error: { kind, retryAfterSec: errObj?.retryAfterSec },
       }]);
     } finally {
       setIsLoading(false);
       setStreamingText('');
       setPipeline(null);
-      setShowProgress(false);
       abortControllerRef.current = null;
     }
   };
@@ -224,7 +217,7 @@ export function useChatStream({
     const fresh: ChatMessage[] = [{ role: 'model', parts: [{ text: '' }] }];
     messagesRef.current = fresh;
     setMessages(fresh);
-    try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
   };
 
   return {
@@ -234,8 +227,6 @@ export function useChatStream({
     isLoading,
     streamingText,
     pipeline,
-    showProgress,
-    setShowProgress,
     queuedMessages,
     setQueuedMessages,
     lastRequestRef,
