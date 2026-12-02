@@ -1,5 +1,9 @@
 const { test, describe, before, after } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const zlib = require("zlib");
 const http = require("http");
 const WebSocket = require("ws");
 
@@ -16,8 +20,15 @@ const {
   issueVoiceTicket,
   verifyVoiceTicket,
   executeVoiceTool,
+  buildVoiceSystemPrompt,
+  logVoiceSession,
   VOICE_TOOL_DECLARATIONS,
+  LIVE_SESSION_TOOLS,
+  MAX_VOICE_CHAT_CONTEXT_CHARS,
+  MAX_VOICE_DISPATCH_SUMMARY_CHARS,
 } = require("../server/services/voiceLiveService.cjs");
+const { runExport } = require("../scripts/export_training.cjs");
+const { auditVoiceSession } = require("../scripts/daily_review.cjs");
 
 let server;
 let baseUrl;
@@ -130,5 +141,136 @@ describe("Gemini 3.8 Live Speech-to-Speech Voice Proxy & Grounded HAINBUCH Tools
     assert.ok(analysis.toolResult.includes("DETERMINISTISCHER BAUGRÖSSEN"));
     assert.ok(analysis.uiSummary.checks.some((c) => c.id === "thin_wall"));
     assert.ok(analysis.uiSummary.checks.some((c) => c.id === "roi"));
+  });
+
+  test("Smart-Routing prompt, expanded 10k/12k memory limits, and logs/voice.jsonl persistence work cleanly", () => {
+    const prompt = buildVoiceSystemPrompt({ lang: "de", machine: "DMG NLX 2500" });
+    assert.ok(prompt.includes("SMART-ROUTING"), "Prompt must enforce Smart-Routing");
+    assert.ok(prompt.includes("Welche?"), "Prompt must address short 'Welche?' clarifications without re-dispatching");
+    assert.ok(prompt.includes("Wiederholen Sie niemals zweimal 'Sehr gerne'"), "Prompt must ban repetitive 'Sehr gerne'");
+    assert.strictEqual(LIVE_SESSION_TOOLS.length, 2);
+    assert.ok(MAX_VOICE_CHAT_CONTEXT_CHARS >= 10000);
+    assert.ok(MAX_VOICE_DISPATCH_SUMMARY_CHARS >= 12000);
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hb-voice-log-"));
+    const prevPath = process.env.VOICE_LOG_PATH;
+    try {
+      const logFile = path.join(tmpDir, "logs", "voice.jsonl");
+      process.env.VOICE_LOG_PATH = logFile;
+      const ok = logVoiceSession({
+        type: "voice_session",
+        sessionId: "v-test01",
+        startedAt: "2026-12-02T21:18:00.000Z",
+        durationMs: 12300,
+        turns: [
+          { role: "user", text: "Welche?" },
+          { role: "model", text: "MANOK plus Größe 65 und HYDROK Größe 65." },
+        ],
+        dispatches: [],
+      });
+      assert.strictEqual(ok, true);
+      assert.ok(fs.existsSync(logFile));
+      const parsed = JSON.parse(fs.readFileSync(logFile, "utf8").trim());
+      assert.strictEqual(parsed.sessionId, "v-test01");
+      assert.strictEqual(parsed.turns.length, 2);
+      assert.ok(parsed.recordedAt);
+    } finally {
+      if (prevPath === undefined) delete process.env.VOICE_LOG_PATH;
+      else process.env.VOICE_LOG_PATH = prevPath;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test("export_training merges live + gzipped chat & voice archives and daily_review audits voice quality issues", async () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "hb-train-export-"));
+    try {
+      const logsDir = path.join(tmpRoot, "logs");
+      fs.mkdirSync(logsDir, { recursive: true });
+
+      const chat1 = {
+        requestId: "hb-1",
+        question: "Welle Ø 52 h6",
+        response: "TOPlus Gr. 52 ![foto](https://abc-xyz.trycloudflare.com/hero-img/hero_28.jpg)",
+        recordedAt: "2026-12-01T10:00:00.000Z",
+        stage: "success",
+      };
+      const chat2 = {
+        requestId: "hb-2",
+        question: "Lagerbock 30x30 Bohrung 20 H7",
+        response: "MANOK plus Gr. 65",
+        recordedAt: "2026-12-02T21:18:21.000Z",
+        stage: "success",
+      };
+      // Put chat1 in a compressed archive AND duplicate it in chats.jsonl to verify deduplication
+      fs.writeFileSync(
+        path.join(logsDir, "chats-2026-12-01.jsonl.gz"),
+        zlib.gzipSync(Buffer.from(JSON.stringify(chat1) + "\n", "utf8"))
+      );
+      fs.writeFileSync(
+        path.join(logsDir, "chats.jsonl"),
+        JSON.stringify(chat1) + "\n" + JSON.stringify(chat2) + "\n"
+      );
+
+      const voice1 = {
+        type: "voice_session",
+        sessionId: "v-arch-1",
+        startedAt: "2026-12-01T12:00:00.000Z",
+        durationMs: 25000,
+        model: "gemini-3.8-live",
+        voice: "Kore",
+        lang: "de",
+        turns: [
+          { role: "user", text: "Welche?" },
+          { role: "model", text: "Im Chat oben sind es MANOK plus Größe 65 und HYDROK Größe 65." },
+        ],
+        dispatches: [],
+      };
+      const voice2 = {
+        type: "voice_session",
+        sessionId: "v-live-2",
+        startedAt: "2026-12-02T21:19:00.000Z",
+        durationMs: 42000,
+        model: "gemini-3.8-live",
+        voice: "Kore",
+        lang: "de",
+        interruptedCount: 3,
+        turns: [
+          { role: "model", text: "Sehr gerne, ich schaue nach." },
+          { role: "model", text: "Sehr gerne, ich prüfe nochmal." },
+        ],
+        dispatches: [{ prompt: "Bestätigung der Hörbereitschaft", ok: true, replyChars: 100, durationMs: 2000 }],
+      };
+      fs.writeFileSync(
+        path.join(logsDir, "voice-2026-12-01.jsonl.gz"),
+        zlib.gzipSync(Buffer.from(JSON.stringify(voice1) + "\n", "utf8"))
+      );
+      fs.writeFileSync(path.join(logsDir, "voice.jsonl"), JSON.stringify(voice2) + "\n");
+
+      const res = await runExport({
+        rootDir: tmpRoot,
+        since: "2026-01-01",
+        baseUrl: "",
+        useDirectDbFallback: false,
+      });
+      assert.strictEqual(res.nChat, 2, "Should deduplicate archived + live chats");
+      assert.strictEqual(res.nVoice, 2, "Should include archived + live voice sessions");
+      const exported = fs
+        .readFileSync(res.dest, "utf8")
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l));
+      const chatRec = exported.find((r) => r.type === "chat" && r.question.includes("52"));
+      assert.ok(chatRec.response.includes("__BACKEND__/hero-img/hero_28.jpg"), "Should sanitize volatile tunnel host");
+      assert.ok(exported.some((r) => r.type === "voice_session" && r.turns.length === 2));
+
+      // Verify daily_review voice quality auditor
+      assert.strictEqual(auditVoiceSession(voice1).length, 0);
+      const badIssues = auditVoiceSession(voice2);
+      assert.ok(badIssues.some((x) => x.includes("Sehr gerne")), "Should flag repetitive 'Sehr gerne'");
+      assert.ok(badIssues.some((x) => x.includes("Unnötiger Chat-Dispatch")), "Should flag trivial dispatch");
+      assert.ok(badIssues.some((x) => x.includes("Unterbrechungen")), "Should flag high barge-in count");
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
   });
 });

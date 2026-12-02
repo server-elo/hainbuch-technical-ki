@@ -70,6 +70,7 @@ function hardenStoragePermissions({ rootDir = ROOT_DIR, dbPath = null } = {}) {
     resolvedDb + "-shm",
     path.join(logsDir, "chats.jsonl"),
     path.join(logsDir, "chats.jsonl.bak"),
+    path.join(logsDir, "voice.jsonl"),
     path.join(logsDir, "lite-server.log"),
   ];
   for (const f of secretFiles) {
@@ -105,9 +106,11 @@ function getStorageHealth({
   const dataDir = path.join(rootDir, "data");
   const backupsDir = path.join(dataDir, "backups");
   const logsDir = path.join(rootDir, "logs");
+  const dailyDir = path.join(logsDir, "daily");
   const catalogDir = path.join(rootDir, "catalog");
   const cacheDir = path.join(rootDir, ".cache");
   const chatsPath = path.join(logsDir, "chats.jsonl");
+  const voicePath = path.join(logsDir, "voice.jsonl");
 
   const dataBytes = dirBytes(dataDir);
   const backupsBytes = dirBytes(backupsDir);
@@ -120,6 +123,24 @@ function getStorageHealth({
     } catch {
       return 0;
     }
+  })();
+  const voiceLogBytes = (() => {
+    try {
+      return fs.existsSync(voicePath) ? fs.statSync(voicePath).size : 0;
+    } catch {
+      return 0;
+    }
+  })();
+  const archivedLogsCount = (() => {
+    let count = 0;
+    for (const dir of [logsDir, dailyDir]) {
+      try {
+        if (fs.existsSync(dir)) {
+          count += fs.readdirSync(dir).filter((f) => /\.jsonl\.gz$/i.test(f)).length;
+        }
+      } catch {}
+    }
+    return count;
   })();
 
   let diskFreeBytes = null;
@@ -193,6 +214,8 @@ function getStorageHealth({
       catalogBytes,
       cacheBytes,
       chatsLogBytes,
+      voiceLogBytes,
+      archivedLogsCount,
     },
     disk: {
       freeBytes: diskFreeBytes,

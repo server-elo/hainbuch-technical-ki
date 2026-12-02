@@ -386,7 +386,7 @@ export default function VoiceLiveModal({
                     type: 'chat_dispatch_result',
                     callId: msg.callId,
                     ok: Boolean(reply),
-                    summary: (reply || '').slice(0, 3200),
+                    summary: (reply || '').slice(0, 11500),
                   })
                 );
               }
