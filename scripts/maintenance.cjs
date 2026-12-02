@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// HAINBUCH storage maintenance:
-// 1) DB retention pruning (expired sessions, soft-deleted chats >30d, old rate rows)
+// HAINBUCH storage maintenance (Zero-Data-Loss Long-Term Archiving):
+// 1) DB hygiene pruning (expired sessions, soft-deleted chats >30d, old rate rows)
 // 2) Atomic VACUUM INTO backup -> quick_check -> gzip (.db.gz, keep 14) -> optional BACKUP_MIRROR_DIR SHA-256 mirror
 // 3) WAL checkpoint (TRUNCATE with PASSIVE fallback)
-// 4) Gzip rotated chats.jsonl (>= 5MB, keep 7) & >7d daily JSONL logs (keep 30d; reports/candidates kept)
+// 4) Gzip-archive rotated chats.jsonl & voice.jsonl (>= 5MB) and >7d daily JSONL logs — NEVER delete archived chat/voice data!
 // 5) Copy-truncate cap (5MB) on lite-server.log & /tmp/hainbuch-maintenance.log (chats.jsonl.bak untouched)
 // 6) Archive legacy root feedback.jsonl into data/backups/legacy-feedback.jsonl.gz
 // 7) Harden owner-only filesystem permissions (0700/0600) + report storage & disk health warnings
@@ -23,14 +23,13 @@ const DB = process.env.APP_DB_PATH || path.join(DATA, "app.db");
 const MIRROR_DIR = (process.env.BACKUP_MIRROR_DIR || "").trim();
 
 const CHATS = path.join(LOGS, "chats.jsonl");
+const VOICE_LOG = path.join(LOGS, "voice.jsonl");
 const LEGACY_FEEDBACK = path.join(ROOT, "feedback.jsonl");
-const CHATS_MAX_BYTES = 5 * 1024 * 1024;
+const JSONL_ROTATE_MAX_BYTES = 5 * 1024 * 1024;
 const SERVER_LOG_MAX_BYTES = 5 * 1024 * 1024;
 const SERVER_LOG_TAIL_BYTES = 1 * 1024 * 1024;
-const KEEP_ROTATED_CHATS = 7;
 const KEEP_BACKUPS = 14;
 const DAILY_COMPRESS_DAYS = 7;
-const DAILY_KEEP_DAYS = 30;
 const SOFT_DELETE_RETENTION_DAYS = Number(process.env.SOFT_DELETE_RETENTION_DAYS || 30);
 
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
@@ -138,53 +137,64 @@ function backupDb() {
   }
 }
 
-function rotateChats() {
-  if (!fs.existsSync(CHATS)) return "no chats.jsonl, skipped";
-  const size = fs.statSync(CHATS).size;
-  if (size < CHATS_MAX_BYTES) return `chats.jsonl ${mb(size)} < 5MB, kept`;
-  const destGz = path.join(LOGS, `chats-${stamp()}.jsonl.gz`);
+function rotateJsonlLog(filePath, prefix) {
+  const base = path.basename(filePath);
+  if (!fs.existsSync(filePath)) return `no ${base}, skipped`;
+  const size = fs.statSync(filePath).size;
+  if (size < JSONL_ROTATE_MAX_BYTES) return `${base} ${mb(size)} < 5MB, kept`;
+  const destGz = path.join(LOGS, `${prefix}-${stamp()}.jsonl.gz`);
   if (!DRY) {
-    const gzBuf = zlib.gzipSync(fs.readFileSync(CHATS), { level: 9 });
+    const raw = fs.readFileSync(filePath);
+    const gzBuf = zlib.gzipSync(raw, { level: 9 });
     fs.writeFileSync(destGz, gzBuf, { mode: 0o600 });
-    fs.truncateSync(CHATS, 0);
+    // Verify gzip integrity before truncating live file
+    if (sha256(zlib.gunzipSync(fs.readFileSync(destGz))) !== sha256(raw)) {
+      fs.rmSync(destGz, { force: true });
+      throw new Error(`${base} archive verification failed`);
+    }
+    fs.truncateSync(filePath, 0);
   }
-  const rotated = fs.readdirSync(LOGS).filter((f) => /^chats-.*\.jsonl(\.gz)?$/.test(f)).sort();
-  while (rotated.length > KEEP_ROTATED_CHATS) rm(path.join(LOGS, rotated.shift()));
-  return `rotated & gzipped ${mb(size)} -> ${path.basename(destGz)} (kept ${rotated.length})`;
+  const archivedCount = fs.readdirSync(LOGS).filter((f) => new RegExp(`^${prefix}-.*\\.jsonl(\\.gz)?$`).test(f)).length;
+  return `archived ${base} ${mb(size)} -> ${path.basename(destGz)} (${archivedCount} total archives, zero deletion)`;
 }
 
-function compressAndPruneDaily() {
+function rotateChats() {
+  return [
+    rotateJsonlLog(CHATS, "chats"),
+    rotateJsonlLog(VOICE_LOG, "voice"),
+  ].join(" | ");
+}
+
+function compressDailyLogs() {
   if (!fs.existsSync(DAILY)) return "no daily dir, skipped";
   const now = Date.now();
   const compressCutoff = now - DAILY_COMPRESS_DAYS * 86400000;
-  const pruneCutoff = now - DAILY_KEEP_DAYS * 86400000;
   let compressed = 0;
-  let pruned = 0;
+  let totalArchives = 0;
 
   for (const f of fs.readdirSync(DAILY)) {
     const full = path.join(DAILY, f);
     if (/^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)) {
       const mtime = fs.statSync(full).mtimeMs;
-      if (mtime < pruneCutoff) {
-        rm(full);
-        pruned++;
-      } else if (mtime < compressCutoff) {
+      if (mtime < compressCutoff) {
         if (!DRY) {
+          const raw = fs.readFileSync(full);
           const gzPath = full + ".gz";
-          fs.writeFileSync(gzPath, zlib.gzipSync(fs.readFileSync(full), { level: 9 }), { mode: 0o600 });
+          fs.writeFileSync(gzPath, zlib.gzipSync(raw, { level: 9 }), { mode: 0o600 });
+          if (sha256(zlib.gunzipSync(fs.readFileSync(gzPath))) !== sha256(raw)) {
+            fs.rmSync(gzPath, { force: true });
+            throw new Error(`daily archive verification failed for ${f}`);
+          }
           fs.rmSync(full, { force: true });
         }
         compressed++;
+        totalArchives++;
       }
     } else if (/^\d{4}-\d{2}-\d{2}\.jsonl\.gz$/.test(f)) {
-      const mtime = fs.statSync(full).mtimeMs;
-      if (mtime < pruneCutoff) {
-        rm(full);
-        pruned++;
-      }
+      totalArchives++;
     }
   }
-  return `compressed ${compressed} daily logs (> ${DAILY_COMPRESS_DAYS}d), pruned ${pruned} (> ${DAILY_KEEP_DAYS}d; reports & candidates kept)`;
+  return `compressed ${compressed} daily logs (> ${DAILY_COMPRESS_DAYS}d), ${totalArchives} total gzip archives kept forever`;
 }
 
 function capServiceLogs() {
@@ -239,7 +249,7 @@ log("retention:", runDbRetention());
 log("backup:", backupDb());
 log("checkpoint:", checkpointWal());
 log("rotate:", rotateChats());
-log("daily:", compressAndPruneDaily());
+log("daily:", compressDailyLogs());
 log("service-logs:", capServiceLogs());
 log("legacy:", archiveLegacyFeedback());
 if (!DRY) {

@@ -15,21 +15,74 @@
 
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 const { LLM_URL, MODEL_FALLBACK, MODEL_ID: CFG_MODEL_ID } = require('../server/config.cjs');
 const { VERIFIED_MATNRS } = require('../server/services/postVerifier.cjs');
 let verifyFitNumbers = null;
 try { verifyFitNumbers = require('../lib/fits.cjs').verifyFitNumbers; } catch {}
 
-const LOGS_DIR = path.join(__dirname, '..', 'logs', 'daily');
+const ROOT_LOGS_DIR = path.join(__dirname, '..', 'logs');
+const LOGS_DIR = path.join(ROOT_LOGS_DIR, 'daily');
 const AUDIT_MODEL = process.env.REVIEW_MODEL_ID || MODEL_FALLBACK || CFG_MODEL_ID;
 
 const args = process.argv.slice(2);
 const TARGET_DATE = args.find((a) => !a.startsWith('--')) || new Date().toISOString().slice(0, 10);
 const NO_LLM = args.includes('--no-llm');
 const DAILY_LOG = path.join(LOGS_DIR, `${TARGET_DATE}.jsonl`);
+const DAILY_LOG_GZ = path.join(LOGS_DIR, `${TARGET_DATE}.jsonl.gz`);
 const REPORT_FILE = path.join(LOGS_DIR, `${TARGET_DATE}-report.md`);
 const CANDIDATES_FILE = path.join(LOGS_DIR, `${TARGET_DATE}-candidates.json`);
+
+function readJsonlFile(filePath) {
+  if (!fs.existsSync(filePath)) return [];
+  const text = filePath.endsWith('.gz')
+    ? zlib.gunzipSync(fs.readFileSync(filePath)).toString('utf8')
+    : fs.readFileSync(filePath, 'utf8');
+  return text.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+}
+
+function loadVoiceSessionsForDate(dateStr) {
+  if (!fs.existsSync(ROOT_LOGS_DIR)) return [];
+  const files = fs.readdirSync(ROOT_LOGS_DIR)
+    .filter((f) => f === 'voice.jsonl' || /^voice-.*\.jsonl(\.gz)?$/.test(f))
+    .sort();
+  const seen = new Set();
+  const sessions = [];
+  for (const f of files) {
+    for (const s of readJsonlFile(path.join(ROOT_LOGS_DIR, f))) {
+      const day = String(s.startedAt || s.recordedAt || '').slice(0, 10);
+      if (day !== dateStr) continue;
+      const key = s.sessionId || `${s.startedAt}:${s.durationMs}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      sessions.push(s);
+    }
+  }
+  return sessions;
+}
+
+function auditVoiceSession(s) {
+  const issues = [];
+  const modelTurns = (s.turns || []).filter((t) => t && t.role === 'model');
+  const sehrGerneCount = modelTurns.filter((t) => /\bsehr\s+gerne\b/i.test(t.text || '')).length;
+  if (sehrGerneCount >= 2) {
+    issues.push(`Wiederholte Floskel ("Sehr gerne" ${sehrGerneCount}× in einer Sitzung)`);
+  }
+  for (const d of (s.dispatches || [])) {
+    if (!d.ok) issues.push(`Fehlgeschlagener Chat-Dispatch ("${String(d.prompt || '').slice(0, 60)}")`);
+    if (/hörbereitschaft|hörst du mich|^welche\??$|^hallo\??$/i.test(String(d.prompt || '').trim())) {
+      issues.push(`Unnötiger Chat-Dispatch bei kurzer Rückfrage ("${String(d.prompt || '').slice(0, 60)}")`);
+    }
+  }
+  if (Number(s.interruptedCount || 0) >= 3) {
+    issues.push(`Viele Unterbrechungen (${s.interruptedCount}× Barge-in)`);
+  }
+  if (s.error) {
+    issues.push(`Sitzungsfehler: ${s.error}`);
+  }
+  return issues;
+}
 
 const AUDIT_RULES = [
   {
@@ -171,16 +224,18 @@ async function llmAudit(question, response, timeoutMs = 30000) {
 async function main() {
   console.log(`[Daily Review] Starting audit for date: ${TARGET_DATE} (model: ${AUDIT_MODEL})`);
 
-  if (!fs.existsSync(DAILY_LOG)) {
-    console.log(`[Daily Review] No chat logs found for ${TARGET_DATE} (${DAILY_LOG}).`);
+  const chatSource = fs.existsSync(DAILY_LOG) ? DAILY_LOG : (fs.existsSync(DAILY_LOG_GZ) ? DAILY_LOG_GZ : null);
+  const voiceSessions = loadVoiceSessionsForDate(TARGET_DATE);
+
+  if (!chatSource && voiceSessions.length === 0) {
+    console.log(`[Daily Review] No chat or voice logs found for ${TARGET_DATE}.`);
     fs.mkdirSync(LOGS_DIR, { recursive: true });
-    fs.writeFileSync(REPORT_FILE, `# HAINBUCH Daily Quality Report - ${TARGET_DATE}\n\nKeine Chat-Aufzeichnungen für diesen Tag vorhanden.\n`, 'utf8');
+    fs.writeFileSync(REPORT_FILE, `# HAINBUCH Daily Quality Report - ${TARGET_DATE}\n\nKeine Chat- oder Sprach-Aufzeichnungen für diesen Tag vorhanden.\n`, 'utf8');
     process.exit(0);
   }
 
-  const lines = fs.readFileSync(DAILY_LOG, 'utf8').trim().split('\n').filter(Boolean);
-  const records = lines.map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
-  console.log(`[Daily Review] Found ${records.length} interactions.`);
+  const records = chatSource ? readJsonlFile(chatSource) : [];
+  console.log(`[Daily Review] Found ${records.length} chat interactions and ${voiceSessions.length} voice sessions.`);
 
   let totalAudited = 0;
   let cleanCount = 0;
@@ -324,8 +379,34 @@ async function main() {
     }
   }
 
+  const auditedVoice = voiceSessions.map((s) => ({ session: s, issues: auditVoiceSession(s) }));
+  const flaggedVoice = auditedVoice.filter((v) => v.issues.length > 0);
+  if (voiceSessions.length > 0) {
+    md += `\n---\n\n## 🎙️ Live-Voice Qualitäts-Check\n`;
+    md += `- **Erfasste Sprachsitzungen:** ${voiceSessions.length}\n`;
+    md += `- **Auffällige Sprachsitzungen:** ${flaggedVoice.length}\n\n`;
+    if (flaggedVoice.length === 0) {
+      md += `> Alle Sprachsitzungen liefen sauber (keine Floskel-Schleifen, keine unnötigen Dispatches, keine Fehler).\n\n`;
+    } else {
+      for (const { session, issues } of flaggedVoice) {
+        md += `### 🎙️ Sitzung ${session.sessionId || '—'} (${session.startedAt || ''}, ${Math.round((session.durationMs || 0) / 1000)}s)\n`;
+        for (const iss of issues) md += `- ${iss}\n`;
+        md += '\n';
+      }
+    }
+  }
+
+  fs.mkdirSync(LOGS_DIR, { recursive: true });
   fs.writeFileSync(REPORT_FILE, md, 'utf8');
-  console.log(`[Daily Review] Report generated at: ${REPORT_FILE} (score ${score}%, clean ${cleanCount}/${totalAudited})`);
+  console.log(`[Daily Review] Report generated at: ${REPORT_FILE} (score ${score}%, clean ${cleanCount}/${totalAudited}, voice ${voiceSessions.length})`);
 }
 
-main().catch((e) => { console.error('[Daily Review] fatal:', e); process.exit(1); });
+if (require.main === module) {
+  main().catch((e) => { console.error('[Daily Review] fatal:', e); process.exit(1); });
+}
+
+module.exports = {
+  readJsonlFile,
+  loadVoiceSessionsForDate,
+  auditVoiceSession,
+};

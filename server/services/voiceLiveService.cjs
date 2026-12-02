@@ -5,15 +5,18 @@
 // - Live function calling bound ONLY to local HAINBUCH KB (110), Catalog (214), Shop (4,703),
 //   deterministic Physics/Sizing/ROI engine, and ISO 286 Fits calculator.
 const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
 const { WebSocketServer } = require("ws");
 const {
+  ROOT_DIR,
   APP_KEY,
   GEMINI_API_KEY,
   VOICE_MODEL,
   VOICE_FALLBACK_MODEL,
 } = require("../config.cjs");
 const { sendJson, sendError, requireAppKey } = require("../utils/http.cjs");
-const { clientIp } = require("../middleware/rateLimiter.cjs");
+const { clientIp, hashIp } = require("../middleware/rateLimiter.cjs");
 const {
   buildKbContextHybrid,
   retrieveShop,
@@ -33,8 +36,29 @@ const VOICE_TICKET_TTL_SEC = 10 * 60;
 const MAX_SESSION_MS = 15 * 60 * 1000;
 const MAX_SESSIONS_PER_HOUR_IP = 30;
 const SESSION_WINDOW_MS = 60 * 60 * 1000;
+const MAX_VOICE_CHAT_CONTEXT_CHARS = 10_000;
+const MAX_VOICE_DISPATCH_SUMMARY_CHARS = 12_000;
 
 const sessionHitsByIp = new Map();
+
+function getVoiceLogPath() {
+  return (process.env.VOICE_LOG_PATH || "").trim() || path.join(ROOT_DIR, "logs", "voice.jsonl");
+}
+
+function logVoiceSession(record) {
+  try {
+    const target = getVoiceLogPath();
+    fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
+    const entry = {
+      ...record,
+      recordedAt: new Date().toISOString(),
+    };
+    fs.appendFileSync(target, JSON.stringify(entry) + "\n", { encoding: "utf8", mode: 0o600 });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function getVoiceConfig() {
   const apiKey = (process.env.GEMINI_API_KEY || GEMINI_API_KEY || "").trim();
@@ -149,7 +173,7 @@ const VOICE_TOOL_DECLARATIONS = [
   {
     name: "create_full_advisor_plan",
     description:
-      "Sendet eine vollständige Bauteil- oder Spannmittel-Anfrage direkt an den HAINBUCH-Haupt-Chat, damit dort die komplette Auslegung mit Produktfotos, ISO-286-Diagrammen, geprüfter Stückliste (BOM) und druckbarem Rüstblatt erstellt wird, und liefert die fertige Auslegung zum kurzen menschlichen Zusammenfassen zurück. Nutze dieses Tool immer, wenn der Kunde ein konkretes Werkstück oder Spannkonzept anfragt oder sagt 'schick das in den Chat', 'mach mir das fertig', 'Rüstblatt' oder 'Stückliste'.",
+      "Sendet eine echte neue Fach-, Produkt-, Passungs- oder Werkstück-Anfrage direkt in den laufenden HAINBUCH-Haupt-Chat, damit dort die komplette Auslegung mit Produktfotos, ISO-286-Diagrammen, geprüfter Stückliste (BOM) und druckbarem Rüstblatt erstellt wird, und liefert die vollständige Chat-Antwort zurück. WICHTIG: NICHT aufrufen für kurze Gesprächs-Rückfragen oder Bestätigungen wie 'Hörst du mich?', 'Hallo?', 'Welche?', 'Welche genau?', 'Nochmal?' oder Detailfragen zu Fakten, die bereits in der letzten Chat-Antwort stehen — diese direkt in 1–2 Sätzen beantworten!",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -341,7 +365,6 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
 }
 
 function buildVoiceSystemPrompt({ lang = "de", machine = "" }) {
-  const counts = getCounts();
   const langInstruction =
     lang === "en"
       ? "Speak warm, natural, authoritative business English like a real senior application engineer at their workstation."
@@ -368,12 +391,14 @@ function buildVoiceSystemPrompt({ lang = "de", machine = "" }) {
     "",
     "STRIKTE ABLAUFREGELN (GENAU EINHALTEN):",
     "1. STILL STARTEN: Bleiben Sie beim Start der Verbindung still und warten Sie, bis der Nutzer zuerst spricht — keine ungefragte Begrüßung vorab.",
-    "2. JEDE FRAGE DIREKT IN DEN NORMALEN CHAT: Sobald der Nutzer irgendeine Frage, Aufgabe, Produktanfrage, Passung, Bauteilbeschreibung oder Folgefrage spricht (alles außer einer reinen Verabschiedung), rufen Sie OHNE Vorab-Rückfrage IMMER sofort create_full_advisor_plan(prompt) auf! Übergeben Sie die vollständige Frage des Nutzers sauber formuliert als prompt, damit sie direkt in seinem normalen Chat erscheint und dort von der vollen HAINBUCH-KI (mit allen Katalog-, Shop-, Physik-, ROI- & ISO-286-Daten, Fotos und Rüstblatt) beantwortet wird.",
-    "3. MENSCHLICHES ÜBERBRÜCKEN: Sagen Sie unmittelbar vor dem Aufruf von create_full_advisor_plan einen ganz kurzen, natürlichen, menschlichen Satz wie ein Kollege am Computer – z. B.: 'Einen kurzen Moment, ich schaue das gerade im System für Sie nach.' oder 'Sehr gerne, ich gebe das kurz für Sie in den Chat ein.'",
-    "4. KNACKIGE 2–3-SATZ-ZUSAMMENFASSUNG: Sobald create_full_advisor_plan die fertige Chat-Antwort zurückliefert, lesen Sie NIEMALS Tabellen, Listen oder Markdown vor! Fassen Sie die wichtigsten Ergebnisse in genau 2 bis 3 klaren, natürlichen, menschlichen Sätzen zusammen (Hauptempfehlung, wichtigste verifizierte Zahlen aus der Chat-Antwort, Rüstzeitvorteil) und erwähnen Sie kurz, dass alle Details oben im Chat bereitstehen.",
-    "5. NUR EINGEGEBENE HAINBUCH-DATEN — NULL HALLUZINATIONEN: Verwenden Sie ausschließlich Fakten, Materialnummern (100xxxxx), Spannkräfte, Drehzahlen, Passungen und Preise, die aus der Chat-Antwort stammen. Steht ein Wert nicht darin, sagen Sie ehrlich, dass er in den hinterlegten HAINBUCH-Daten aktuell nicht enthalten ist.",
+    "2. SMART-ROUTING (ECHTE NEUE FRAGEN IN DEN CHAT — KURZE RÜCKFRAGEN SOFORT BEANTWORTEN):",
+    "   a) ECHTE NEUE FACHANFRAGE: Sobald der Nutzer ein konkretes Werkstück, Bauteil, Maß, Produkt, eine Passung, Drehzahl, Stückzahl oder eine neue Auslegung anfragt (die noch nicht im Chat steht), rufen Sie sofort create_full_advisor_plan(prompt) auf! Formulieren Sie die Aufgabe präzise, damit die komplette HAINBUCH-Auslegung (Katalog, Shop-Mat.-Nr., Physik, ROI, Fotos, Rüstblatt) direkt oben im normalen Chat erscheint.",
+    "   b) KURZE RÜCKFRAGEN & GESPRÄCHSKLÄRUNGEN (KEIN TOOL-AUFRUF!): Wenn der Nutzer nur kurz nachhakt oder etwas prüft, das BEREITS in der letzten Chat-Antwort steht (z. B. 'Welche?', 'Welche genau?', 'Welche Größe?', 'Welche Artikelnummer?', 'Wie viel Kilonewton?', 'Nochmal bitte?', 'Hörst du mich?', 'Hallo?'), rufen Sie NICHT create_full_advisor_plan auf! Antworten Sie SOFORT in 1 bis 2 klaren, konkreten Sätzen direkt aus den bereits vorliegenden Chat-Daten (z. B. nennen Sie exakt die beiden empfohlenen Systeme bzw. Materialnummern aus dem Chat und fragen kurz, welches Detail gewünscht ist). Bei 'Hörst du mich?' oder 'Hallo?' einfach kurz und natürlich bestätigen: 'Ja, ich höre Sie klar und deutlich — worum geht es?'",
+    "3. NATÜRLICHER KOLLEGE — KEINE 'SEHR GERNE'-SCHLEIFE: Verwenden Sie vor create_full_advisor_plan ganz kurze, abwechslungsreiche Übergänge wie ein echter Ingenieurs-Kollege am Rechner (z. B. 'Einen Moment, ich trage das kurz ein.', 'Sekunde, ich schaue direkt im System nach.', 'Ich lasse das kurz oben im Chat durchrechnen.'). VERBOTEN: Wiederholen Sie niemals zweimal 'Sehr gerne' und starten Sie nicht mit eintönigen Callcenter-Floskeln!",
+    "4. KNACKIGE 2–3-SATZ-ZUSAMMENFASSUNG + VOLLES GEDÄCHTNIS: Sobald create_full_advisor_plan die komplette Chat-Antwort zurückliefert, lesen Sie NIEMALS Tabellen, Listen oder Markdown vor! Fassen Sie die wichtigsten Ergebnisse in 2 bis 3 klaren, natürlichen Sätzen zusammen (konkrete Produktnamen, Baugröße, wichtigste Kennzahlen, Rüstzeitvorteil) und erwähnen Sie kurz, dass die komplette Übersicht oben im Chat steht. Merken Sie sich alle Materialnummern, Spannkräfte und Varianten aus der Antwort, um Rückfragen wie 'Welche?' sofort präzise zu beantworten.",
+    "5. NUR EINGEGEBENE HAINBUCH-DATEN — NULL HALLUZINATIONEN: Verwenden Sie ausschließlich Fakten, Materialnummern (100xxxxx), Spannkräfte, Drehzahlen, Passungen und Preise aus der Chat-Antwort. Steht ein Wert nicht darin und braucht eine neue Abfrage, schicken Sie die gezielte Nachfrage an create_full_advisor_plan oder sagen Sie ehrlich, dass der Wert aktuell nicht hinterlegt ist.",
     "6. KEINE MARKDOWN-SYMBOLE: Sprechen Sie niemals Sternchen, Hashtags, Klammern oder URLs aus. Einheiten sauber aussprechen (Kilonewton, Millimeter, Mikrometer, Umdrehungen pro Minute).",
-    "7. AUTOMATISCHES AUFLEGEN: Sobald der Nutzer klar signalisiert, dass das Gespräch beendet ist ('Danke, tschüss', 'Das war alles', 'Alles klar, danke', 'Auf Wiederhören', 'Fertig', 'Bye'), verabschieden Sie sich kurz, warm und professionell in einem Satz (z. B. 'Sehr gerne – viel Erfolg bei der Fertigung und auf Wiederhören!') und rufen Sie sofort end_voice_call auf.",
+    "7. AUTOMATISCHES AUFLEGEN: Sobald der Nutzer klar signalisiert, dass das Gespräch beendet ist ('Danke, tschüss', 'Das war alles', 'Alles klar, danke', 'Auf Wiederhören', 'Fertig', 'Bye'), verabschieden Sie sich kurz, warm und professionell in einem Satz (z. B. 'Viel Erfolg bei der Fertigung und auf Wiederhören!') und rufen Sie sofort end_voice_call auf.",
     machineLine,
   ]
     .filter(Boolean)
@@ -465,12 +490,43 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
     });
   });
 
-  wss.on("connection", (clientWs, _req, urlObj) => {
+  wss.on("connection", (clientWs, req, urlObj) => {
     const { apiKey, model: primaryModel, fallbackModel } = getVoiceConfig();
     const lang = (urlObj.searchParams.get("lang") || "de").slice(0, 8);
     const reqVoice = (urlObj.searchParams.get("voice") || DEFAULT_VOICE).trim();
     const voiceName = ALLOWED_VOICES.has(reqVoice) ? reqVoice : DEFAULT_VOICE;
     const machine = (urlObj.searchParams.get("machine") || "").slice(0, 120);
+
+    const sessionId = "v-" + crypto.randomBytes(6).toString("hex");
+    const startedMs = Date.now();
+    const startedAt = new Date(startedMs).toISOString();
+    const ipHash = hashIp(clientIp(req));
+    const country = String((req && req.headers && req.headers["cf-ipcountry"]) || "").slice(0, 4);
+    const sessionTurns = [];
+    const sessionDispatches = [];
+    let interruptedCount = 0;
+    let hangupReason = null;
+    let closeCode = null;
+    let sessionError = null;
+    let hadChatContext = false;
+    let breakNextTurn = false;
+
+    const appendTurnChunk = (role, text) => {
+      const chunk = String(text || "");
+      if (!chunk) return;
+      const last = sessionTurns[sessionTurns.length - 1];
+      if (last && last.role === role && !breakNextTurn && last.text.length < 4000) {
+        last.text += chunk;
+      } else {
+        if (sessionTurns.length >= 200) return;
+        sessionTurns.push({
+          ts: new Date().toISOString(),
+          role,
+          text: chunk.trimStart(),
+        });
+        breakNextTurn = false;
+      }
+    };
 
     let upstreamWs = null;
     let activeModel = primaryModel;
@@ -490,10 +546,39 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
       pendingDispatches.clear();
       try { if (upstreamWs && upstreamWs.readyState <= 1) upstreamWs.close(); } catch {}
       try { if (clientWs && clientWs.readyState <= 1) clientWs.close(); } catch {}
+
+      if (setupDone || sessionTurns.length > 0 || sessionDispatches.length > 0 || sessionError) {
+        const cleanedTurns = sessionTurns
+          .map((t) => ({ ts: t.ts, role: t.role, text: t.text.trim() }))
+          .filter((t) => t.text.length > 0);
+        logVoiceSession({
+          type: "voice_session",
+          sessionId,
+          startedAt,
+          endedAt: new Date().toISOString(),
+          durationMs: Math.max(0, Date.now() - startedMs),
+          model: activeModel.replace(/^models\//, ""),
+          voice: voiceName,
+          lang,
+          machine,
+          country,
+          ipHash,
+          hadChatContext,
+          turnCount: cleanedTurns.length,
+          dispatchCount: sessionDispatches.length,
+          interruptedCount,
+          hangupReason,
+          closeCode,
+          error: sessionError,
+          turns: cleanedTurns,
+          dispatches: sessionDispatches,
+        });
+      }
     };
 
     const sessionTimer = setTimeout(() => {
-      sendClientJson(clientWs, { type: "error", error: "Session limit reached (15 min)." });
+      sessionError = "Session limit reached (15 min).";
+      sendClientJson(clientWs, { type: "error", error: sessionError });
       cleanup();
     }, MAX_SESSION_MS);
 
@@ -606,6 +691,7 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
             try {
               if (fc.name === "end_voice_call") {
                 const reason = String((fc.args && fc.args.reason) || "user_goodbye").slice(0, 64);
+                hangupReason = reason;
                 sendClientJson(clientWs, { type: "hangup", reason });
                 functionResponses.push({
                   id: fc.id,
@@ -619,7 +705,17 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
 
               if (fc.name === "create_full_advisor_plan") {
                 const prompt = String((fc.args && fc.args.prompt) || "").trim();
+                const dispatchStarted = Date.now();
+                breakNextTurn = true;
                 const chatResult = prompt ? await dispatchPlanToClientChat(fc.id, prompt) : null;
+                sessionDispatches.push({
+                  ts: new Date(dispatchStarted).toISOString(),
+                  callId: fc.id,
+                  prompt: prompt.slice(0, 1000),
+                  ok: Boolean(chatResult && chatResult.ok && chatResult.summary),
+                  replyChars: chatResult && chatResult.summary ? chatResult.summary.length : 0,
+                  durationMs: Math.max(0, Date.now() - dispatchStarted),
+                });
                 if (chatResult && chatResult.ok && chatResult.summary) {
                   lastLabel = lang === "de"
                     ? "Vollständige Auslegung im Chat bereitgestellt"
@@ -630,7 +726,7 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
                     name: fc.name,
                     response: {
                       result:
-                        "ERFOLG: Die komplette Auslegung inkl. Produktbildern, Stückliste und Rüstblatt steht jetzt vollständig im Chat bereit. Fassen Sie die wichtigsten Kernpunkte (Hauptempfehlung, Kennzahlen, Rüstzeitvorteil) in 2 bis 4 natürlichen, menschlichen Sätzen zusammen und weisen Sie darauf hin, dass alle Details im Chat bereitstehen:\n\n" +
+                        "ERFOLG: Die komplette Auslegung inkl. Produktbildern, Stückliste und Rüstblatt steht jetzt vollständig im Chat bereit. Fassen Sie die wichtigsten Kernpunkte (konkrete Produktnamen, Baugröße, verifizierte Kennzahlen, Rüstzeitvorteil) in 2 bis 3 klaren, natürlichen Sätzen zusammen (ohne 'Sehr gerne'-Floskel) und weisen Sie kurz auf den Chat oben hin. Merken Sie sich alle Produkte, Größen, Spannkräfte und Materialnummern aus dieser Antwort, damit Sie kurze Rückfragen wie 'Welche?' oder 'Welche Artikelnummer?' sofort direkt ohne neuen Tool-Aufruf beantworten können:\n\n" +
                         chatResult.summary,
                     },
                   });
@@ -688,9 +784,12 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
         if (!sc) return;
 
         if (sc.interrupted) {
+          interruptedCount++;
+          breakNextTurn = true;
           sendClientJson(clientWs, { type: "interrupted" });
         }
         if (sc.inputTranscription && sc.inputTranscription.text) {
+          appendTurnChunk("user", sc.inputTranscription.text);
           sendClientJson(clientWs, {
             type: "transcript",
             role: "user",
@@ -698,6 +797,7 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
           });
         }
         if (sc.outputTranscription && sc.outputTranscription.text) {
+          appendTurnChunk("model", sc.outputTranscription.text);
           sendClientJson(clientWs, {
             type: "transcript",
             role: "model",
@@ -716,6 +816,7 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
           }
         }
         if (sc.turnComplete) {
+          breakNextTurn = true;
           sendClientJson(clientWs, { type: "turnComplete" });
         }
       };
@@ -727,6 +828,7 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
           connectUpstream(fallbackModel);
           return;
         }
+        closeCode = ev.code;
         sendClientJson(clientWs, {
           type: "closed",
           code: ev.code,
@@ -743,7 +845,8 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
           connectUpstream(fallbackModel);
           return;
         }
-        sendClientJson(clientWs, { type: "error", error: "Upstream Gemini Live connection error" });
+        sessionError = "Upstream Gemini Live connection error";
+        sendClientJson(clientWs, { type: "error", error: sessionError });
       };
     }
 
@@ -765,7 +868,10 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
           pendingDispatches.delete(msg.callId);
           pending.resolve({
             ok: Boolean(msg.ok),
-            summary: typeof msg.summary === "string" ? msg.summary.slice(0, 3500) : "",
+            summary:
+              typeof msg.summary === "string"
+                ? msg.summary.slice(0, MAX_VOICE_DISPATCH_SUMMARY_CHARS)
+                : "",
           });
         }
         return;
@@ -773,6 +879,7 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
 
       if (!upstreamWs || upstreamWs.readyState !== 1 || !setupDone) return;
       if (msg.type === "chat_context" && typeof msg.summary === "string" && msg.summary.trim()) {
+        hadChatContext = true;
         upstreamWs.send(
           JSON.stringify({
             clientContent: {
@@ -782,8 +889,8 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
                   parts: [
                     {
                       text:
-                        "BISHERIGER VERLAUF DIESES LAUFENDEN CHATS (nur als stiller Kontext – noch nicht antworten, warte bis der Nutzer spricht):\n" +
-                        msg.summary.trim().slice(0, 2000),
+                        "BISHERIGER VERLAUF DIESES LAUFENDEN CHATS (nur als stiller Kontext – noch nicht antworten, warte bis der Nutzer spricht; nutze alle genannten Produkte, Baugrößen, Kennzahlen und Materialnummern für direkte Rückfragen wie 'Welche?'):\n" +
+                        msg.summary.trim().slice(0, MAX_VOICE_CHAT_CONTEXT_CHARS),
                     },
                   ],
                 },
@@ -806,10 +913,14 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
       } else if (msg.type === "audioEnd") {
         upstreamWs.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
       } else if (msg.type === "text" && typeof msg.text === "string" && msg.text.trim()) {
+        const txt = msg.text.trim().slice(0, 2000);
+        breakNextTurn = true;
+        appendTurnChunk("user", txt);
+        breakNextTurn = true;
         upstreamWs.send(
           JSON.stringify({
             clientContent: {
-              turns: [{ role: "user", parts: [{ text: msg.text.trim().slice(0, 2000) }] }],
+              turns: [{ role: "user", parts: [{ text: txt }] }],
               turnComplete: true,
             },
           })
@@ -817,8 +928,14 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
       }
     });
 
-    clientWs.on("close", cleanup);
-    clientWs.on("error", cleanup);
+    clientWs.on("close", (code) => {
+      if (closeCode == null) closeCode = code;
+      cleanup();
+    });
+    clientWs.on("error", () => {
+      if (!sessionError) sessionError = "Client WebSocket error";
+      cleanup();
+    });
   });
 
   return wss;
@@ -829,9 +946,15 @@ module.exports = {
   issueVoiceTicket,
   verifyVoiceTicket,
   executeVoiceTool,
+  buildVoiceSystemPrompt,
   handleVoiceHttp,
   attachVoiceWebSocket,
+  getVoiceLogPath,
+  logVoiceSession,
   ALLOWED_VOICES,
   DEFAULT_VOICE,
   VOICE_TOOL_DECLARATIONS,
+  LIVE_SESSION_TOOLS,
+  MAX_VOICE_CHAT_CONTEXT_CHARS,
+  MAX_VOICE_DISPATCH_SUMMARY_CHARS,
 };

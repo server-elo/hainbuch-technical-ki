@@ -521,10 +521,15 @@ export default function App() {
               uiLang={uiLang}
               selectedMachine={selectedMachine}
               recentChatContext={messages
-                .slice(-5)
+                .slice(-6)
                 .filter((m) => m.parts?.some((p) => p.text && p.text.trim()))
-                .map((m) => `${m.role === 'user' ? 'Kunde' : 'HAINBUCH Advisor'}: ${m.parts.map((p) => p.text || '').join(' ').trim().slice(0, 320)}`)
-                .join('\n')}
+                .map((m, idx, arr) => {
+                  const isLatestModel = idx === arr.length - 1 && m.role === 'model';
+                  const limit = isLatestModel ? 4500 : 1000;
+                  return `${m.role === 'user' ? 'Kunde' : 'HAINBUCH Advisor'}: ${m.parts.map((p) => p.text || '').join(' ').trim().slice(0, limit)}`;
+                })
+                .join('\n')
+                .slice(-9500)}
               onClose={() => setShowVoice(false)}
               onDispatchToChat={(prompt) => executeSubmit(prompt, null)}
             />
