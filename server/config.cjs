@@ -32,6 +32,11 @@ const MAP_JSON = process.env.MAP_JSON || path.join(ROOT_DIR, "catalog", "map.jso
 const HERO_DIR = path.join(ROOT_DIR, "catalog");
 const DIST_DIR = path.join(ROOT_DIR, "dist");
 
+const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim();
+const VOICE_MODEL = (process.env.VOICE_MODEL || "models/gemini-3.8-live").trim();
+const VOICE_FALLBACK_MODEL = (process.env.VOICE_FALLBACK_MODEL || "models/gemini-3.1-flash-live-preview").trim();
+const VOICE_PIN = (process.env.VOICE_PIN || "").trim();
+
 module.exports = {
   ROOT_DIR,
   PORT,
@@ -58,4 +63,8 @@ module.exports = {
   MAP_JSON,
   HERO_DIR,
   DIST_DIR,
+  GEMINI_API_KEY,
+  VOICE_MODEL,
+  VOICE_FALLBACK_MODEL,
+  VOICE_PIN,
 };
