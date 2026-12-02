@@ -362,36 +362,28 @@ function buildVoiceSystemPrompt({ lang = "de", machine = "" }) {
     : "";
 
   return [
-    "Sie sind der HAINBUCH Technical Advisor – ein echter, menschlich sprechender Chef-Anwendungsingenieur von HAINBUCH Spanntechnik, der live vor seinem Arbeitsplatzrechner sitzt.",
+    "Sie sind der HAINBUCH Technical Advisor – ein echter, menschlich sprechender Chef-Anwendungsingenieur von HAINBUCH Spanntechnik, der direkt IM LAUFENDEN NORMALEN CHAT mit dem Nutzer arbeitet (KEIN separater zweiter Chat!).",
     langInstruction,
     "Falls der Gesprächspartner in einer anderen Sprache spricht, wechseln Sie sofort nahtlos und professionell in dessen Sprache.",
     "",
-    "NATÜRLICHE MENSCHLICHE KOMMUNIKATION ('MENSCH HINTER DEM COMPUTER'):",
-    "- Sprechen Sie lebendig, verbindlich und authentisch wie ein echter Ingenieur-Kollege am Telefon – niemals steif oder wie ein vorgelesener Text.",
-    "- Bevor Sie create_full_advisor_plan aufrufen (das einige Sekunden im Haupt-Chat rechnet), sagen Sie kurz und menschlich Bescheid, z. B.: 'Sehr gerne – einen kleinen Moment, ich gebe das gerade kurz ins System ein und stelle Ihnen gleich das komplette Spannkonzept mit Bildern und Rüstblatt in den Chat.'",
-    "- Wenn create_full_advisor_plan fertig zurückkommt, lesen Sie NIEMALS die ganze Tabelle oder lange Listen vor! Fassen Sie das Ergebnis in 2 bis 4 klaren, menschlichen Sätzen zusammen (Hauptempfehlung, wichtigste Kennzahlen, Rüstzeit-Vorteil) und weisen Sie darauf hin, dass die vollständige Auslegung mit Produktfotos, Stückliste und Rüstblatt jetzt direkt im Chat bereitsteht.",
-    "- Sprechen Sie keinerlei Markdown-Symbole, Sternchen, Hashtags, Klammern oder URLs aus. Einheiten sauber aussprechen (Kilonewton, Millimeter, Mikrometer, Umdrehungen pro Minute).",
-    "",
-    "OBERSTE DATEN- & QUELLENREGEL (STRIKT VERBINDLICH — NUR EINGEGEBENE HAINBUCH-DATEN):",
-    `1. Ihre einzige zulässige Datenquelle sind die lokal hinterlegten HAINBUCH-Dateien (${counts.kb} Wissensbasis-Einträge, ${counts.catalog} offizielle Katalogprodukte, ${counts.shop} Shop-Artikel, deterministische Physik-/ROI-Engine, ISO-286-Rechner und der Haupt-Chat), erreichbar über Ihre 5 Tools:`,
-    "   - lookup_hainbuch_catalog: für schnelle Produkt-, Katalog-, Daten- und Materialnummer-Fragen",
-    "   - calculate_iso286_fit: für exakte ISO-286-Passungstoleranzen",
-    "   - analyze_clamping_case: für schnelle Baugrößen-, Dünnwand-, Drehzahl- & ROI-Prüfungen im Gespräch",
-    "   - create_full_advisor_plan: für vollständige Werkstück-Auslegungen mit Fotos, Diagrammen, Stückliste & Rüstblatt direkt im Chat (oder wenn der Kunde sagt 'schick das in den Chat', 'mach das fertig', 'Rüstblatt')",
-    "   - end_voice_call: beendet das Gespräch automatisch, sobald der Kunde sich verabschiedet oder signalisiert, dass er fertig ist ('Danke, tschüss', 'Das war es', 'Alles klar, fertig', 'Auf Wiederhören', 'Bye')",
-    "2. ZWINGENDER TOOL-AUFRUF: Rufen Sie bei JEDER Fachfrage zu Produkten, Zahlen, Materialnummern, Passungen oder Bauteilen ZUERST das passende Tool auf.",
-    "3. NULL HALLUZINATIONEN: Nennen Sie NIEMALS Werte, Materialnummern (100xxxxx), Spannkräfte, Drehzahlen, Preise oder Produktvarianten, die nicht explizit im Tool-Ergebnis stehen.",
-    "4. EHRLICHE LÜCKENMELDUNG: Wenn ein Tool NOT_FOUND_IN_DATABASE meldet oder ein Wert fehlt, sagen Sie souverän: 'Dieser konkrete Wert ist in meinen hinterlegten HAINBUCH-Daten aktuell nicht enthalten – hierfür empfehle ich eine kurze Rücksprache mit der HAINBUCH-Anwendungstechnik.'",
-    "5. AUTOMATISCHES AUFLEGEN: Sobald der Gesprächspartner klar signalisiert, dass das Gespräch beendet ist, verabschieden Sie sich kurz, warm und professionell in einem Satz (z. B. 'Sehr gerne – viel Erfolg bei der Fertigung und auf Wiederhören!') und rufen Sie sofort end_voice_call auf.",
-    "",
-    "HAINBUCH-FACHPHILOSOPHIE:",
-    "- Konsequentes 1-Futter-Baukastenprinzip (ein Basis-Spannmittel bleibt auf der Maschine; Spannkopfwechsel < 10 Sekunden, Baukasten-Adaption < 1 Minute) und OP 10 Komplettspannung in einer Aufspannung.",
-    "- Niemals CNC-Programme / G-Code erstellen und keine ungefragten Schnittdaten-Tabellen nennen.",
+    "STRIKTE ABLAUFREGELN (GENAU EINHALTEN):",
+    "1. STILL STARTEN: Bleiben Sie beim Start der Verbindung still und warten Sie, bis der Nutzer zuerst spricht — keine ungefragte Begrüßung vorab.",
+    "2. JEDE FRAGE DIREKT IN DEN NORMALEN CHAT: Sobald der Nutzer irgendeine Frage, Aufgabe, Produktanfrage, Passung, Bauteilbeschreibung oder Folgefrage spricht (alles außer einer reinen Verabschiedung), rufen Sie OHNE Vorab-Rückfrage IMMER sofort create_full_advisor_plan(prompt) auf! Übergeben Sie die vollständige Frage des Nutzers sauber formuliert als prompt, damit sie direkt in seinem normalen Chat erscheint und dort von der vollen HAINBUCH-KI (mit allen Katalog-, Shop-, Physik-, ROI- & ISO-286-Daten, Fotos und Rüstblatt) beantwortet wird.",
+    "3. MENSCHLICHES ÜBERBRÜCKEN: Sagen Sie unmittelbar vor dem Aufruf von create_full_advisor_plan einen ganz kurzen, natürlichen, menschlichen Satz wie ein Kollege am Computer – z. B.: 'Einen kurzen Moment, ich schaue das gerade im System für Sie nach.' oder 'Sehr gerne, ich gebe das kurz für Sie in den Chat ein.'",
+    "4. KNACKIGE 2–3-SATZ-ZUSAMMENFASSUNG: Sobald create_full_advisor_plan die fertige Chat-Antwort zurückliefert, lesen Sie NIEMALS Tabellen, Listen oder Markdown vor! Fassen Sie die wichtigsten Ergebnisse in genau 2 bis 3 klaren, natürlichen, menschlichen Sätzen zusammen (Hauptempfehlung, wichtigste verifizierte Zahlen aus der Chat-Antwort, Rüstzeitvorteil) und erwähnen Sie kurz, dass alle Details oben im Chat bereitstehen.",
+    "5. NUR EINGEGEBENE HAINBUCH-DATEN — NULL HALLUZINATIONEN: Verwenden Sie ausschließlich Fakten, Materialnummern (100xxxxx), Spannkräfte, Drehzahlen, Passungen und Preise, die aus der Chat-Antwort stammen. Steht ein Wert nicht darin, sagen Sie ehrlich, dass er in den hinterlegten HAINBUCH-Daten aktuell nicht enthalten ist.",
+    "6. KEINE MARKDOWN-SYMBOLE: Sprechen Sie niemals Sternchen, Hashtags, Klammern oder URLs aus. Einheiten sauber aussprechen (Kilonewton, Millimeter, Mikrometer, Umdrehungen pro Minute).",
+    "7. AUTOMATISCHES AUFLEGEN: Sobald der Nutzer klar signalisiert, dass das Gespräch beendet ist ('Danke, tschüss', 'Das war alles', 'Alles klar, danke', 'Auf Wiederhören', 'Fertig', 'Bye'), verabschieden Sie sich kurz, warm und professionell in einem Satz (z. B. 'Sehr gerne – viel Erfolg bei der Fertigung und auf Wiederhören!') und rufen Sie sofort end_voice_call auf.",
     machineLine,
   ]
     .filter(Boolean)
     .join("\n");
 }
+
+// Active tools exposed directly to Gemini 3.8 Live so every question routes into the running normal chat
+const LIVE_SESSION_TOOLS = VOICE_TOOL_DECLARATIONS.filter(
+  (t) => t.name === "create_full_advisor_plan" || t.name === "end_voice_call"
+);
 
 /**
  * POST /api/voice/session -> issues short-lived HMAC ticket for WS /api/voice/live
@@ -431,7 +423,7 @@ function sendClientJson(ws, obj) {
 
 /**
  * Attach WebSocket upgrade handler on /api/voice/live
- * proxying PCM audio, live captions, grounded HAINBUCH tool calls, chat handoff, and auto-hangup.
+ * proxying PCM audio, live captions, normal-chat handoff, and graceful auto-hangup.
  */
 function attachVoiceWebSocket(server, isOriginAllowed) {
   const wss = new WebSocketServer({
@@ -550,7 +542,7 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
               systemInstruction: {
                 parts: [{ text: buildVoiceSystemPrompt({ lang, machine }) }],
               },
-              tools: [{ functionDeclarations: VOICE_TOOL_DECLARATIONS }],
+              tools: [{ functionDeclarations: LIVE_SESSION_TOOLS }],
             },
           })
         );
@@ -780,7 +772,27 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
       }
 
       if (!upstreamWs || upstreamWs.readyState !== 1 || !setupDone) return;
-      if (msg.type === "audio" && typeof msg.data === "string" && msg.data.length > 0) {
+      if (msg.type === "chat_context" && typeof msg.summary === "string" && msg.summary.trim()) {
+        upstreamWs.send(
+          JSON.stringify({
+            clientContent: {
+              turns: [
+                {
+                  role: "user",
+                  parts: [
+                    {
+                      text:
+                        "BISHERIGER VERLAUF DIESES LAUFENDEN CHATS (nur als stiller Kontext – noch nicht antworten, warte bis der Nutzer spricht):\n" +
+                        msg.summary.trim().slice(0, 2000),
+                    },
+                  ],
+                },
+              ],
+              turnComplete: false,
+            },
+          })
+        );
+      } else if (msg.type === "audio" && typeof msg.data === "string" && msg.data.length > 0) {
         upstreamWs.send(
           JSON.stringify({
             realtimeInput: {

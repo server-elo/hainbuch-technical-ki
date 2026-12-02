@@ -515,55 +515,44 @@ export default function App() {
           </div>
         </div>
 
-        <ChatInputBar
-          t={t}
-          uiLang={uiLang}
-          isLoading={isLoading}
-          atBottom={atBottom}
-          onScrollToBottom={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
-          queuedMessages={queuedMessages}
-          onRemoveQueuedMessage={idx => setQueuedMessages(prev => prev.filter((_, i) => i !== idx))}
-          attachedFile={attachedFile}
-          onRemoveAttachedFile={() => setAttachedFile(null)}
-          onPreviewAttached={(url, name) => setPreviewDoc({ url, type: 'image', name, revoke: true })}
-          inputValue={inputValue}
-          onInputChange={setInputValue}
-          onSubmit={handleSubmit}
-          onStopGeneration={stopGeneration}
-          onAttachClick={handleTriggerFile}
-          onOpenVoice={() => setShowVoice(true)}
-          onPasteFile={acceptDrop}
-          dragging={dragging}
-          setDragging={setDragging}
-        />
-      </div>
-
-      {showVoice && (
-        <Suspense fallback={null}>
-          <VoiceLiveModal
+        {showVoice ? (
+          <Suspense fallback={null}>
+            <VoiceLiveModal
+              uiLang={uiLang}
+              selectedMachine={selectedMachine}
+              recentChatContext={messages
+                .slice(-5)
+                .filter((m) => m.parts?.some((p) => p.text && p.text.trim()))
+                .map((m) => `${m.role === 'user' ? 'Kunde' : 'HAINBUCH Advisor'}: ${m.parts.map((p) => p.text || '').join(' ').trim().slice(0, 320)}`)
+                .join('\n')}
+              onClose={() => setShowVoice(false)}
+              onDispatchToChat={(prompt) => executeSubmit(prompt, null)}
+            />
+          </Suspense>
+        ) : (
+          <ChatInputBar
+            t={t}
             uiLang={uiLang}
-            selectedMachine={selectedMachine}
-            onClose={() => setShowVoice(false)}
-            onDispatchToChat={(prompt) => executeSubmit(prompt, null)}
-            onSaveTranscript={(turns) => {
-              const appended: ChatMessage[] = turns.map((turn) => ({
-                role: turn.role,
-                parts: [{ text: turn.text }],
-              }));
-              setMessages((prev) => {
-                const next = [...prev, ...appended];
-                messagesRef.current = next;
-                return next;
-              });
-              showToast(
-                uiLang === 'de'
-                  ? 'Sprachverlauf in den Chat übernommen.'
-                  : 'Voice transcript added to chat.'
-              );
-            }}
+            isLoading={isLoading}
+            atBottom={atBottom}
+            onScrollToBottom={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
+            queuedMessages={queuedMessages}
+            onRemoveQueuedMessage={idx => setQueuedMessages(prev => prev.filter((_, i) => i !== idx))}
+            attachedFile={attachedFile}
+            onRemoveAttachedFile={() => setAttachedFile(null)}
+            onPreviewAttached={(url, name) => setPreviewDoc({ url, type: 'image', name, revoke: true })}
+            inputValue={inputValue}
+            onInputChange={setInputValue}
+            onSubmit={handleSubmit}
+            onStopGeneration={stopGeneration}
+            onAttachClick={handleTriggerFile}
+            onOpenVoice={() => setShowVoice(true)}
+            onPasteFile={acceptDrop}
+            dragging={dragging}
+            setDragging={setDragging}
           />
-        </Suspense>
-      )}
+        )}
+      </div>
 
       {activeSetupSheet && (
         <Suspense fallback={null}>
