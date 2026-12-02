@@ -31,6 +31,7 @@ const FitCalculatorModal = React.lazy(() => import('./components/FitCalculatorMo
 const AuthModal = React.lazy(() => import('./components/AuthModal'));
 const CountryLangPicker = React.lazy(() => import('./components/CountryLangPicker'));
 const HistorySidebar = React.lazy(() => import('./components/HistorySidebar'));
+const VoiceLiveModal = React.lazy(() => import('./components/VoiceLiveModal'));
 
 interface PreviewDoc {
   url: string;
@@ -56,6 +57,7 @@ export default function App() {
     focusProductId: null,
   });
   const [showFitCalc, setShowFitCalc] = useState(false);
+  const [showVoice, setShowVoice] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<PreviewDoc | null>(null);
   const [inputValue, setInputValue] = useState('');
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
@@ -529,11 +531,38 @@ export default function App() {
           onSubmit={handleSubmit}
           onStopGeneration={stopGeneration}
           onAttachClick={handleTriggerFile}
+          onOpenVoice={() => setShowVoice(true)}
           onPasteFile={acceptDrop}
           dragging={dragging}
           setDragging={setDragging}
         />
       </div>
+
+      {showVoice && (
+        <Suspense fallback={null}>
+          <VoiceLiveModal
+            uiLang={uiLang}
+            selectedMachine={selectedMachine}
+            onClose={() => setShowVoice(false)}
+            onSaveTranscript={(turns) => {
+              const appended: ChatMessage[] = turns.map((turn) => ({
+                role: turn.role,
+                parts: [{ text: turn.text }],
+              }));
+              setMessages((prev) => {
+                const next = [...prev, ...appended];
+                messagesRef.current = next;
+                return next;
+              });
+              showToast(
+                uiLang === 'de'
+                  ? 'Sprachverlauf in den Chat übernommen.'
+                  : 'Voice transcript added to chat.'
+              );
+            }}
+          />
+        </Suspense>
+      )}
 
       {activeSetupSheet && (
         <Suspense fallback={null}>

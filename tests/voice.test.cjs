@@ -1,0 +1,100 @@
+const { test, describe, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("http");
+const WebSocket = require("ws");
+
+process.env.APP_KEY = "test-voice-app-key";
+process.env.GEMINI_API_KEY = "test-fake-gemini-key";
+process.env.VOICE_MODEL = "models/gemini-3.8-live";
+
+delete require.cache[require.resolve("../server/config.cjs")];
+delete require.cache[require.resolve("../server/services/voiceLiveService.cjs")];
+delete require.cache[require.resolve("../server/app.cjs")];
+
+const { createServer } = require("../server/app.cjs");
+const { issueVoiceTicket, verifyVoiceTicket } = require("../server/services/voiceLiveService.cjs");
+
+let server;
+let baseUrl;
+let wsBaseUrl;
+
+function request(urlPath, { method = "GET", headers = {}, body = null } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlPath, baseUrl);
+    const req = http.request(
+      {
+        hostname: u.hostname,
+        port: u.port,
+        path: u.pathname + u.search,
+        method,
+        headers,
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => {
+          const text = Buffer.concat(chunks).toString("utf8");
+          let json = null;
+          try { json = JSON.parse(text); } catch {}
+          resolve({ status: res.statusCode, headers: res.headers, json, text });
+        });
+      }
+    );
+    req.on("error", reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+describe("Gemini 3.8 Live Speech-to-Speech Voice Proxy", () => {
+  before(async () => {
+    server = createServer();
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const addr = server.address();
+    baseUrl = `http://127.0.0.1:${addr.port}`;
+    wsBaseUrl = `ws://127.0.0.1:${addr.port}`;
+  });
+
+  after(async () => {
+    if (server) await new Promise((resolve) => server.close(resolve));
+  });
+
+  test("POST /api/voice/session requires x-app-key and issues a valid short-lived HMAC ticket", async () => {
+    const noKey = await request("/api/voice/session", { method: "POST" });
+    assert.strictEqual(noKey.status, 401);
+
+    const ok = await request("/api/voice/session", {
+      method: "POST",
+      headers: { "x-app-key": "test-voice-app-key", "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.strictEqual(ok.status, 200);
+    assert.strictEqual(ok.json.ok, true);
+    assert.strictEqual(ok.json.model, "gemini-3.8-live");
+    assert.ok(typeof ok.json.voiceToken === "string" && ok.json.voiceToken.startsWith("v1."));
+    assert.strictEqual(verifyVoiceTicket(ok.json.voiceToken), true);
+    assert.strictEqual(verifyVoiceTicket(ok.json.voiceToken + "tamper"), false);
+  });
+
+  test("WS /api/voice/live rejects missing/forged tickets (401) and disallowed origins (403)", async () => {
+    const waitStatus = (url, headers = {}) =>
+      new Promise((resolve) => {
+        const ws = new WebSocket(url, { headers });
+        ws.on("unexpected-response", (_req, res) => resolve(res.statusCode));
+        ws.on("open", () => { ws.close(); resolve(101); });
+        ws.on("error", () => {});
+      });
+
+    const missingTok = await waitStatus(`${wsBaseUrl}/api/voice/live`);
+    assert.strictEqual(missingTok, 401);
+
+    const forgedTok = await waitStatus(`${wsBaseUrl}/api/voice/live?token=v1.9999999999.abc.bad`);
+    assert.strictEqual(forgedTok, 401);
+
+    const valid = issueVoiceTicket();
+    const badOrigin = await waitStatus(`${wsBaseUrl}/api/voice/live?token=${encodeURIComponent(valid.voiceToken)}`, {
+      Origin: "https://evil-site.example.com",
+    });
+    assert.strictEqual(badOrigin, 403);
+  });
+});

@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import {
   Send,
+  Mic,
   FileText,
   Image as ImageIcon,
   Paperclip,
@@ -29,6 +30,7 @@ export interface ChatInputBarProps {
   onSubmit: (e: React.FormEvent) => void;
   onStopGeneration: () => void;
   onAttachClick: () => void;
+  onOpenVoice?: () => void;
   onPasteFile?: (file: File) => void;
   dragging: boolean;
   setDragging: (d: boolean) => void;
@@ -36,6 +38,7 @@ export interface ChatInputBarProps {
 
 export function ChatInputBar({
   t,
+  uiLang,
   isLoading,
   atBottom,
   onScrollToBottom,
@@ -49,6 +52,7 @@ export function ChatInputBar({
   onSubmit,
   onStopGeneration,
   onAttachClick,
+  onOpenVoice,
   onPasteFile,
   dragging,
   setDragging,
@@ -236,6 +240,17 @@ export function ChatInputBar({
             className="flex items-center justify-center w-9 h-9 rounded-full bg-neutral-100 text-neutral-600 hover:bg-red-50 hover:text-red-600 transition-colors shrink-0 mb-0.5 cursor-pointer"
           >
             <Square size={13} className="fill-current" />
+          </button>
+        )}
+        {onOpenVoice && (
+          <button
+            type="button"
+            onClick={onOpenVoice}
+            title={uiLang === 'de' ? 'Live-Sprachmodus (Sprechen)' : 'Live Voice Mode (Speak)'}
+            aria-label={uiLang === 'de' ? 'Live-Sprachmodus' : 'Live Voice Mode'}
+            className="flex items-center justify-center w-9 h-9 rounded-full bg-neutral-100 text-neutral-700 hover:bg-red-50 hover:text-red-600 transition-colors shrink-0 mb-0.5 cursor-pointer"
+          >
+            <Mic size={16} />
           </button>
         )}
         <button

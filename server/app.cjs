@@ -23,6 +23,7 @@ const { handleAdmin } = require("./routes/adminRoute.cjs");
 const { handleAuthSync, handleAuthLogout, handleAccountDelete } = require("./routes/authRoute.cjs");
 const { handleHistory } = require("./routes/historyRoute.cjs");
 const { handleMachines } = require("./routes/machinesRoute.cjs");
+const { handleVoiceHttp, attachVoiceWebSocket } = require("./services/voiceLiveService.cjs");
 
 function isOriginAllowed(origin) {
   if (!origin) return false;
@@ -52,7 +53,7 @@ function isMutationOriginAllowed(req) {
 }
 
 function createServer() {
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     attachRequestId(req, res);
 
     const origin = req.headers.origin;
@@ -63,7 +64,7 @@ function createServer() {
       res.setHeader("Access-Control-Allow-Origin", ALLOWED_ORIGINS[0] || "https://hainbuchki.web.app");
     }
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, x-app-key, x-admin-key, x-request-id, Authorization, x-ui-lang");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, x-app-key, x-admin-key, x-request-id, x-voice-token, Authorization, x-ui-lang");
     res.setHeader("Access-Control-Expose-Headers", "x-request-id, Retry-After, ETag");
     res.setHeader("Access-Control-Max-Age", "86400");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -177,12 +178,15 @@ function createServer() {
       return handleAccountDelete(req, res);
     }
 
-    // 7. Conversation History & Custom Machine Sync
+    // 7. Conversation History, Custom Machine Sync & Private Voice Unlock
     if (rawUrl === "/api/history" || rawUrl.startsWith("/api/history/")) {
       return handleHistory(req, res, rawUrl);
     }
     if (rawUrl === "/api/machines" || rawUrl.startsWith("/api/machines/")) {
       return handleMachines(req, res, rawUrl);
+    }
+    if (rawUrl === "/api/voice/session") {
+      return handleVoiceHttp(req, res, rawUrl);
     }
 
     // 8. Static Web UI (dist/) + SPA Fallback
@@ -237,6 +241,9 @@ function createServer() {
     res.writeHead(404);
     res.end();
   });
+
+  attachVoiceWebSocket(server, isOriginAllowed);
+  return server;
 }
 
 module.exports = {
