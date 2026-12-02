@@ -259,8 +259,8 @@ export default function App() {
   };
 
   // Submit handler
-  const executeSubmit = async (text: string, file: File | null) => {
-    if (!text.trim() && !file) return;
+  const executeSubmit = async (text: string, file: File | null): Promise<string | null> => {
+    if (!text.trim() && !file) return null;
     const parts: ChatMessage['parts'] = [];
     if (file) {
       try {
@@ -270,19 +270,19 @@ export default function App() {
       } catch (err: any) {
         console.error('File attach failed:', err);
         showToast(err?.message === 'FILE_TOO_LARGE' ? t.uploadTooLarge : t.uploadFailed);
-        return;
+        return null;
       }
     } else if (text.trim()) {
       parts.push({ text: text.trim() });
     }
-    if (parts.length === 0) return;
+    if (parts.length === 0) return null;
 
     const machineForRequest = processMachineDetection(text);
     const nextMsgs = [...messagesRef.current, { role: 'user' as const, parts }];
     messagesRef.current = nextMsgs;
     setMessages(nextMsgs);
     lastRequestRef.current = nextMsgs;
-    void sendChat(nextMsgs, machineForRequest);
+    return (await sendChat(nextMsgs, machineForRequest)) ?? null;
   };
 
   // Queue runner
@@ -544,6 +544,7 @@ export default function App() {
             uiLang={uiLang}
             selectedMachine={selectedMachine}
             onClose={() => setShowVoice(false)}
+            onDispatchToChat={(prompt) => executeSubmit(prompt, null)}
             onSaveTranscript={(turns) => {
               const appended: ChatMessage[] = turns.map((turn) => ({
                 role: turn.role,

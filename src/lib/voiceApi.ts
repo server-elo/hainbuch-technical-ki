@@ -1,14 +1,14 @@
-// Gemini 3.8 Live Speech-to-Speech API client (short-lived server WS ticket, zero PIN)
+// Gemini 3.8 Live Speech-to-Speech API client (grounded HAINBUCH voice advisor)
 import { apiJson, getApiBase, refreshApiBase } from './apiClient';
 
-export type VoiceName = 'Aoede' | 'Kore' | 'Puck' | 'Charon' | 'Fenrir';
+export type VoiceName = 'Kore' | 'Charon' | 'Fenrir' | 'Aoede' | 'Puck';
 
-export const VOICE_OPTIONS: { id: VoiceName; label: string }[] = [
-  { id: 'Aoede', label: 'Aoede' },
-  { id: 'Kore', label: 'Kore' },
-  { id: 'Puck', label: 'Puck' },
-  { id: 'Charon', label: 'Charon' },
-  { id: 'Fenrir', label: 'Fenrir' },
+export const VOICE_OPTIONS: { id: VoiceName; labelDe: string; labelEn: string }[] = [
+  { id: 'Kore', labelDe: 'Kore · Klar & Sachlich', labelEn: 'Kore · Clear & Executive' },
+  { id: 'Charon', labelDe: 'Charon · Tief & Souverän', labelEn: 'Charon · Deep & Calm' },
+  { id: 'Fenrir', labelDe: 'Fenrir · Prägnant', labelEn: 'Fenrir · Direct' },
+  { id: 'Aoede', labelDe: 'Aoede · Freundlich', labelEn: 'Aoede · Warm' },
+  { id: 'Puck', labelDe: 'Puck · Dynamisch', labelEn: 'Puck · Dynamic' },
 ];
 
 export async function requestVoiceSession(): Promise<{
@@ -44,7 +44,7 @@ export async function buildVoiceWsUrl(params: {
   const qs = new URLSearchParams({
     token: params.token,
     lang: params.lang || 'de',
-    voice: params.voice || 'Aoede',
+    voice: params.voice || 'Kore',
   });
   if (params.machine && params.machine !== 'Universal') {
     qs.set('machine', params.machine);
