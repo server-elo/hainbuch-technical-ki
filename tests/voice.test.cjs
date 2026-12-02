@@ -12,7 +12,12 @@ delete require.cache[require.resolve("../server/services/voiceLiveService.cjs")]
 delete require.cache[require.resolve("../server/app.cjs")];
 
 const { createServer } = require("../server/app.cjs");
-const { issueVoiceTicket, verifyVoiceTicket } = require("../server/services/voiceLiveService.cjs");
+const {
+  issueVoiceTicket,
+  verifyVoiceTicket,
+  executeVoiceTool,
+  VOICE_TOOL_DECLARATIONS,
+} = require("../server/services/voiceLiveService.cjs");
 
 let server;
 let baseUrl;
@@ -46,7 +51,7 @@ function request(urlPath, { method = "GET", headers = {}, body = null } = {}) {
   });
 }
 
-describe("Gemini 3.8 Live Speech-to-Speech Voice Proxy", () => {
+describe("Gemini 3.8 Live Speech-to-Speech Voice Proxy & Grounded HAINBUCH Tools", () => {
   before(async () => {
     server = createServer();
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -96,5 +101,34 @@ describe("Gemini 3.8 Live Speech-to-Speech Voice Proxy", () => {
       Origin: "https://evil-site.example.com",
     });
     assert.strictEqual(badOrigin, 403);
+  });
+
+  test("executeVoiceTool grounds strictly in local HAINBUCH catalog, physics/ROI, ISO 286, and refuses unknown products", async () => {
+    assert.strictEqual(VOICE_TOOL_DECLARATIONS.length, 5);
+    assert.ok(VOICE_TOOL_DECLARATIONS.some((t) => t.name === "create_full_advisor_plan"));
+    assert.ok(VOICE_TOOL_DECLARATIONS.some((t) => t.name === "end_voice_call"));
+
+    // 1) Real catalog lookup returns verified HAINBUCH TOPlus specs
+    const cat = await executeVoiceTool("lookup_hainbuch_catalog", { query: "TOPlus Modular 52" });
+    assert.ok(cat.toolResult.includes("TOPlus"), "Should return TOPlus catalog facts");
+    assert.ok(cat.toolResult.includes("108"), "Should include real 108 kN radial force");
+    assert.ok(cat.uiSummary.sources.length > 0);
+
+    // 2) Unknown/invented product returns explicit NOT_FOUND_IN_DATABASE guard
+    const unknown = await executeVoiceTool("lookup_hainbuch_catalog", { query: "QuantumZange X99999 Fantasie" });
+    assert.ok(unknown.toolResult.includes("NOT_FOUND_IN_DATABASE"));
+
+    // 3) ISO 286 fit calculation returns exact tolerance limits
+    const fit = await executeVoiceTool("calculate_iso286_fit", { spec: "60 H7/h6" });
+    assert.ok(fit.toolResult.includes("60,030") || fit.toolResult.includes("60.030") || fit.toolResult.includes("+30"));
+
+    // 4) Full deterministic clamping analysis computes thin-wall risk + Euro ROI + sizing
+    const analysis = await executeVoiceTool("analyze_clamping_case", {
+      description: "Dünnwandige Titan-Hülse Ø 48 h6, Innen-Ø 46 H7, 300 Stk., 4500 1/min",
+      machine: "DMG NLX 2500 (A2-6)",
+    });
+    assert.ok(analysis.toolResult.includes("DETERMINISTISCHER BAUGRÖSSEN"));
+    assert.ok(analysis.uiSummary.checks.some((c) => c.id === "thin_wall"));
+    assert.ok(analysis.uiSummary.checks.some((c) => c.id === "roi"));
   });
 });

@@ -220,10 +220,11 @@ export function useChatStream({
           },
         } : {}),
       }]);
+      return String(result.message || '');
     } catch (error: unknown) {
       const errObj = error as { name?: string; status?: number; message?: string; retryAfterSec?: number; requestId?: string; kind?: ApiErrorKind } | null;
       if (errObj?.name === 'AbortError' || controller.signal.aborted) {
-        return;
+        return null;
       }
       console.error('Chat API Error:', error);
       const kind: ApiErrorKind = error instanceof ApiError

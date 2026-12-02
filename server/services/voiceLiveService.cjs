@@ -1,8 +1,9 @@
-// Gemini 3.8 Live Speech-to-Speech WebSocket proxy (zero-PIN direct button UX)
+// Gemini 3.8 Live Speech-to-Speech proxy strictly grounded in local HAINBUCH data
 // - Keeps GEMINI_API_KEY 100% server-side (never exposed to browser)
-// - POST /api/voice/session (protected by x-app-key + Origin + per-IP rate limit) issues a
-//   short-lived (10 min) HMAC-signed WebSocket ticket for WS /api/voice/live
+// - POST /api/voice/session issues short-lived (10 min) HMAC-signed WebSocket ticket
 // - Real-time bidirectional PCM audio (16kHz in -> 24kHz out) + live captions + barge-in
+// - Live function calling bound ONLY to local HAINBUCH KB (110), Catalog (214), Shop (4,703),
+//   deterministic Physics/Sizing/ROI engine, and ISO 286 Fits calculator.
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 const {
@@ -13,13 +14,23 @@ const {
 } = require("../config.cjs");
 const { sendJson, sendError, requireAppKey } = require("../utils/http.cjs");
 const { clientIp } = require("../middleware/rateLimiter.cjs");
+const {
+  buildKbContextHybrid,
+  retrieveShop,
+  getCounts,
+} = require("./catalogService.cjs");
+const { retrieveCatalogHybrid } = require("./goldStandardService.cjs");
+const { embedQuery } = require("./embeddingService.cjs");
+const { buildDeterministicAnchor } = require("./workholdingEngine.cjs");
+const { precomputeFits } = require("./fitsService.cjs");
 
 const GEMINI_LIVE_WS_BASE =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
-const ALLOWED_VOICES = new Set(["Aoede", "Kore", "Puck", "Charon", "Fenrir"]);
-const VOICE_TICKET_TTL_SEC = 10 * 60; // 10 minutes
-const MAX_SESSION_MS = 15 * 60 * 1000; // 15 min max duration per call
+const ALLOWED_VOICES = new Set(["Kore", "Charon", "Fenrir", "Aoede", "Puck"]);
+const DEFAULT_VOICE = "Kore";
+const VOICE_TICKET_TTL_SEC = 10 * 60;
+const MAX_SESSION_MS = 15 * 60 * 1000;
 const MAX_SESSIONS_PER_HOUR_IP = 30;
 const SESSION_WINDOW_MS = 60 * 60 * 1000;
 
@@ -85,39 +96,301 @@ function checkSessionRateLimit(ip) {
   return { blocked: false };
 }
 
+const VOICE_TOOL_DECLARATIONS = [
+  {
+    name: "lookup_hainbuch_catalog",
+    description:
+      "Durchsucht ausschließlich die internen HAINBUCH-Dateien (Wissensbasis, offizieller Produktkatalog mit Spannbereich, Spannkraft kN, Drehzahl, Rundlauf, sowie Shop-Artikel mit echten Materialnummern 100xxxxx). MUSS vor jeder Produkt-, Daten- oder Materialnummer-Angabe aufgerufen werden.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        query: {
+          type: "STRING",
+          description: "Konkrete Suchanfrage, z. B. 'TOPlus mini Größe 52', 'MANOK plus 5-Achs', 'MANDO T212 Segmentspannbüchse'",
+        },
+      },
+      required: ["query"],
+    },
+  },
+  {
+    name: "analyze_clamping_case",
+    description:
+      "Führt die deterministische HAINBUCH-Auslegung für ein konkretes Bauteil durch: Baugrößen-Abgleich (Rund-Ø oder Quader LxBxH Diagonale), Anti-Polygon-Dünnwand-Check, Fliehkraft-/Drehzahlprüfung (DIN EN 1550), ISO-286-Passungen, exakter Rüstzeit-/Euro-ROI (95 €/h) und passende Katalog-/Shop-Treffer. MUSS bei jeder konkreten Werkstück-, Durchmesser-, Drehzahl- oder ROI-Anfrage aufgerufen werden.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        description: {
+          type: "STRING",
+          description: "Bauteilbeschreibung mit Maßen, Werkstoff, Wandstärke, Passungen, Drehzahl, Losgröße und Bearbeitung",
+        },
+        machine: {
+          type: "STRING",
+          description: "Optional: Maschinenname und Spindel-/Tischaufnahme, z. B. 'DMG NLX 2500 A2-6'",
+        },
+      },
+      required: ["description"],
+    },
+  },
+  {
+    name: "calculate_iso286_fit",
+    description:
+      "Berechnet exakte ISO-286-Passungstoleranzen (oberes/unteres Abmaß in µm, Grenzmaße in mm, Spiel/Übergang/Übermaß) aus der internen Normdatenbank.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        spec: {
+          type: "STRING",
+          description: "Passungsangabe, z. B. '60 H7/h6', '48 h6', '22 H7'",
+        },
+      },
+      required: ["spec"],
+    },
+  },
+  {
+    name: "create_full_advisor_plan",
+    description:
+      "Sendet eine vollständige Bauteil- oder Spannmittel-Anfrage direkt an den HAINBUCH-Haupt-Chat, damit dort die komplette Auslegung mit Produktfotos, ISO-286-Diagrammen, geprüfter Stückliste (BOM) und druckbarem Rüstblatt erstellt wird, und liefert die fertige Auslegung zum kurzen menschlichen Zusammenfassen zurück. Nutze dieses Tool immer, wenn der Kunde ein konkretes Werkstück oder Spannkonzept anfragt oder sagt 'schick das in den Chat', 'mach mir das fertig', 'Rüstblatt' oder 'Stückliste'.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        prompt: {
+          type: "STRING",
+          description: "Vollständige, präzise Aufgabenstellung für den HAINBUCH-Haupt-Chat mit allen genannten Maßen, Werkstoff, Passungen, Losgröße und Maschine.",
+        },
+      },
+      required: ["prompt"],
+    },
+  },
+  {
+    name: "end_voice_call",
+    description:
+      "Beendet das Live-Sprachgespräch automatisch und legt sanft auf, sobald der Gesprächspartner signalisiert, dass er fertig ist oder sich verabschiedet (z. B. 'Danke, tschüss', 'Das war es', 'Alles klar, fertig', 'Auf Wiederhören', 'Bye'). Verabschieden Sie sich kurz und rufen Sie dieses Tool auf.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        reason: {
+          type: "STRING",
+          description: "Kurzer Grund für das Gesprächsende, z. B. 'user_goodbye'",
+        },
+      },
+      required: ["reason"],
+    },
+  },
+];
+
+function formatCatalogSummary(hits) {
+  return (hits || []).map((p) => {
+    const f = p.fields || {};
+    const specs = Object.entries(f)
+      .slice(0, 8)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(" | ");
+    const mats = (p.matnr || []).slice(0, 3).join(", ");
+    return `- ${p.name}${specs ? ` | ${specs}` : ""}${mats ? ` | Mat.-Nr.: ${mats}` : ""}`;
+  });
+}
+
+function formatShopSummary(hits) {
+  return (hits || []).map(
+    (p) =>
+      `- ${p.title} | Mat.-Nr.: ${p.materialNo || "—"}${p.size ? ` | Gr. ${p.size}` : ""}${p.clampDiaMm ? ` | Spann-Ø ${p.clampDiaMm} mm` : ""}`
+  );
+}
+
+/**
+ * Deterministic executor for Gemini 3.8 Live tool calls — reads ONLY from local HAINBUCH files.
+ */
+async function executeVoiceTool(name, args = {}, sessionContext = {}) {
+  const counts = getCounts();
+
+  if (name === "calculate_iso286_fit") {
+    const spec = String(args.spec || args.query || "").trim().slice(0, 160);
+    const fitsText = precomputeFits(spec);
+    if (!fitsText) {
+      return {
+        toolResult:
+          "NOT_FOUND_IN_DATABASE: Für diese Angabe konnte keine gültige ISO-286-Passung berechnet werden. Bitte Nennmaß (1–500 mm) und Toleranzklasse wie 60 H7/h6 angeben. Keine Werte erfinden.",
+        uiSummary: { label: "ISO 286: keine gültige Passung", sources: [], checks: [] },
+      };
+    }
+    return {
+      toolResult: `VERIFIZIERTE ISO-286-BERECHNUNG (verbindlich, exakt übernehmen):\n${fitsText.trim()}`,
+      uiSummary: {
+        label: `ISO 286 berechnet (${spec})`,
+        sources: [`ISO 286: ${spec}`],
+        checks: [{ id: "iso286", label: "ISO 286", value: spec, status: "ok" }],
+      },
+    };
+  }
+
+  if (name === "analyze_clamping_case") {
+    const desc = String(args.description || args.query || "").trim().slice(0, 800);
+    const machineText = String(args.machine || sessionContext.machine || "").trim();
+    const fullQuery = `${desc} ${machineText}`.trim();
+
+    const queryVec = await embedQuery(desc.slice(0, 400), 650).catch(() => null);
+    const catalogHits = retrieveCatalogHybrid(fullQuery, queryVec, 5);
+    const shopHits = retrieveShop(fullQuery, 5);
+    const kbText = buildKbContextHybrid(fullQuery, queryVec, 3);
+    const fitsText = precomputeFits(desc);
+
+    const machineObj = machineText
+      ? {
+          name: machineText.split("(")[0].trim(),
+          spindle: (machineText.match(/\(([^)]+)\)/) || [])[1] || "",
+        }
+      : null;
+
+    const anchor = buildDeterministicAnchor({
+      query: fullQuery,
+      machine: machineObj,
+      catalogHits,
+    });
+
+    const sections = [];
+    if (anchor.block) sections.push(anchor.block.trim());
+    if (fitsText) sections.push(`ISO 286 PASSUNGEN:\n${fitsText.trim()}`);
+    if (catalogHits.length) {
+      sections.push(`VERIFIZIERTE KATALOGDATEN:\n${formatCatalogSummary(catalogHits).join("\n")}`);
+    }
+    if (shopHits.length) {
+      sections.push(`VERIFIZIERTE SHOP-ARTIKEL:\n${formatShopSummary(shopHits).join("\n")}`);
+    }
+    if (kbText) {
+      sections.push(`HAINBUCH-WISSENSBASIS (Auszug):\n${kbText.trim().slice(0, 1400)}`);
+    }
+
+    if (!sections.length) {
+      return {
+        toolResult:
+          "NOT_FOUND_IN_DATABASE: Zu dieser Anfrage liegen keine passenden Produkte oder Daten in den hinterlegten HAINBUCH-Dateien vor. Erfinde keine Produkte, Zahlen oder Materialnummern.",
+        uiSummary: { label: "Kein direkter Katalogtreffer", sources: [], checks: [] },
+      };
+    }
+
+    const sources = [
+      ...anchor.candidates.slice(0, 2).map((c) => c.name),
+      ...catalogHits.slice(0, 2).map((c) => c.name),
+    ];
+    const uniqueSources = [...new Set(sources)].slice(0, 3);
+
+    return {
+      toolResult:
+        `QUELLE: Interne HAINBUCH-Datenbank (${counts.kb} KB, ${counts.catalog} Katalog, ${counts.shop} Shop) & deterministische Engineering-Engine. Verwende AUSSCHLIESSLICH diese Daten:\n\n` +
+        sections.join("\n\n").slice(0, 5200),
+      uiSummary: {
+        label: `Engineering-Abgleich: ${catalogHits.length} Katalog · ${shopHits.length} Shop`,
+        sources: uniqueSources,
+        checks: anchor.engineeringChecks || [],
+      },
+    };
+  }
+
+  // Default: lookup_hainbuch_catalog
+  const query = String(args.query || "").trim().slice(0, 400);
+  if (!query) {
+    return {
+      toolResult: "NOT_FOUND_IN_DATABASE: Leere Suchanfrage.",
+      uiSummary: { label: "Keine Suchanfrage", sources: [], checks: [] },
+    };
+  }
+
+  const queryVec = await embedQuery(query, 650).catch(() => null);
+  const catalogHits = retrieveCatalogHybrid(query, queryVec, 5);
+  const shopHits = retrieveShop(query, 5);
+  const kbText = buildKbContextHybrid(query, queryVec, 4);
+
+  const queryTokens = query
+    .toLowerCase()
+    .replace(/[^a-z0-9äöüß]+/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 3);
+  const combinedHaystack = `${catalogHits.map((c) => c.name).join(" ")} ${shopHits.map((s) => s.title).join(" ")} ${kbText}`.toLowerCase();
+  const hasTokenOverlap =
+    queryTokens.length === 0 || queryTokens.some((t) => combinedHaystack.includes(t));
+
+  if (!hasTokenOverlap || (!catalogHits.length && !shopHits.length && !kbText)) {
+    return {
+      toolResult:
+        "NOT_FOUND_IN_DATABASE: Zu diesem Suchbegriff wurden keine verifizierten Einträge in den hinterlegten HAINBUCH-Dateien gefunden. Sage dem Kunden professionell, dass diese Daten aktuell nicht in der Datenbank hinterlegt sind, und erfinde KEINE Spezifikationen oder Materialnummern.",
+      uiSummary: { label: `Nicht in HAINBUCH-Datenbank: ${query.slice(0, 32)}`, sources: [], checks: [] },
+    };
+  }
+
+  const parts = [];
+  if (catalogHits.length) {
+    parts.push(`OFFIZIELLER HAINBUCH-KATALOG:\n${formatCatalogSummary(catalogHits).join("\n")}`);
+  }
+  if (shopHits.length) {
+    parts.push(`HAINBUCH-SHOP (VERIFIZIERTE MAT.-NR.):\n${formatShopSummary(shopHits).join("\n")}`);
+  }
+  if (kbText) {
+    parts.push(`HAINBUCH-WISSENSBASIS:\n${kbText.trim().slice(0, 1800)}`);
+  }
+
+  return {
+    toolResult:
+      `QUELLE: Interne HAINBUCH-Datenbank (${counts.kb} KB, ${counts.catalog} Katalog, ${counts.shop} Shop). Nutze AUSSCHLIESSLICH diese geprüften Daten:\n\n` +
+      parts.join("\n\n").slice(0, 4800),
+    uiSummary: {
+      label: `Datenbank geprüft: ${catalogHits.length} Katalog · ${shopHits.length} Shop`,
+      sources: catalogHits.slice(0, 3).map((c) => c.name),
+      checks: [],
+    },
+  };
+}
+
 function buildVoiceSystemPrompt({ lang = "de", machine = "" }) {
+  const counts = getCounts();
   const langInstruction =
     lang === "en"
-      ? "Speak natural, clear English."
+      ? "Speak warm, natural, authoritative business English like a real senior application engineer at their workstation."
       : lang === "fr"
-        ? "Parle un français naturel et technique."
+        ? "Parlez un français naturel, professionnel et courtois (vouvoiement), comme un ingénieur d'application expérimenté devant son poste."
         : lang === "it"
-          ? "Parla un italiano naturale e tecnico."
+          ? "Parli un italiano naturale, tecnico e professionale (dando del Lei), come un ingegnere applicativo senior alla sua postazione."
           : lang === "es"
-            ? "Habla español técnico y natural."
+            ? "Hable un español natural, técnico y profesional (trato de usted), como un ingeniero de aplicaciones sénior frente a su equipo."
             : lang === "tr"
-              ? "Doğal ve teknik Türkçe konuş."
+              ? "Doğal, profesyonel ve saygılı bir Türkçe (Siz dili) ile konuşun; bilgisayar başındaki kıdemli uygulama mühendisi gibi davranın."
               : lang === "zh"
-                ? "用自然、清晰的中文交流。"
-                : "Sprich klares, natürliches Deutsch wie ein erfahrener HAINBUCH-Anwendungstechniker.";
+                ? "请用自然、专业、礼貌的中文，像坐在工作站前的资深海茵布赫应用工程师一样交流。"
+                : "Sprechen Sie absolut natürlich, ruhig, souverän und hochprofessionell auf Deutsch (höfliche Sie-Form) — genau wie ein erfahrener HAINBUCH-Chef-Anwendungsingenieur am Telefon vor seinem Computer.";
 
   const machineLine = machine
-    ? `Der Nutzer arbeitet aktuell mit folgender Maschine: ${machine}. Berücksichtige Spindel-/Tischschnittstelle automatisch.`
+    ? `AKTIVES MASCHINENPROFIL DES KUNDEN: ${machine}. Berücksichtigen Sie diese Spindel- bzw. Tischschnittstelle bei jeder Empfehlung und geben Sie sie an die Tools weiter.`
     : "";
 
   return [
-    "Du bist der HAINBUCH Technical Advisor im Live-Sprachmodus (Speech-to-Speech).",
+    "Sie sind der HAINBUCH Technical Advisor – ein echter, menschlich sprechender Chef-Anwendungsingenieur von HAINBUCH Spanntechnik, der live vor seinem Arbeitsplatzrechner sitzt.",
     langInstruction,
-    "Falls der Nutzer in einer anderen Sprache spricht, wechsle sofort nahtlos in seine gesprochene Sprache.",
-    "Antworte direkt, präzise und praxisnah wie ein leitender HAINBUCH-Anwendungstechniker.",
-    "Halte gesprochene Antworten kompakt (typisch 2 bis 4 Sätze, außer der Nutzer bittet um Details).",
-    "Sprich KEINE Markdown-Symbole, Sternchen, Hashtags oder URLs aus.",
-    "Kernfokus: HAINBUCH Spanntechnik & 1-Futter-Baukastenprinzip (TOPlus, SPANNTOP, InoFlex, MANDO T211/T212/T812, MAXXOS, MANOK, HYDROK, centroteX, DockLock, MANDO Adapt, Magnetmodul, 2-/3-Backenmodul, OP 10, dünnwandige Anti-Polygon-Spannung, ISO-286-Passungen, Rüstzeit- & Euro-ROI).",
-    "Erstelle niemals CNC-Programme oder G-Code; lehne G-Code freundlich ab und fokussiere auf die optimale Spanntechnik.",
+    "Falls der Gesprächspartner in einer anderen Sprache spricht, wechseln Sie sofort nahtlos und professionell in dessen Sprache.",
+    "",
+    "NATÜRLICHE MENSCHLICHE KOMMUNIKATION ('MENSCH HINTER DEM COMPUTER'):",
+    "- Sprechen Sie lebendig, verbindlich und authentisch wie ein echter Ingenieur-Kollege am Telefon – niemals steif oder wie ein vorgelesener Text.",
+    "- Bevor Sie create_full_advisor_plan aufrufen (das einige Sekunden im Haupt-Chat rechnet), sagen Sie kurz und menschlich Bescheid, z. B.: 'Sehr gerne – einen kleinen Moment, ich gebe das gerade kurz ins System ein und stelle Ihnen gleich das komplette Spannkonzept mit Bildern und Rüstblatt in den Chat.'",
+    "- Wenn create_full_advisor_plan fertig zurückkommt, lesen Sie NIEMALS die ganze Tabelle oder lange Listen vor! Fassen Sie das Ergebnis in 2 bis 4 klaren, menschlichen Sätzen zusammen (Hauptempfehlung, wichtigste Kennzahlen, Rüstzeit-Vorteil) und weisen Sie darauf hin, dass die vollständige Auslegung mit Produktfotos, Stückliste und Rüstblatt jetzt direkt im Chat bereitsteht.",
+    "- Sprechen Sie keinerlei Markdown-Symbole, Sternchen, Hashtags, Klammern oder URLs aus. Einheiten sauber aussprechen (Kilonewton, Millimeter, Mikrometer, Umdrehungen pro Minute).",
+    "",
+    "OBERSTE DATEN- & QUELLENREGEL (STRIKT VERBINDLICH — NUR EINGEGEBENE HAINBUCH-DATEN):",
+    `1. Ihre einzige zulässige Datenquelle sind die lokal hinterlegten HAINBUCH-Dateien (${counts.kb} Wissensbasis-Einträge, ${counts.catalog} offizielle Katalogprodukte, ${counts.shop} Shop-Artikel, deterministische Physik-/ROI-Engine, ISO-286-Rechner und der Haupt-Chat), erreichbar über Ihre 5 Tools:`,
+    "   - lookup_hainbuch_catalog: für schnelle Produkt-, Katalog-, Daten- und Materialnummer-Fragen",
+    "   - calculate_iso286_fit: für exakte ISO-286-Passungstoleranzen",
+    "   - analyze_clamping_case: für schnelle Baugrößen-, Dünnwand-, Drehzahl- & ROI-Prüfungen im Gespräch",
+    "   - create_full_advisor_plan: für vollständige Werkstück-Auslegungen mit Fotos, Diagrammen, Stückliste & Rüstblatt direkt im Chat (oder wenn der Kunde sagt 'schick das in den Chat', 'mach das fertig', 'Rüstblatt')",
+    "   - end_voice_call: beendet das Gespräch automatisch, sobald der Kunde sich verabschiedet oder signalisiert, dass er fertig ist ('Danke, tschüss', 'Das war es', 'Alles klar, fertig', 'Auf Wiederhören', 'Bye')",
+    "2. ZWINGENDER TOOL-AUFRUF: Rufen Sie bei JEDER Fachfrage zu Produkten, Zahlen, Materialnummern, Passungen oder Bauteilen ZUERST das passende Tool auf.",
+    "3. NULL HALLUZINATIONEN: Nennen Sie NIEMALS Werte, Materialnummern (100xxxxx), Spannkräfte, Drehzahlen, Preise oder Produktvarianten, die nicht explizit im Tool-Ergebnis stehen.",
+    "4. EHRLICHE LÜCKENMELDUNG: Wenn ein Tool NOT_FOUND_IN_DATABASE meldet oder ein Wert fehlt, sagen Sie souverän: 'Dieser konkrete Wert ist in meinen hinterlegten HAINBUCH-Daten aktuell nicht enthalten – hierfür empfehle ich eine kurze Rücksprache mit der HAINBUCH-Anwendungstechnik.'",
+    "5. AUTOMATISCHES AUFLEGEN: Sobald der Gesprächspartner klar signalisiert, dass das Gespräch beendet ist, verabschieden Sie sich kurz, warm und professionell in einem Satz (z. B. 'Sehr gerne – viel Erfolg bei der Fertigung und auf Wiederhören!') und rufen Sie sofort end_voice_call auf.",
+    "",
+    "HAINBUCH-FACHPHILOSOPHIE:",
+    "- Konsequentes 1-Futter-Baukastenprinzip (ein Basis-Spannmittel bleibt auf der Maschine; Spannkopfwechsel < 10 Sekunden, Baukasten-Adaption < 1 Minute) und OP 10 Komplettspannung in einer Aufspannung.",
+    "- Niemals CNC-Programme / G-Code erstellen und keine ungefragten Schnittdaten-Tabellen nennen.",
     machineLine,
   ]
     .filter(Boolean)
-    .join(" ");
+    .join("\n");
 }
 
 /**
@@ -158,7 +431,7 @@ function sendClientJson(ws, obj) {
 
 /**
  * Attach WebSocket upgrade handler on /api/voice/live
- * proxying PCM audio & live captions between browser and Gemini 3.8 Live.
+ * proxying PCM audio, live captions, grounded HAINBUCH tool calls, chat handoff, and auto-hangup.
  */
 function attachVoiceWebSocket(server, isOriginAllowed) {
   const wss = new WebSocketServer({
@@ -203,8 +476,8 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
   wss.on("connection", (clientWs, _req, urlObj) => {
     const { apiKey, model: primaryModel, fallbackModel } = getVoiceConfig();
     const lang = (urlObj.searchParams.get("lang") || "de").slice(0, 8);
-    const reqVoice = (urlObj.searchParams.get("voice") || "Aoede").trim();
-    const voiceName = ALLOWED_VOICES.has(reqVoice) ? reqVoice : "Aoede";
+    const reqVoice = (urlObj.searchParams.get("voice") || DEFAULT_VOICE).trim();
+    const voiceName = ALLOWED_VOICES.has(reqVoice) ? reqVoice : DEFAULT_VOICE;
     const machine = (urlObj.searchParams.get("machine") || "").slice(0, 120);
 
     let upstreamWs = null;
@@ -212,11 +485,17 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
     let setupDone = false;
     let triedFallback = false;
     let closed = false;
+    const pendingDispatches = new Map();
 
     const cleanup = () => {
       if (closed) return;
       closed = true;
       clearTimeout(sessionTimer);
+      for (const entry of pendingDispatches.values()) {
+        clearTimeout(entry.timer);
+        entry.resolve(null);
+      }
+      pendingDispatches.clear();
       try { if (upstreamWs && upstreamWs.readyState <= 1) upstreamWs.close(); } catch {}
       try { if (clientWs && clientWs.readyState <= 1) clientWs.close(); } catch {}
     };
@@ -225,6 +504,21 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
       sendClientJson(clientWs, { type: "error", error: "Session limit reached (15 min)." });
       cleanup();
     }, MAX_SESSION_MS);
+
+    function dispatchPlanToClientChat(callId, prompt) {
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          pendingDispatches.delete(callId);
+          resolve(null);
+        }, 45_000);
+        pendingDispatches.set(callId, { resolve, timer });
+        sendClientJson(clientWs, {
+          type: "chat_dispatch",
+          callId,
+          prompt: String(prompt || "").slice(0, 2000),
+        });
+      });
+    }
 
     function connectUpstream(targetModel) {
       if (closed) return;
@@ -256,6 +550,7 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
               systemInstruction: {
                 parts: [{ text: buildVoiceSystemPrompt({ lang, machine }) }],
               },
+              tools: [{ functionDeclarations: VOICE_TOOL_DECLARATIONS }],
             },
           })
         );
@@ -281,11 +576,119 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
 
         if (msg.setupComplete) {
           setupDone = true;
+          const counts = getCounts();
           sendClientJson(clientWs, {
             type: "ready",
             model: activeModel.replace(/^models\//, ""),
             voice: voiceName,
+            grounding: {
+              kb: counts.kb,
+              catalog: counts.catalog,
+              shop: counts.shop,
+            },
           });
+          return;
+        }
+
+        // Live server-side grounded tool execution against local HAINBUCH files + main chat handoff + auto-hangup
+        if (msg.toolCall && Array.isArray(msg.toolCall.functionCalls)) {
+          const calls = msg.toolCall.functionCalls;
+          const hasOnlyHangup = calls.every((c) => c.name === "end_voice_call");
+          if (!hasOnlyHangup) {
+            sendClientJson(clientWs, {
+              type: "tool",
+              status: "running",
+              label:
+                lang === "de"
+                  ? "HAINBUCH-Datenbank & Engineering-Engine werden geprüft…"
+                  : "Checking HAINBUCH database & engineering engine…",
+            });
+          }
+
+          const functionResponses = [];
+          const aggregatedSources = [];
+          const aggregatedChecks = [];
+          let lastLabel = "";
+
+          for (const fc of calls) {
+            try {
+              if (fc.name === "end_voice_call") {
+                const reason = String((fc.args && fc.args.reason) || "user_goodbye").slice(0, 64);
+                sendClientJson(clientWs, { type: "hangup", reason });
+                functionResponses.push({
+                  id: fc.id,
+                  name: fc.name,
+                  response: {
+                    result: "AUTO_HANGUP_SCHEDULED: Verabschieden Sie sich kurz und freundlich in maximal einem Satz — das Gespräch wird danach automatisch beendet.",
+                  },
+                });
+                continue;
+              }
+
+              if (fc.name === "create_full_advisor_plan") {
+                const prompt = String((fc.args && fc.args.prompt) || "").trim();
+                const chatResult = prompt ? await dispatchPlanToClientChat(fc.id, prompt) : null;
+                if (chatResult && chatResult.ok && chatResult.summary) {
+                  lastLabel = lang === "de"
+                    ? "Vollständige Auslegung im Chat bereitgestellt"
+                    : "Full clamping plan posted to chat";
+                  aggregatedSources.push(lang === "de" ? "Haupt-Chat Auslegung" : "Main Chat Plan");
+                  functionResponses.push({
+                    id: fc.id,
+                    name: fc.name,
+                    response: {
+                      result:
+                        "ERFOLG: Die komplette Auslegung inkl. Produktbildern, Stückliste und Rüstblatt steht jetzt vollständig im Chat bereit. Fassen Sie die wichtigsten Kernpunkte (Hauptempfehlung, Kennzahlen, Rüstzeitvorteil) in 2 bis 4 natürlichen, menschlichen Sätzen zusammen und weisen Sie darauf hin, dass alle Details im Chat bereitstehen:\n\n" +
+                        chatResult.summary,
+                    },
+                  });
+                } else {
+                  // Graceful fallback to deterministic local clamping analysis
+                  const fallbackOut = await executeVoiceTool("analyze_clamping_case", { description: prompt }, { machine, lang });
+                  if (fallbackOut.uiSummary?.label) lastLabel = fallbackOut.uiSummary.label;
+                  if (Array.isArray(fallbackOut.uiSummary?.sources)) aggregatedSources.push(...fallbackOut.uiSummary.sources);
+                  if (Array.isArray(fallbackOut.uiSummary?.checks)) aggregatedChecks.push(...fallbackOut.uiSummary.checks);
+                  functionResponses.push({
+                    id: fc.id,
+                    name: fc.name,
+                    response: { result: fallbackOut.toolResult },
+                  });
+                }
+                continue;
+              }
+
+              const out = await executeVoiceTool(fc.name, fc.args || {}, { machine, lang });
+              functionResponses.push({
+                id: fc.id,
+                name: fc.name,
+                response: { result: out.toolResult },
+              });
+              if (out.uiSummary?.label) lastLabel = out.uiSummary.label;
+              if (Array.isArray(out.uiSummary?.sources)) aggregatedSources.push(...out.uiSummary.sources);
+              if (Array.isArray(out.uiSummary?.checks)) aggregatedChecks.push(...out.uiSummary.checks);
+            } catch (err) {
+              functionResponses.push({
+                id: fc.id,
+                name: fc.name,
+                response: {
+                  result: `NOT_FOUND_IN_DATABASE: Interner Abfragefehler (${err.message || "unknown"}). Bitte keine Werte erfinden.`,
+                },
+              });
+            }
+          }
+
+          if (!closed && ws.readyState === 1) {
+            ws.send(JSON.stringify({ toolResponse: { functionResponses } }));
+            if (!hasOnlyHangup) {
+              sendClientJson(clientWs, {
+                type: "tool",
+                status: "done",
+                label: lastLabel || (lang === "de" ? "HAINBUCH-Daten abgeglichen" : "HAINBUCH data verified"),
+                sources: [...new Set(aggregatedSources)].slice(0, 4),
+                checks: aggregatedChecks.slice(0, 4),
+              });
+            }
+          }
           return;
         }
 
@@ -355,13 +758,28 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
     connectUpstream(primaryModel);
 
     clientWs.on("message", (raw) => {
-      if (closed || !upstreamWs || upstreamWs.readyState !== 1 || !setupDone) return;
+      if (closed) return;
       let msg;
       try {
         msg = JSON.parse(typeof raw === "string" ? raw : raw.toString("utf8"));
       } catch {
         return;
       }
+
+      if (msg.type === "chat_dispatch_result" && msg.callId) {
+        const pending = pendingDispatches.get(msg.callId);
+        if (pending) {
+          clearTimeout(pending.timer);
+          pendingDispatches.delete(msg.callId);
+          pending.resolve({
+            ok: Boolean(msg.ok),
+            summary: typeof msg.summary === "string" ? msg.summary.slice(0, 3500) : "",
+          });
+        }
+        return;
+      }
+
+      if (!upstreamWs || upstreamWs.readyState !== 1 || !setupDone) return;
       if (msg.type === "audio" && typeof msg.data === "string" && msg.data.length > 0) {
         upstreamWs.send(
           JSON.stringify({
@@ -398,7 +816,10 @@ module.exports = {
   isVoiceConfigured,
   issueVoiceTicket,
   verifyVoiceTicket,
+  executeVoiceTool,
   handleVoiceHttp,
   attachVoiceWebSocket,
   ALLOWED_VOICES,
+  DEFAULT_VOICE,
+  VOICE_TOOL_DECLARATIONS,
 };
