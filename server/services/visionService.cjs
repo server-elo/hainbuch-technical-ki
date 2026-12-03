@@ -27,6 +27,7 @@ Regeln:
 - Erfinde NICHTS! Nicht sichtbare Felder bleiben "" / [] / null.
 - rectangularDims nur bei eckigen/prismatischen Teilen als {"l": 135, "w": 60, "h": 60} (in mm), sonst null.
 - outerDiameters und innerDiameters als Zahlen (in mm), strikt getrennt nach Außen-Ø vs. Bohrung/Innen-Ø.
+- WICHTIG bei Gewinden: Nenndurchmesser eines AUSSENGEWINDES (z. B. "Außengewinde M72x1,5" -> 72) gehört IMMER AUCH in outerDiameters! Ein INNENGEWINDE (z. B. "Innengewinde M58x1,5" -> 58) gehört in innerDiameters. Kennzeichne in threads immer klar "Außengewinde" oder "Innengewinde".
 - Form-/Lagetoleranzen IMMER exakt MIT ihren Bezügen (z. B. "|A") ablesen.
 - Unleserliche Stellen in notes als "[unleserlich]" markieren.`;
 
@@ -60,18 +61,30 @@ function parseStructuredOcrJson(rawText) {
     }
     const qty = Number(String(obj.quantity ?? "").replace(/[.,]/g, ""));
     const wall = Number(String(obj.wallThicknessMm ?? "").replace(",", "."));
+    const outerDiameters = toNums(obj.outerDiameters);
+    const innerDiameters = toNums(obj.innerDiameters);
+    const threads = toStrs(obj.threads);
+    // Deterministic promotion of labeled external/internal threads (e.g. "Außengewinde M72x1,5" -> OD 72 mm)
+    for (const th of threads) {
+      const m = th.match(/\b(?:M|Tr)\s*(\d{2,3}(?:[.,]\d+)?)/i);
+      if (!m) continue;
+      const d = Number(m[1].replace(",", "."));
+      if (!Number.isFinite(d) || d < 10 || d > 600) continue;
+      if (/außen|external|ext\./i.test(th) && !outerDiameters.includes(d)) outerDiameters.push(d);
+      else if (/innen|internal|int\./i.test(th) && !innerDiameters.includes(d)) innerDiameters.push(d);
+    }
     return {
       workpieceType: String(obj.workpieceType || "").trim().slice(0, 80),
       drawingNo: String(obj.drawingNo || "").trim().slice(0, 48),
       material: String(obj.material || "").trim().slice(0, 60),
       hardness: String(obj.hardness || "").trim().slice(0, 40),
       quantity: Number.isFinite(qty) && qty > 0 ? qty : null,
-      outerDiameters: toNums(obj.outerDiameters),
-      innerDiameters: toNums(obj.innerDiameters),
+      outerDiameters,
+      innerDiameters,
       rectangularDims,
       wallThicknessMm: Number.isFinite(wall) && wall > 0 && wall < 200 ? wall : null,
       fits: toStrs(obj.fits),
-      threads: toStrs(obj.threads),
+      threads,
       gdt: toStrs(obj.gdt),
       roughness: toStrs(obj.roughness),
       drawingErrors: toStrs(obj.drawingErrors),
