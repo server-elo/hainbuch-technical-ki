@@ -163,16 +163,47 @@ function extractDiametersByRole(query) {
     const d = parseFloat(m[1].replace(",", "."));
     if (d >= 2 && d <= 600) { id.add(d); all.add(d); }
   }
+  const idThreadRx = /(?:innen[\s-]*gewinde|internal\s+thread)[^.;,\n]{0,24}?\b(?:M|Tr)\s*(\d{2,3}(?:[.,]\d+)?)/gi;
+  while ((m = idThreadRx.exec(q)) !== null) {
+    const d = parseFloat(m[1].replace(",", "."));
+    if (d >= 10 && d <= 600) { id.add(d); all.add(d); }
+  }
 
-  const odRx = /(?:außen[\s-]*ø|außendurchmesser|welle|zapfen|\bod\b)\s*[:=]?\s*[Øø]?\s*(\d{1,3}(?:[.,]\d+)?)/gi;
+  const odRx = /(?:außen[\s-]*ø|außendurchmesser|rohdurchmesser|roh[\s-]*ø|welle|zapfen|\bod\b)\s*[:=]?\s*[Øø]?\s*(\d{1,3}(?:[.,]\d+)?)/gi;
   while ((m = odRx.exec(q)) !== null) {
     const d = parseFloat(m[1].replace(",", "."));
     if (d >= 2 && d <= 600) { od.add(d); all.add(d); }
+  }
+  const odThreadRx = /(?:außen[\s-]*gewinde|external\s+thread)[^.;,\n]{0,24}?\b(?:M|Tr)\s*(\d{2,3}(?:[.,]\d+)?)/gi;
+  while ((m = odThreadRx.exec(q)) !== null) {
+    const d = parseFloat(m[1].replace(",", "."));
+    if (d >= 10 && d <= 600) { od.add(d); all.add(d); }
   }
   const shaftFitRx = /\b(\d{1,3}(?:[.,]\d+)?)\s*(?:mm\b)?\s*(?:h[5-9]|g[5-7]|f[6-8]|k[4-7]|js[5-8])\b/g;
   while ((m = shaftFitRx.exec(q)) !== null) {
     const d = parseFloat(m[1].replace(",", "."));
     if (d >= 2 && d <= 600) { od.add(d); all.add(d); }
+  }
+  // Natural German number-before-keyword phrasing: "75 durchmesser", "75 mm durchmesser", "75 innen-durchmesser"
+  const revDiaRx = /\b(\d{1,3}(?:[.,]\d+)?)\s*(?:mm\s*)?(außen[\s-]*|innen[\s-]*)?(?:durchmesser|diameter)\b/gi;
+  while ((m = revDiaRx.exec(q)) !== null) {
+    const d = parseFloat(m[1].replace(",", "."));
+    if (d >= 2 && d <= 600) {
+      if (m[2] && /innen/i.test(m[2])) id.add(d);
+      else od.add(d);
+      all.add(d);
+    }
+  }
+  // Raw stock / tube / bar phrasing: "rohr material wird 75 durchmesser haben", "rohmaterial 75", "75er rohr"
+  const rawStockRx = /(?:roh(?:material|ling|teil)|rohr(?:[\s-]*material)?|rundmaterial|vollmaterial|stangenmaterial)\b[^.;,\n]{0,24}?\b(\d{1,3}(?:[.,]\d+)?)(?:\s*(?:mm\b|er\b|durchmesser\b|ø))?/gi;
+  while ((m = rawStockRx.exec(q)) !== null) {
+    const d = parseFloat(m[1].replace(",", "."));
+    if (d >= 4 && d <= 600) { od.add(d); all.add(d); }
+  }
+  const erStockRx = /\b(\d{1,3})er\s+(?:rohr|welle|stange|rundmaterial|rohling)\b/gi;
+  while ((m = erStockRx.exec(q)) !== null) {
+    const d = parseFloat(m[1]);
+    if (d >= 4 && d <= 600) { od.add(d); all.add(d); }
   }
 
   const rx = /(?:[Øø]|durchmesser|bohrung|außen[\s-]*ø|innen[\s-]*ø|\bod\b|\bid\b)\s*[:=]?\s*(\d{1,3}(?:[.,]\d+)?)/gi;
@@ -379,6 +410,7 @@ function retrieveShop(query, top = 20) {
   if (cached) return cached;
   const odSet = new Set(geom.od);
   const idSet = new Set(geom.id);
+  const maxOd = geom.od.length ? Math.max(...geom.od) : 0;
 
   const scored = SHOP.map((p) => {
     let score = 0;
@@ -397,6 +429,16 @@ function retrieveShop(query, top = 20) {
         score += 1.4;
       } else if (p.text.includes(t)) {
         score += 0.8;
+      }
+    }
+
+    // Penalize undersized chuck accessories (e.g. vario quick Gr. 52) when workpiece OD clearly exceeds their chuck size
+    if (maxOd >= 20 && !isIdElem) {
+      const szM = String(p.size || p.title || "").match(/\b(?:gr(?:öße|\.)?\s*|size\s*)?(\d{2,3})\b/i);
+      const itemSize = szM ? Number(szM[1]) : 0;
+      const isSizedChuckAcc = /vario\s*quick|anschlag|grundscheibe|spannkopf|futter/i.test(`${p.title} ${p.category}`);
+      if (isSizedChuckAcc && itemSize >= 26 && itemSize <= 200 && itemSize < maxOd) {
+        score -= 8;
       }
     }
 

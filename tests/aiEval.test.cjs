@@ -217,4 +217,45 @@ describe("AI Layers Offline Evaluation Suite", () => {
     // Concrete Shop SKU (Segmentspannbüchse) should appear first before generic catalog families
     assert.strictEqual(dossier.bom[0].matNr, "10008231");
   });
+
+  test("external threads (Außengewinde M72x1,5) and reverse raw-stock tube diameters (75 durchmesser) size to Größe 80", () => {
+    // Regression #16: Vision OCR + extractGeometry must promote Außengewinde M72x1,5 -> OD 72 mm (Baugröße 80, not 65!)
+    const ocr = parseStructuredOcrJson(JSON.stringify({
+      workpieceType: "Verbindungsmuffe",
+      material: "1.6580",
+      outerDiameters: [64, 62.5],
+      innerDiameters: [56, 52],
+      threads: ["Außengewinde M72x1,5", "Innengewinde M58x1,5"],
+    }));
+    assert.ok(ocr.outerDiameters.includes(72), `Expected 72 in outerDiameters, got ${ocr.outerDiameters}`);
+    assert.ok(ocr.innerDiameters.includes(58), `Expected 58 in innerDiameters, got ${ocr.innerDiameters}`);
+
+    const m72Query = "Verbindungsmuffe Außen-Ø 64 mm, Innen-Ø 56 mm, Ø 52 mm, Außengewinde M72 × 1,5, Innengewinde M58 × 1,5";
+    const g16 = extractGeometry(m72Query);
+    assert.ok(g16.od.includes(72), `extractGeometry should include OD 72 from Außengewinde M72, got ${g16.od}`);
+    const anchor16 = buildDeterministicAnchor({ query: m72Query, structuredOcr: ocr });
+    assert.ok(anchor16.primaryDia >= 72, `primaryDia should be >= 72, got ${anchor16.primaryDia}`);
+    assert.ok(
+      anchor16.candidates.some((c) => /Größe\s*80|Gr\.\s*80/i.test(c.name)),
+      `Expected Größe 80 chuck candidate for M72 OD, got: ${anchor16.candidates.map((c) => c.name).join(", ")}`
+    );
+
+    // Regression #17: "rohr material wird 75 durchmesser haben" -> engineering route + OD 75 + Größe 80 + no Gr. 52 vario quick
+    const q17 = "rohr material wird 75 durchmesser haben";
+    const route17 = classifyIntent({ questionText: q17, hasPriorAnalysis: true, turnCount: 2 });
+    assert.strictEqual(route17.intent, "engineering", `Expected engineering intent for "${q17}", got ${route17.intent}`);
+    const g17 = extractGeometry(q17);
+    assert.ok(g17.od.includes(75), `Expected OD 75 from "${q17}", got ${g17.od}`);
+    const anchor17 = buildDeterministicAnchor({ query: `${m72Query} ${q17}` });
+    assert.strictEqual(anchor17.primaryDia, 75);
+    assert.ok(
+      anchor17.candidates.some((c) => /Größe\s*80|Gr\.\s*80/i.test(c.name)),
+      `Expected Größe 80 for Ø 75 tube, got: ${anchor17.candidates.map((c) => c.name).join(", ")}`
+    );
+    const shopHits = retrieveShop(`${m72Query} ${q17} vario quick`, 6);
+    assert.ok(
+      !shopHits.some((s) => /vario\s*quick.*52/i.test(`${s.title} ${s.size || ""}`)),
+      `Undersized vario quick Gr. 52 should not rank for Ø 75 OD: ${shopHits.map((s) => s.title).join(", ")}`
+    );
+  });
 });
