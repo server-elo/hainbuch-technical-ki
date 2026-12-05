@@ -77,9 +77,9 @@ export function EmptyChatView({
           </span>
           {t.heroBadge}
         </span>
-        <h1 className="text-[1.45rem] leading-[1.12] sm:text-[2.1rem] font-black tracking-tight text-neutral-900 text-balance">
-          {t.heroTitle1}{' '}
-          <span className="text-red-600">{t.heroTitle2}</span>
+        <h1 className="text-[1.45rem] leading-[1.14] sm:text-[2.1rem] font-black tracking-tight text-neutral-900 text-balance">
+          {t.heroTitle1}
+          <span className="block text-red-600">{t.heroTitle2}</span>
         </h1>
         <p className="text-xs sm:text-[0.9rem] text-neutral-500 leading-relaxed mt-2 max-w-xl text-pretty">
           {t.heroText}
