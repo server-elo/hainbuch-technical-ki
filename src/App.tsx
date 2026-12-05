@@ -24,7 +24,6 @@ import MessageText from './components/chat/MessageText';
 // Below-the-fold modals: split into chunks, loaded on demand
 const SetupSheetModal = React.lazy(() => import('./components/SetupSheetModal'));
 const RoiTimeCalculatorModal = React.lazy(() => import('./components/RoiTimeCalculatorModal'));
-const FitCalculatorModal = React.lazy(() => import('./components/FitCalculatorModal'));
 const AuthModal = React.lazy(() => import('./components/AuthModal'));
 const CountryLangPicker = React.lazy(() => import('./components/CountryLangPicker'));
 const HistorySidebar = React.lazy(() => import('./components/HistorySidebar'));
@@ -44,7 +43,6 @@ export default function App() {
   // Modals & UI state
   const [activeSetupSheet, setActiveSetupSheet] = useState<SetupSheetData | null>(null);
   const [showRoiModal, setShowRoiModal] = useState(false);
-  const [showFitCalc, setShowFitCalc] = useState(false);
   const [showVoice, setShowVoice] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<PreviewDoc | null>(null);
   const [inputValue, setInputValue] = useState('');
@@ -208,7 +206,6 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showFitCalc) return;
         if (previewDoc) {
           closePreviewDoc();
         } else if (isLoading) {
@@ -221,7 +218,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isLoading, attachedFile, previewDoc, showFitCalc, stopGeneration]);
+  }, [isLoading, attachedFile, previewDoc, stopGeneration]);
 
   // Auto-scroll (active conversation only, never scroll start screen away)
   useEffect(() => {
@@ -422,7 +419,6 @@ export default function App() {
           onDeleteAccount={handleDeleteAccount}
           onResetChat={resetChat}
           onOpenRoiModal={() => setShowRoiModal(true)}
-          onOpenFitCalc={() => setShowFitCalc(true)}
         />
 
         {isLoading && pipeline && (
@@ -564,21 +560,6 @@ export default function App() {
       {showRoiModal && (
         <Suspense fallback={null}>
           <RoiTimeCalculatorModal isOpen={showRoiModal} onClose={() => setShowRoiModal(false)} t={t} />
-        </Suspense>
-      )}
-
-      {showFitCalc && (
-        <Suspense fallback={null}>
-          <FitCalculatorModal
-            isOpen={showFitCalc}
-            onClose={() => setShowFitCalc(false)}
-            onAskAdvisor={(prompt) => {
-              if (!isLoggedIn) setShowFitCalc(false);
-              void executeSubmit(prompt, null);
-            }}
-            uiLang={uiLang}
-            t={t}
-          />
         </Suspense>
       )}
 

@@ -10,8 +10,8 @@ export const T = {
     welcome:
       'Willkommen beim HAINBUCH Technical Advisor. Ich helfe bei allem rund um Zerspanung und Spanntechnik:\n\n📐 Zeichnung fotografieren oder als PDF/DXF anhängen → kompletter Arbeitsplan mit Spannmittel-Empfehlung\n🔧 Fertigungsfragen — Passungen (ISO 286), Schnittdaten, Toleranzen, Werkstoffe\n📦 Produktfragen — Spannbereiche, Drehzahlen, Baugrößen aus dem Katalog\n🛠️ Praxisprobleme — Rattern, Rundlauf, Spannkraft, Prozessauslegung\n🎓 Auch für Einsteiger — fragen Sie einfach, ich erkläre gern\n\nHaben Sie bereits ein Spannfutter (z. B. HAINBUCH SPANNTOP, TOPlus, MANDO) — oder soll ich Ihnen passende Optionen vorschlagen?',
     inputPlaceholder: 'Werkstück beschreiben — z.B. Flansch aus C45, Ø80, Bohrung 22H7, 200 Stück',
-    heroTitle1: 'Vom Werkstück zur Lösung.',
-    heroTitle2: 'Direkt angebotsbereit.',
+    heroTitle1: 'Spanntechnik auf den Punkt.',
+    heroTitle2: 'Fundiert und präzise.',
     heroText:
       'Zeichnung oder Maße eingeben — Sie erhalten sofort die passende HAINBUCH-Spannlösung mit Stückliste und ROI-Argumenten.',
     examplesLabel: 'Praxis-Beispiele & Auslegungen',
@@ -24,7 +24,7 @@ export const T = {
     features: [
       { title: 'Spannmittel & Stückliste', text: 'Passende HAINBUCH-Komponenten & Stückliste (BOM) direkt angebotsbereit.' },
       { title: 'Spannkraft & Verzug', text: 'Anti-Polygon-Check, Rundlauf und Fliehkraft-Reserve.' },
-      { title: 'Passungen nach ISO 286', text: 'Grenzmaße, Spiel und Übermaß mit Toleranzfeld-Diagramm.' },
+      { title: 'Rundlauf & Toleranzen', text: 'Präzise Auslegung für enge Form- und Lagetoleranzen.' },
       { title: 'Rüstzeit- & ROI-Vorteile', text: 'Klare Wirtschaftlichkeits-Argumente für das Kundengespräch.' },
     ],
     analysisTitle: 'Ihre Spannmittel-Analyse',
@@ -74,7 +74,7 @@ export const T = {
     newChat: 'Neuer Chat',
     dropHint: 'Zeichnung hier ablegen',
     uploadCta: 'Zeichnung, PDF oder Foto anhängen',
-    uploadSub: 'HAINBUCH-Spannlösung, Zeichnungsanalyse & ISO-Passungen in Sekunden',
+    uploadSub: 'HAINBUCH-Spannlösung, Zeichnungsanalyse & Stückliste in Sekunden',
     trustLine: 'Richtwerte ohne Gewähr · Katalogdaten von HAINBUCH',
     shopCta: 'Im Shop finden',
     adviceCta: 'Beratung: +49 7144 907-0',
@@ -134,7 +134,7 @@ export const T = {
     close: 'Schließen',
     orDrop: 'oder Datei hierher ziehen',
     scrollDown: 'Zum Ende springen',
-    heroBadge: 'Vertriebs-KI für Spanntechnik',
+    heroBadge: 'HAINBUCH Technical Advisor',
     tryExample: 'Beispiel übernehmen',
     enterHint: 'Enter senden · Shift+Enter neue Zeile',
     passwordLabel: 'Passwort',
@@ -182,8 +182,8 @@ export const T = {
     welcome:
       'Welcome to the HAINBUCH Technical Advisor.\n\nDescribe your application — workpiece, dimensions, fits, batch size. You can write in your own language.\n\nYou will receive a material recommendation, a process plan with machining times, an ISO 286 fit analysis and the matching workholding solutions.\n\nDo you already have a chuck or workholding device (e.g. HAINBUCH SPANNTOP, TOPlus, MANDO) — or shall I suggest suitable options?',
     inputPlaceholder: 'Describe your part — e.g. flange, C45 steel, Ø80, bore 22H7, 200 pcs',
-    heroTitle1: 'From workpiece to solution.',
-    heroTitle2: 'Ready to quote instantly.',
+    heroTitle1: 'Workholding to the point.',
+    heroTitle2: 'Grounded and precise.',
     heroText:
       'Upload a drawing or enter dimensions — get the right HAINBUCH workholding solution with BOM and ROI arguments.',
     examplesLabel: 'Shop-Floor Examples',
@@ -196,7 +196,7 @@ export const T = {
     features: [
       { title: 'Workholding & BOM', text: 'Matching HAINBUCH components and bill of materials ready to quote.' },
       { title: 'Clamping force & distortion', text: 'Anti-polygon check, runout, and centrifugal reserve.' },
-      { title: 'Fits per ISO 286', text: 'Limits, clearance and interference with tolerance-field diagram.' },
+      { title: 'Runout & tolerances', text: 'Precise workholding design for tight geometric tolerances.' },
       { title: 'Setup time & ROI', text: 'Clear cost-efficiency arguments for customer meetings.' },
     ],
     analysisTitle: 'Your manufacturing analysis',
@@ -306,7 +306,7 @@ export const T = {
     close: 'Close',
     orDrop: 'or drag a file here',
     scrollDown: 'Jump to latest',
-    heroBadge: 'Sales AI for Workholding',
+    heroBadge: 'HAINBUCH Technical Advisor',
     tryExample: 'Use example',
     enterHint: 'Enter to send · Shift+Enter for new line',
     passwordLabel: 'Password',
@@ -354,8 +354,8 @@ export const T = {
     welcome:
       '欢迎使用 HAINBUCH 技术顾问。\n\n请描述您的应用——工件、尺寸、配合、批量。您可以用自己的语言书写。\n\n您将获得材料推荐、带加工时间的工艺方案、ISO 286 配合分析以及合适的夹持方案。\n\n您是否已有夹持卡盘或夹具(例如 HAINBUCH SPANNTOP、TOPlus、MANDO)——还是需要我为您推荐合适的选项?',
     inputPlaceholder: '描述您的工件——例如:法兰,C45 钢,Ø80,孔 22H7,200 件',
-    heroTitle1: '从工件到夹紧方案。',
-    heroTitle2: '即刻满足报价需求。',
+    heroTitle1: '夹紧技术，精准到位。',
+    heroTitle2: '有据可依，精确可靠。',
     heroText: '上传图纸或输入尺寸——即刻获得匹配的 HAINBUCH 夹紧方案、物料清单与 ROI 销售论据。',
     examplesLabel: '示例',
     examples: [
@@ -470,7 +470,7 @@ export const T = {
     close: '关闭',
     orDrop: '或将文件拖到此处',
     scrollDown: '跳到最新',
-    heroBadge: '夹紧技术销售 AI 助手',
+    heroBadge: 'HAINBUCH Technical Advisor',
     tryExample: '使用示例',
     enterHint: 'Enter 发送 · Shift+Enter 换行',
     passwordLabel: '密码',
@@ -518,8 +518,8 @@ export const T = {
     welcome:
       'Bienvenido al Asesor Técnico HAINBUCH.\n\nDescriba su aplicación — pieza, dimensiones, ajustes, cantidad. Puede escribir en su idioma.\n\nRecibirá recomendación de material, plan de trabajo con tiempos de mecanizado, análisis de ajustes según ISO 286 y las soluciones de amarre adecuadas.\n\n¿Ya dispone de una pinza o sujeción (p. ej. HAINBUCH SPANNTOP, TOPlus, MANDO) — o prefiere que le proponga opciones adecuadas?',
     inputPlaceholder: 'Describa su pieza — p. ej. brida, acero C45, Ø80, taladro 22H7, 200 uds',
-    heroTitle1: 'De la pieza a la solución.',
-    heroTitle2: 'Lista para ofertar.',
+    heroTitle1: 'Sujeción al punto.',
+    heroTitle2: 'Fundamentada y precisa.',
     heroText: 'Suba un plano o indique las cotas — obtenga al instante la solución HAINBUCH con lista de piezas y argumentos de ROI.',
     examplesLabel: 'Ejemplos',
     examples: [
@@ -634,7 +634,7 @@ export const T = {
     close: 'Cerrar',
     orDrop: 'o arrastre un archivo aquí',
     scrollDown: 'Ir al final',
-    heroBadge: 'IA de ventas para sujeción',
+    heroBadge: 'HAINBUCH Technical Advisor',
     tryExample: 'Usar ejemplo',
     enterHint: 'Enter para enviar · Shift+Enter nueva línea',
     passwordLabel: 'Contraseña',
@@ -682,8 +682,8 @@ export const T = {
     welcome:
       'Bienvenue chez le Conseiller Technique HAINBUCH.\n\nDécrivez votre application — pièce, dimensions, ajustements, quantité. Vous pouvez écrire dans votre langue.\n\nVous recevrez une recommandation matière, une gamme d\'usinage avec les temps, une analyse des ajustements selon ISO 286 et les solutions de serrage adaptées.\n\nAvez-vous déjà un mandrin ou un dispositif de serrage (p. ex. HAINBUCH SPANNTOP, TOPlus, MANDO) — ou souhaitez-vous que je vous propose des options adaptées ?',
     inputPlaceholder: 'Décrivez votre pièce — p. ex. bride, acier C45, Ø80, alésage 22H7, 200 pcs',
-    heroTitle1: 'De la pièce à la solution.',
-    heroTitle2: 'Prête pour le devis.',
+    heroTitle1: 'Le serrage à l’essentiel.',
+    heroTitle2: 'Fondé et précis.',
     heroText: 'Importez un plan ou saisissez les cotes — obtenez immédiatement la solution HAINBUCH avec nomenclature et arguments ROI.',
     examplesLabel: 'Exemples',
     examples: [
@@ -798,7 +798,7 @@ export const T = {
     close: 'Fermer',
     orDrop: 'ou glissez un fichier ici',
     scrollDown: 'Aller à la fin',
-    heroBadge: 'IA commerciale de serrage',
+    heroBadge: 'HAINBUCH Technical Advisor',
     tryExample: 'Utiliser l\'exemple',
     enterHint: 'Entrée pour envoyer · Maj+Entrée nouvelle ligne',
     passwordLabel: 'Mot de passe',
@@ -846,8 +846,8 @@ export const T = {
     welcome:
       'Benvenuto nel Consulente Tecnico HAINBUCH.\n\nDescriva la sua applicazione — pezzo, dimensioni, accoppiamenti, quantità. Può scrivere nella sua lingua.\n\nRiceverà raccomandazione del materiale, ciclo di lavoro con tempi, analisi degli accoppiamenti secondo ISO 286 e le soluzioni di serraggio adatte.\n\nHa già un mandrino o un dispositivo di serraggio (es. HAINBUCH SPANNTOP, TOPlus, MANDO) — oppure desidera che le proponga le opzioni adatte?',
     inputPlaceholder: 'Descriva il pezzo — es. flangia, acciaio C45, Ø80, foro 22H7, 200 pz',
-    heroTitle1: 'Dal pezzo alla soluzione.',
-    heroTitle2: 'Subito pronta per l’offerta.',
+    heroTitle1: 'Bloccaggio al punto giusto.',
+    heroTitle2: 'Fondato e preciso.',
     heroText: 'Carica un disegno o inserisci le quote — ottieni subito la soluzione HAINBUCH con distinta materiali e argomenti ROI.',
     examplesLabel: 'Esempi',
     examples: [
@@ -962,7 +962,7 @@ export const T = {
     close: 'Chiudi',
     orDrop: 'oppure trascina qui un file',
     scrollDown: 'Vai alla fine',
-    heroBadge: 'IA commerciale per il bloccaggio',
+    heroBadge: 'HAINBUCH Technical Advisor',
     tryExample: 'Usa esempio',
     enterHint: 'Invio per inviare · Maiusc+Invio nuova riga',
     passwordLabel: 'Password',
@@ -1010,8 +1010,8 @@ export const T = {
     welcome:
       'HAINBUCH Teknik Danışmana hoş geldiniz.\n\nUygulamanızı tanımlayın — iş parçası, ölçüler, alıştırmalar, adet. Kendi dilinizde yazabilirsiniz.\n\nMalzeme önerisi, işleme süreli iş planı, ISO 286 alıştırma analizi ve uygun bağlama çözümleri alacaksınız.\n\nHalihazırda bir ayna veya bağlama aparanız var mı (örn. HAINBUCH SPANNTOP, TOPlus, MANDO) — yoksa uygun seçenekleri önermemi ister misiniz?',
     inputPlaceholder: 'Parçanızı tanımlayın — örn. flanş, C45 çeliği, Ø80, delik 22H7, 200 adet',
-    heroTitle1: 'İş parçasından çözüme.',
-    heroTitle2: 'Teklife anında hazır.',
+    heroTitle1: 'Bağlama tekniği tam isabet.',
+    heroTitle2: 'Sağlam temelli ve hassas.',
     heroText: 'Teknik resim yükleyin veya ölçüleri girin — parça listesi ve ROI argümanlarıyla uygun HAINBUCH çözümünü anında alın.',
     examplesLabel: 'Örnekler',
     examples: [
@@ -1126,7 +1126,7 @@ export const T = {
     close: 'Kapat',
     orDrop: 'veya dosyayı buraya sürükleyin',
     scrollDown: 'En sona git',
-    heroBadge: 'Bağlama Tekniği Satış Yapay Zekâsı',
+    heroBadge: 'HAINBUCH Technical Advisor',
     tryExample: 'Örneği kullan',
     enterHint: 'Göndermek için Enter · Yeni satır için Shift+Enter',
     passwordLabel: 'Şifre',
