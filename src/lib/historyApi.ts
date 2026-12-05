@@ -26,8 +26,15 @@ const req = <T = any>(path: string, init?: RequestInit) => apiJson<T>(path, init
 export async function syncProfile(body: {
   email: string; password?: string; displayName?: string; country?: string; uiLang?: string;
   consentTerms?: boolean; consentMarketing?: boolean; loginOnly?: boolean; inviteCode?: string;
-}): Promise<{ token: string; user: { id: string; email: string; displayName: string; country: string; uiLang: string } }> {
+}): Promise<{ token: string; user: { id: string; email: string; displayName: string; country: string; uiLang: string; hasPassword?: boolean } }> {
   return req('/api/auth/sync', { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** Change password for the currently signed-in user; rotates session token. */
+export async function changePassword(body: {
+  currentPassword: string; newPassword: string;
+}): Promise<{ ok: boolean; token: string }> {
+  return req('/api/auth/password', { method: 'POST', body: JSON.stringify(body) });
 }
 
 export async function listHistPage(opts?: {

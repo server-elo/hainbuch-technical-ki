@@ -1,5 +1,5 @@
 // Status and health endpoints (/api/status, /health)
-const { MODEL_ID } = require("../config.cjs");
+const { MODEL_ID, MICROSOFT_CLIENT_ID, MICROSOFT_TENANT } = require("../config.cjs");
 const { checkLlm } = require("../services/llmService.cjs");
 const { getCounts } = require("../services/catalogService.cjs");
 const { getEmbeddingStatus } = require("../services/embeddingService.cjs");
@@ -14,6 +14,12 @@ async function handleStatus(req, res) {
   const url = (req.url || "").split("?")[0];
   const llmOnline = url === "/health" ? true : await checkLlm();
   const counts = getCounts();
+  const msClientId = (process.env.MICROSOFT_CLIENT_ID !== undefined
+    ? process.env.MICROSOFT_CLIENT_ID
+    : MICROSOFT_CLIENT_ID).trim();
+  const msTenant = (process.env.MICROSOFT_TENANT !== undefined
+    ? process.env.MICROSOFT_TENANT
+    : MICROSOFT_TENANT).trim() || "common";
 
   return sendJson(req, res, 200, {
     model: MODEL_ID,
@@ -25,6 +31,9 @@ async function handleStatus(req, res) {
     history: !!(histDb && histDb.ok()),
     authMode: histAuth ? histAuth.mode() : "none",
     requireLogin: process.env.REQUIRE_LOGIN_FOR_CHAT !== "0",
+    microsoftAuth: Boolean(msClientId),
+    microsoftClientId: msClientId || null,
+    microsoftTenant: msTenant,
     country: typeof req.headers["cf-ipcountry"] === "string"
       ? req.headers["cf-ipcountry"].toUpperCase()
       : null,
