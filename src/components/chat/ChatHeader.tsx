@@ -10,7 +10,6 @@ import {
   X,
   Clock,
   Trash2,
-  Ruler,
 } from 'lucide-react';
 import { T, type UiLang } from '../../i18n';
 import type { Profile } from '../../lib/profile';
@@ -58,7 +57,6 @@ export interface ChatHeaderProps {
   onDeleteAccount: () => Promise<boolean>;
   onResetChat: () => void;
   onOpenRoiModal: () => void;
-  onOpenFitCalc: () => void;
 }
 
 const GHOST_BTN =
@@ -84,15 +82,12 @@ export function ChatHeader({
   onDeleteAccount,
   onResetChat,
   onOpenRoiModal,
-  onOpenFitCalc,
 }: ChatHeaderProps) {
   const [showAccount, setShowAccount] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
-
-  const isDe = uiLang === 'de';
 
   useEffect(() => {
     if (!showAccount) return;
@@ -128,9 +123,11 @@ export function ChatHeader({
           className={`flex items-center gap-2 sm:gap-2.5 min-w-0 text-left ${!isEmpty && !isLoading ? 'cursor-pointer hover:opacity-85 transition-opacity' : 'cursor-default'}`}
         >
           <ColletMark size={22} className="text-red-600 shrink-0" />
-          <span className="hainbuch-brand text-lg sm:text-xl font-black tracking-tight text-red-600">HAINBUCH</span>
-          <span className="h-4 sm:h-5 w-px bg-neutral-200 shrink-0 hidden xs:inline" />
-          <span className="subtitle text-xs sm:text-sm font-medium text-neutral-500 truncate hidden sm:inline">{t.subtitle}</span>
+          <span className="flex flex-col sm:flex-row sm:items-center sm:gap-2.5 min-w-0 leading-none">
+            <span className="hainbuch-brand text-[17px] sm:text-xl font-black tracking-tight text-red-600 leading-none">HAINBUCH</span>
+            <span className="hidden sm:inline h-4 sm:h-5 w-px bg-neutral-200 shrink-0" />
+            <span className="subtitle text-[10px] sm:text-sm font-medium text-neutral-500 truncate mt-0.5 sm:mt-0">{t.subtitle}</span>
+          </span>
         </button>
 
         <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
@@ -298,17 +295,6 @@ export function ChatHeader({
                 </button>
               </div>
             )}
-
-            {/* Live ISO 286 Fit Calculator */}
-            <button
-              type="button"
-              onClick={onOpenFitCalc}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white hover:bg-neutral-50 border border-neutral-200/90 hover:border-red-300 shadow-2xs text-[11px] sm:text-xs font-semibold text-neutral-800 hover:text-red-700 transition-all h-8 sm:h-9 shrink-0 whitespace-nowrap cursor-pointer"
-              title={isDe ? 'Live ISO 286 Passungsrechner (0 ms)' : 'Live ISO 286 Fit Calculator'}
-            >
-              <Ruler size={13} className="text-red-600 shrink-0" />
-              <span className="font-mono font-bold">ISO 286</span>
-            </button>
 
             {/* ROI Setup Time Calculator */}
             <button

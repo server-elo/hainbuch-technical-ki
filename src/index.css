@@ -148,10 +148,6 @@ body {
   .header-compact {
     padding: 0.75rem 1rem;
   }
-
-  .header-compact .subtitle {
-    display: none;
-  }
 }
 
 /* Centered reading column — chat stays legible on wide monitors */
