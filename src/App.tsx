@@ -21,12 +21,9 @@ import ChatInputBar from './components/chat/ChatInputBar';
 import EmptyChatView from './components/chat/EmptyChatView';
 import MessageText from './components/chat/MessageText';
 
-import type { ProductCategory } from './data/hainbuchCatalog';
-
 // Below-the-fold modals: split into chunks, loaded on demand
 const SetupSheetModal = React.lazy(() => import('./components/SetupSheetModal'));
 const RoiTimeCalculatorModal = React.lazy(() => import('./components/RoiTimeCalculatorModal'));
-const ProductCatalogModal = React.lazy(() => import('./components/ProductCatalogModal'));
 const FitCalculatorModal = React.lazy(() => import('./components/FitCalculatorModal'));
 const AuthModal = React.lazy(() => import('./components/AuthModal'));
 const CountryLangPicker = React.lazy(() => import('./components/CountryLangPicker'));
@@ -47,15 +44,6 @@ export default function App() {
   // Modals & UI state
   const [activeSetupSheet, setActiveSetupSheet] = useState<SetupSheetData | null>(null);
   const [showRoiModal, setShowRoiModal] = useState(false);
-  const [catalogModal, setCatalogModal] = useState<{
-    open: boolean;
-    category: 'all' | 'new' | ProductCategory;
-    focusProductId?: string | null;
-  }>({
-    open: false,
-    category: 'all',
-    focusProductId: null,
-  });
   const [showFitCalc, setShowFitCalc] = useState(false);
   const [showVoice, setShowVoice] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<PreviewDoc | null>(null);
@@ -220,7 +208,7 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (catalogModal.open || showFitCalc) return;
+        if (showFitCalc) return;
         if (previewDoc) {
           closePreviewDoc();
         } else if (isLoading) {
@@ -233,7 +221,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isLoading, attachedFile, previewDoc, catalogModal.open, showFitCalc, stopGeneration]);
+  }, [isLoading, attachedFile, previewDoc, showFitCalc, stopGeneration]);
 
   // Auto-scroll (active conversation only, never scroll start screen away)
   useEffect(() => {
@@ -264,18 +252,6 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = uiLang;
   }, [uiLang]);
-
-  const handlePickExample = (text: string) => {
-    if (!requireLogin()) return;
-    setInputValue(text);
-    requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLTextAreaElement>('.composer-input');
-      if (el) {
-        el.focus();
-        el.setSelectionRange(text.length, text.length);
-      }
-    });
-  };
 
   // Submit handler
   const executeSubmit = async (text: string, file: File | null): Promise<string | null> => {
@@ -446,7 +422,6 @@ export default function App() {
           onDeleteAccount={handleDeleteAccount}
           onResetChat={resetChat}
           onOpenRoiModal={() => setShowRoiModal(true)}
-          onOpenCatalog={() => setCatalogModal({ open: true, category: 'all', focusProductId: null })}
           onOpenFitCalc={() => setShowFitCalc(true)}
         />
 
@@ -504,9 +479,6 @@ export default function App() {
                 t={t}
                 uiLang={uiLang}
                 onUploadClick={handleTriggerFile}
-                onPickExample={handlePickExample}
-                onOpenCatalog={(cat) => setCatalogModal({ open: true, category: cat || 'all', focusProductId: null })}
-                onSelectProduct={(productId) => setCatalogModal({ open: true, category: 'all', focusProductId: productId })}
                 onQuickSubmit={(prompt) => { void executeSubmit(prompt, null); }}
               />
             )}
@@ -592,23 +564,6 @@ export default function App() {
       {showRoiModal && (
         <Suspense fallback={null}>
           <RoiTimeCalculatorModal isOpen={showRoiModal} onClose={() => setShowRoiModal(false)} t={t} />
-        </Suspense>
-      )}
-
-      {catalogModal.open && (
-        <Suspense fallback={null}>
-          <ProductCatalogModal
-            isOpen={catalogModal.open}
-            initialCategory={catalogModal.category}
-            focusProductId={catalogModal.focusProductId}
-            onClose={() => setCatalogModal(prev => ({ ...prev, open: false, focusProductId: null }))}
-            onAskProduct={(prompt) => {
-              if (!isLoggedIn) setCatalogModal(prev => ({ ...prev, open: false, focusProductId: null }));
-              void executeSubmit(prompt, null);
-            }}
-            uiLang={uiLang}
-            t={t}
-          />
         </Suspense>
       )}
 

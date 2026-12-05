@@ -10,7 +10,6 @@ import {
   X,
   Clock,
   Trash2,
-  LayoutGrid,
   Ruler,
 } from 'lucide-react';
 import { T, type UiLang } from '../../i18n';
@@ -59,7 +58,6 @@ export interface ChatHeaderProps {
   onDeleteAccount: () => Promise<boolean>;
   onResetChat: () => void;
   onOpenRoiModal: () => void;
-  onOpenCatalog: () => void;
   onOpenFitCalc: () => void;
 }
 
@@ -86,7 +84,6 @@ export function ChatHeader({
   onDeleteAccount,
   onResetChat,
   onOpenRoiModal,
-  onOpenCatalog,
   onOpenFitCalc,
 }: ChatHeaderProps) {
   const [showAccount, setShowAccount] = useState(false);
@@ -301,18 +298,6 @@ export function ChatHeader({
                 </button>
               </div>
             )}
-
-            {/* HAINBUCH Product Explorer */}
-            <button
-              type="button"
-              onClick={onOpenCatalog}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white hover:bg-red-50/40 border border-neutral-200/90 hover:border-red-300 shadow-2xs text-[11px] sm:text-xs font-semibold text-neutral-800 hover:text-red-700 transition-all h-8 sm:h-9 shrink-0 whitespace-nowrap cursor-pointer"
-              title={isDe ? 'HAINBUCH Produktwelt & Neuheiten entdecken' : 'Explore HAINBUCH Product Portfolio'}
-            >
-              <LayoutGrid size={13} className="text-red-600 shrink-0" />
-              <span>{isDe ? 'Produkte' : 'Products'}</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0" aria-hidden="true" />
-            </button>
 
             {/* Live ISO 286 Fit Calculator */}
             <button

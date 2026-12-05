@@ -5,33 +5,18 @@ import {
   Check,
   SlidersHorizontal,
   Sparkles,
-  LayoutGrid,
   ClipboardPaste,
 } from 'lucide-react';
 import { T, type UiLang } from '../../i18n';
-import { HAINBUCH_PRODUCTS, type ProductCategory } from '../../data/hainbuchCatalog';
 import ColletMark from './ColletMark';
 
 export interface EmptyChatViewProps {
   t: (typeof T)[keyof typeof T];
   uiLang: UiLang;
   onUploadClick: () => void;
-  /** Prefill the composer with an example request. */
-  onPickExample?: (text: string) => void;
-  /** Open the interactive HAINBUCH Product Explorer modal. */
-  onOpenCatalog?: (cat?: 'all' | 'new' | ProductCategory) => void;
-  /** Open the interactive HAINBUCH Product Explorer focused on a specific product card. */
-  onSelectProduct?: (productId: string) => void;
   /** Immediately submit a generated prompt (Quick Configurator). */
   onQuickSubmit?: (prompt: string) => void;
 }
-
-const EXAMPLE_THUMBS = [
-  '/hero-img/hero_48.jpg',       // Thin-wall sleeve / TOPlus premium
-  '/hero-img/hero_94.jpg',       // Shaft / SPANNTOP nova
-  '/hero-img/hero_246.jpg',      // 5-axis block / MANOK plus
-  '/hero-img/prod_centrotex_s4.png', // Quick-change ROI / centroteX S4
-];
 
 const QUICK_DIAMETERS = ['12', '32', '50', '80', '120'];
 
@@ -55,20 +40,10 @@ const CLAMP_MODES = [
 
 const BATCH_SIZES = ['1–20', '50–250', '500–2000', '5000+'];
 
-/** Split "Title: details" into a short headline + the rest for the tile. */
-function splitExample(s: string): { head: string; rest: string } {
-  const i = s.indexOf(':');
-  if (i > 0 && i < 70) return { head: s.slice(0, i).trim(), rest: s.slice(i + 1).trim() };
-  return { head: s, rest: '' };
-}
-
 export function EmptyChatView({
   t,
   uiLang,
   onUploadClick,
-  onPickExample,
-  onOpenCatalog,
-  onSelectProduct,
   onQuickSubmit,
 }: EmptyChatViewProps) {
   const [activeTab, setActiveTab] = useState<'drawing' | 'config'>('drawing');
@@ -78,32 +53,22 @@ export function EmptyChatView({
   const [batchSize, setBatchSize] = useState<string>('50–250');
 
   const isDe = uiLang === 'de';
-  const examples = (t.examples || []).slice(0, 4);
   const features = (t.features || []).slice(0, 4);
-  const featuredProducts = HAINBUCH_PRODUCTS.filter((p) => p.featured).slice(0, 8);
-  const newCount = HAINBUCH_PRODUCTS.filter((p) => p.isNew).length;
-
-  const triggerPrompt = (prompt: string) => {
-    if (onQuickSubmit) {
-      onQuickSubmit(prompt);
-    } else if (onPickExample) {
-      onPickExample(prompt);
-    }
-  };
 
   const handleQuickConfigSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!onQuickSubmit) return;
     const dClean = diameter.trim() || '50';
     const modeLabel = CLAMP_MODES.find((m) => m.id === clampMode);
     const matLabel = MATERIALS.find((m) => m.id === material);
     const prompt = isDe
       ? `Spannmittel-Auslegung per Schnell-Konfigurator: Spannart "${modeLabel?.labelDe}", Spanndurchmesser Ø ${dClean} mm, Werkstoff ${matLabel?.labelDe || material}, Losgröße ${batchSize} Stück. Bitte empfiehl die optimale HAINBUCH-Spannlösung (Futter/Dorn/Stationär + konkretes Spannelement mit Baugröße, Rundlauf, Spannkraft, Schnittdaten-Empfehlung und ggf. Schnellwechsel-Option).`
       : `Quick Configurator workholding request: Clamping mode "${modeLabel?.labelEn}", clamping diameter Ø ${dClean} mm, material ${matLabel?.labelEn || material}, batch size ${batchSize} pcs. Please recommend the optimal HAINBUCH workholding solution (chuck/mandrel/stationary + exact clamping element & size, runout, clamping force, cutting data and quick-change option if applicable).`;
-    triggerPrompt(prompt);
+    onQuickSubmit(prompt);
   };
 
   return (
-    <div className="animate-slide-up w-full max-w-3xl mx-auto pt-1 pb-5 sm:pt-2 sm:pb-6 flex flex-col items-center text-center px-1 sm:px-4">
+    <div className="animate-slide-up my-auto w-full max-w-3xl mx-auto py-4 sm:py-6 flex flex-col items-center text-center px-1 sm:px-4">
       {/* Hero */}
       <div className="hero-grid w-full flex flex-col items-center">
         <span className="hero-badge mb-2 sm:mb-2.5">
@@ -305,115 +270,6 @@ export function EmptyChatView({
           </form>
         )}
       </div>
-
-      {/* HAINBUCH Produktwelt Showcase — compact single horizontal strip */}
-      <div className="w-full mt-5 text-left">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="card-label text-neutral-500 truncate">
-              {isDe ? 'HAINBUCH Produktwelt' : 'HAINBUCH Product Portfolio'}
-            </span>
-            {onOpenCatalog && (
-              <button
-                type="button"
-                onClick={() => onOpenCatalog('new')}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-[10px] font-bold text-red-700 hover:bg-red-100 transition-colors cursor-pointer shrink-0"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-red-600" />
-                {newCount} {isDe ? 'Neuheiten' : 'New'}
-              </button>
-            )}
-          </div>
-          {onOpenCatalog && (
-            <button
-              type="button"
-              onClick={() => onOpenCatalog('all')}
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:text-red-700 transition-colors cursor-pointer shrink-0"
-            >
-              <LayoutGrid size={12} />
-              <span>{isDe ? `Alle ${HAINBUCH_PRODUCTS.length} Systeme` : `All ${HAINBUCH_PRODUCTS.length} Systems`}</span>
-              <ArrowRight size={12} />
-            </button>
-          )}
-        </div>
-
-        <div className="flex gap-2 overflow-x-auto pb-1.5 snap-x scroll-thin -mx-1 px-1">
-          {featuredProducts.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => (onSelectProduct ? onSelectProduct(p.id) : onOpenCatalog?.('all'))}
-              className="group relative flex flex-col w-36 sm:w-40 shrink-0 snap-start bg-white border border-neutral-200 hover:border-red-300 rounded-xl p-2 text-left transition-all hover:shadow-md cursor-pointer"
-            >
-              {p.isNew && (
-                <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px] font-black tracking-wide uppercase">
-                  {isDe ? 'NEU' : 'NEW'}
-                </span>
-              )}
-              <div className="w-full h-14 flex items-center justify-center rounded-lg bg-neutral-50/70 mb-1.5 overflow-hidden p-1">
-                <img
-                  src={p.image}
-                  alt={p.name}
-                  loading="lazy"
-                  className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
-                />
-              </div>
-              <span className="text-[11px] font-bold text-neutral-900 group-hover:text-red-700 leading-tight line-clamp-1">
-                {p.name}
-              </span>
-              <span className="text-[10px] text-neutral-500 font-mono mt-0.5 line-clamp-1">
-                {p.specs.accuracy || p.specs.range || p.tagline}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Shop-Floor Examples */}
-      {examples.length > 0 && onPickExample && (
-        <div className="w-full mt-5">
-          <div className="flex items-center gap-3 mb-2.5">
-            <span className="h-px flex-1 bg-neutral-200" />
-            <span className="card-label text-neutral-400">{t.examplesLabel}</span>
-            <span className="h-px flex-1 bg-neutral-200" />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
-            {examples.map((ex, i) => {
-              const { head, rest } = splitExample(ex);
-              const thumb = EXAMPLE_THUMBS[i % EXAMPLE_THUMBS.length];
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => onPickExample(ex)}
-                  aria-label={`${t.tryExample}: ${ex}`}
-                  className="example-tile group cursor-pointer"
-                >
-                  <span className="w-10 h-10 rounded-lg bg-white border border-neutral-200/90 flex items-center justify-center shrink-0 overflow-hidden p-0.5">
-                    <img
-                      src={thumb}
-                      alt=""
-                      loading="lazy"
-                      className="max-w-full max-h-full object-contain"
-                    />
-                  </span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-xs font-semibold text-neutral-800 leading-snug line-clamp-2">
-                      {head}
-                    </span>
-                    {rest && (
-                      <span className="block text-[11px] text-neutral-500 leading-snug mt-0.5 line-clamp-2">
-                        {rest}
-                      </span>
-                    )}
-                  </span>
-                  <ArrowRight size={13} className="example-arrow text-red-600 shrink-0 mt-0.5" />
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
