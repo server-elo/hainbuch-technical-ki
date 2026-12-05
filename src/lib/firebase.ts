@@ -46,7 +46,7 @@ export async function signInWithGoogle(): Promise<{ idToken: string; email: stri
  *  session token, which becomes the stored credential (same as stub flow). */
 export async function syncWithFirebase(body: {
   idToken: string; displayName?: string; country?: string; uiLang?: string;
-  consentTerms: boolean; consentMarketing: boolean;
+  consentTerms: boolean; consentMarketing: boolean; inviteCode?: string;
 }): Promise<{ token: string; user: { id: string; email: string; displayName: string; country: string; uiLang: string } }> {
   const j = await apiJson<{ token: string; user: { id: string; email: string; displayName: string; country: string; uiLang: string } }>('/api/auth/sync', {
     method: 'POST',
@@ -54,6 +54,7 @@ export async function syncWithFirebase(body: {
     body: JSON.stringify({
       displayName: body.displayName, country: body.country, uiLang: body.uiLang,
       consentTerms: body.consentTerms, consentMarketing: body.consentMarketing,
+      ...(body.inviteCode ? { inviteCode: body.inviteCode } : {}),
     }),
   });
   // Server verified the Google identity, linked the account and issued its

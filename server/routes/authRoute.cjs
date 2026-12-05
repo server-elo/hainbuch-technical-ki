@@ -1,5 +1,6 @@
 // Authentication endpoint (/api/auth/sync)
-const { APP_KEY } = require("../config.cjs");
+const crypto = require("crypto");
+const { APP_KEY, REGISTER_INVITE_CODE } = require("../config.cjs");
 const { sendJson, sendError, requireAppKey, readJsonBody } = require("../utils/http.cjs");
 const { checkAuthLimit } = require("../middleware/rateLimiter.cjs");
 
@@ -9,6 +10,13 @@ try { histDb = require("../../lib/db.cjs"); } catch {}
 try { histAuth = require("../../lib/auth.cjs"); } catch {}
 
 const firebaseMode = () => histAuth && histAuth.mode() === "firebase";
+
+function verifyInviteCode(provided, expected) {
+  const a = Buffer.from(String(provided || "").trim().toUpperCase(), "utf8");
+  const b = Buffer.from(String(expected || "").trim().toUpperCase(), "utf8");
+  if (!b.length || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 async function handleAuthSync(req, res) {
   if (!requireAppKey(req, res, APP_KEY)) return;
@@ -51,6 +59,14 @@ async function handleAuthSync(req, res) {
     }
   } else {
     // Register mode
+    const requiredInvite = (
+      process.env.REGISTER_INVITE_CODE !== undefined
+        ? process.env.REGISTER_INVITE_CODE
+        : REGISTER_INVITE_CODE
+    ).trim();
+    if (requiredInvite && !verifyInviteCode(p.inviteCode, requiredInvite)) {
+      return sendError(req, res, 403, "invalid-invite-code");
+    }
     if (!password || password.length < 6) {
       return sendError(req, res, 400, "password-too-short");
     }
