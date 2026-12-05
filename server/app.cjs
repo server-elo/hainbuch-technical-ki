@@ -25,6 +25,9 @@ const { handleHistory } = require("./routes/historyRoute.cjs");
 const { handleMachines } = require("./routes/machinesRoute.cjs");
 const { handleVoiceHttp, attachVoiceWebSocket } = require("./services/voiceLiveService.cjs");
 
+let histAuth = null;
+try { histAuth = require("../lib/auth.cjs"); } catch {}
+
 function isOriginAllowed(origin) {
   if (!origin) return false;
   if (ALLOWED_ORIGINS.includes("*")) return true;
@@ -150,9 +153,15 @@ function createServer() {
       return sendError(req, res, 403, "origin forbidden");
     }
 
-    // 3. Chat Pipeline (SSE/NDJSON streaming)
+    // 3. Chat Pipeline (SSE/NDJSON streaming) — strictly authenticated users only when login lock is active
     if (req.method === "POST" && rawUrl === "/api/chat") {
       if (!requireAppKey(req, res, APP_KEY)) return;
+      if (process.env.REQUIRE_LOGIN_FOR_CHAT !== "0") {
+        const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
+        if (!auth || !auth.uid) {
+          return sendError(req, res, 401, "login required");
+        }
+      }
       if (checkRateLimit(req, res)) return;
       return handleChat(req, res);
     }

@@ -412,10 +412,20 @@ const LIVE_SESSION_TOOLS = VOICE_TOOL_DECLARATIONS.filter(
 
 /**
  * POST /api/voice/session -> issues short-lived HMAC ticket for WS /api/voice/live
+ * Requires an authenticated user session when REQUIRE_LOGIN_FOR_CHAT is enabled.
  */
 async function handleVoiceHttp(req, res, rawUrl) {
   const { appKey, model } = getVoiceConfig();
   if (!requireAppKey(req, res, appKey)) return;
+
+  if (process.env.REQUIRE_LOGIN_FOR_CHAT !== "0") {
+    let histAuth = null;
+    try { histAuth = require("../../lib/auth.cjs"); } catch {}
+    const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
+    if (!auth || !auth.uid) {
+      return sendError(req, res, 401, "login required");
+    }
+  }
 
   if (!isVoiceConfigured()) {
     return sendError(req, res, 503, "voice disabled");
