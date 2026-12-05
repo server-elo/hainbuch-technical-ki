@@ -24,6 +24,7 @@ async function handleStatus(req, res) {
     hybridRag: getEmbeddingStatus().enabled,
     history: !!(histDb && histDb.ok()),
     authMode: histAuth ? histAuth.mode() : "none",
+    requireLogin: process.env.REQUIRE_LOGIN_FOR_CHAT !== "0",
     country: typeof req.headers["cf-ipcountry"] === "string"
       ? req.headers["cf-ipcountry"].toUpperCase()
       : null,

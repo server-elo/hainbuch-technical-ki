@@ -1,16 +1,27 @@
 const { test, describe, before, after } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
 const http = require("node:http");
 const zlib = require("node:zlib");
 const { Readable } = require("node:stream");
 
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hb-apilayer-test-"));
+process.env.APP_DB_PATH = path.join(tmpDir, "apilayer-test.db");
+
+delete require.cache[require.resolve("../lib/db.cjs")];
+delete require.cache[require.resolve("../lib/auth.cjs")];
+delete require.cache[require.resolve("../server/app.cjs")];
+
+const db = require("../lib/db.cjs");
 const { createServer } = require("../server/app.cjs");
 const { attachRequestId, sendJson, readJsonBody } = require("../server/utils/http.cjs");
 const { cleanLaTeX } = require("../server/services/llmService.cjs");
 
-function rawRequest({ port, method = "GET", path = "/", headers = {}, body = null }) {
+function rawRequest({ port, method = "GET", path: reqPath = "/", headers = {}, body = null }) {
   return new Promise((resolve, reject) => {
-    const req = http.request({ host: "127.0.0.1", port, method, path, headers }, (res) => {
+    const req = http.request({ host: "127.0.0.1", port, method, path: reqPath, headers }, (res) => {
       const chunks = [];
       res.on("data", (c) => chunks.push(c));
       res.on("end", () => {
@@ -27,8 +38,11 @@ function rawRequest({ port, method = "GET", path = "/", headers = {}, body = nul
 describe("API & Communication Layer Contracts", () => {
   let server;
   let port;
+  let authToken;
 
   before(async () => {
+    const u = db.upsertUser({ email: "apilayer@example.com", password: "password123", consentTerms: true });
+    authToken = db.createSession(u.id);
     server = createServer();
     await new Promise((resolve) => {
       server.listen(0, "127.0.0.1", () => {
@@ -40,6 +54,8 @@ describe("API & Communication Layer Contracts", () => {
 
   after(async () => {
     await new Promise((resolve) => server.close(resolve));
+    try { db.close(); } catch {}
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
   test("echoes valid client x-request-id and replaces malformed ones with generated hb- ID", async () => {
@@ -73,12 +89,29 @@ describe("API & Communication Layer Contracts", () => {
     assert.ok(!String(r.headers["access-control-allow-headers"] || "").includes("x-user-email"));
   });
 
-  test("POST /api/chat validates JSON and messages BEFORE opening NDJSON stream (HTTP 400 + requestId)", async () => {
+  test("POST /api/chat blocks anonymous guests with HTTP 401 and validates JSON/messages BEFORE opening NDJSON stream", async () => {
     const appKey = process.env.APP_KEY || "";
-    const headers = {
+    const anonHeaders = {
       "Content-Type": "application/json",
-      "x-request-id": "hb-bad-chat-1",
+      "x-request-id": "hb-anon-chat-1",
       ...(appKey ? { "x-app-key": appKey } : {}),
+    };
+    const rAnon = await rawRequest({
+      port,
+      method: "POST",
+      path: "/api/chat",
+      headers: anonHeaders,
+      body: JSON.stringify({ messages: [{ role: "user", content: "Hallo" }] }),
+    });
+    assert.strictEqual(rAnon.status, 401);
+    const jAnon = JSON.parse(rAnon.raw.toString("utf8"));
+    assert.strictEqual(jAnon.error, "login required");
+    assert.strictEqual(jAnon.requestId, "hb-anon-chat-1");
+
+    const headers = {
+      ...anonHeaders,
+      "x-request-id": "hb-bad-chat-1",
+      Authorization: `Bearer ${authToken}`,
     };
     const r1 = await rawRequest({ port, method: "POST", path: "/api/chat", headers, body: "{broken-json" });
     assert.strictEqual(r1.status, 400);

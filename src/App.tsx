@@ -86,6 +86,7 @@ export default function App() {
   };
 
   const handleTriggerFile = () => {
+    if (!requireLogin()) return;
     fileInputRef.current?.click();
   };
 
@@ -105,10 +106,25 @@ export default function App() {
     handleDeleteAccount: authDeleteAccount,
     handleCountryPick,
   } = useProfileAuth(() => {
+    setShowVoice(false);
     setHistItems([]);
     setShowHistory(false);
     resetChat();
   }, showToast);
+
+  const isLoggedIn = Boolean(profile.token);
+
+  const requireLogin = (): boolean => {
+    if (isLoggedIn) return true;
+    setShowVoice(false);
+    setShowAuth(true);
+    showToast(
+      uiLang === 'de'
+        ? 'Bitte melden Sie sich an, um Chat und Sprachmodus zu nutzen.'
+        : 'Please sign in to use chat and voice mode.'
+    );
+    return false;
+  };
 
   // Chat Streaming
   const {
@@ -144,6 +160,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    setShowVoice(false);
     authLogout();
     setHistItems([]);
     resetChat();
@@ -152,6 +169,7 @@ export default function App() {
   const handleDeleteAccount = async () => {
     const ok = await authDeleteAccount();
     if (ok) {
+      setShowVoice(false);
       setHistItems([]);
       resetChat();
     }
@@ -248,6 +266,7 @@ export default function App() {
   }, [uiLang]);
 
   const handlePickExample = (text: string) => {
+    if (!requireLogin()) return;
     setInputValue(text);
     requestAnimationFrame(() => {
       const el = document.querySelector<HTMLTextAreaElement>('.composer-input');
@@ -260,6 +279,7 @@ export default function App() {
 
   // Submit handler
   const executeSubmit = async (text: string, file: File | null): Promise<string | null> => {
+    if (!requireLogin()) return null;
     if (!text.trim() && !file) return null;
     const parts: ChatMessage['parts'] = [];
     if (file) {
@@ -296,6 +316,7 @@ export default function App() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!requireLogin()) return;
     if (!inputValue.trim() && !attachedFile) return;
     if (isLoading) {
       setQueuedMessages(prev => [...prev, { text: inputValue, file: attachedFile }]);
@@ -322,6 +343,7 @@ export default function App() {
 
   const acceptDrop = (f: File | undefined) => {
     if (!f) return;
+    if (!requireLogin()) return;
     if (f.size > MAX_UPLOAD_BYTES) {
       showToast(t.uploadTooLarge);
       return;
@@ -515,7 +537,7 @@ export default function App() {
           </div>
         </div>
 
-        {showVoice ? (
+        {showVoice && isLoggedIn ? (
           <Suspense fallback={null}>
             <VoiceLiveModal
               uiLang={uiLang}
@@ -538,6 +560,8 @@ export default function App() {
           <ChatInputBar
             t={t}
             uiLang={uiLang}
+            isLoggedIn={isLoggedIn}
+            onRequireLogin={() => setShowAuth(true)}
             isLoading={isLoading}
             atBottom={atBottom}
             onScrollToBottom={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
@@ -551,7 +575,7 @@ export default function App() {
             onSubmit={handleSubmit}
             onStopGeneration={stopGeneration}
             onAttachClick={handleTriggerFile}
-            onOpenVoice={() => setShowVoice(true)}
+            onOpenVoice={() => { if (requireLogin()) setShowVoice(true); }}
             onPasteFile={acceptDrop}
             dragging={dragging}
             setDragging={setDragging}
@@ -578,7 +602,10 @@ export default function App() {
             initialCategory={catalogModal.category}
             focusProductId={catalogModal.focusProductId}
             onClose={() => setCatalogModal(prev => ({ ...prev, open: false, focusProductId: null }))}
-            onAskProduct={(prompt) => { void executeSubmit(prompt, null); }}
+            onAskProduct={(prompt) => {
+              if (!isLoggedIn) setCatalogModal(prev => ({ ...prev, open: false, focusProductId: null }));
+              void executeSubmit(prompt, null);
+            }}
             uiLang={uiLang}
             t={t}
           />
@@ -590,7 +617,10 @@ export default function App() {
           <FitCalculatorModal
             isOpen={showFitCalc}
             onClose={() => setShowFitCalc(false)}
-            onAskAdvisor={(prompt) => { void executeSubmit(prompt, null); }}
+            onAskAdvisor={(prompt) => {
+              if (!isLoggedIn) setShowFitCalc(false);
+              void executeSubmit(prompt, null);
+            }}
             uiLang={uiLang}
             t={t}
           />

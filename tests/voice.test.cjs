@@ -7,14 +7,19 @@ const zlib = require("zlib");
 const http = require("http");
 const WebSocket = require("ws");
 
+const voiceTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hb-voice-auth-"));
+process.env.APP_DB_PATH = path.join(voiceTmpDir, "voice-test.db");
 process.env.APP_KEY = "test-voice-app-key";
 process.env.GEMINI_API_KEY = "test-fake-gemini-key";
 process.env.VOICE_MODEL = "models/gemini-3.8-live";
 
+delete require.cache[require.resolve("../lib/db.cjs")];
+delete require.cache[require.resolve("../lib/auth.cjs")];
 delete require.cache[require.resolve("../server/config.cjs")];
 delete require.cache[require.resolve("../server/services/voiceLiveService.cjs")];
 delete require.cache[require.resolve("../server/app.cjs")];
 
+const voiceDb = require("../lib/db.cjs");
 const { createServer } = require("../server/app.cjs");
 const {
   issueVoiceTicket,
@@ -33,6 +38,7 @@ const { auditVoiceSession } = require("../scripts/daily_review.cjs");
 let server;
 let baseUrl;
 let wsBaseUrl;
+let authToken;
 
 function request(urlPath, { method = "GET", headers = {}, body = null } = {}) {
   return new Promise((resolve, reject) => {
@@ -64,6 +70,8 @@ function request(urlPath, { method = "GET", headers = {}, body = null } = {}) {
 
 describe("Gemini 3.8 Live Speech-to-Speech Voice Proxy & Grounded HAINBUCH Tools", () => {
   before(async () => {
+    const u = voiceDb.upsertUser({ email: "voiceuser@example.com", password: "password123", consentTerms: true });
+    authToken = voiceDb.createSession(u.id);
     server = createServer();
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const addr = server.address();
@@ -73,15 +81,29 @@ describe("Gemini 3.8 Live Speech-to-Speech Voice Proxy & Grounded HAINBUCH Tools
 
   after(async () => {
     if (server) await new Promise((resolve) => server.close(resolve));
+    try { voiceDb.close(); } catch {}
+    fs.rmSync(voiceTmpDir, { recursive: true, force: true });
   });
 
-  test("POST /api/voice/session requires x-app-key and issues a valid short-lived HMAC ticket", async () => {
+  test("POST /api/voice/session requires x-app-key + login and issues a valid short-lived HMAC ticket", async () => {
     const noKey = await request("/api/voice/session", { method: "POST" });
     assert.strictEqual(noKey.status, 401);
 
-    const ok = await request("/api/voice/session", {
+    const noLogin = await request("/api/voice/session", {
       method: "POST",
       headers: { "x-app-key": "test-voice-app-key", "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.strictEqual(noLogin.status, 401);
+    assert.strictEqual(noLogin.json.error, "login required");
+
+    const ok = await request("/api/voice/session", {
+      method: "POST",
+      headers: {
+        "x-app-key": "test-voice-app-key",
+        Authorization: `Bearer ${authToken}`,
+        "Content-Type": "application/json",
+      },
       body: "{}",
     });
     assert.strictEqual(ok.status, 200);

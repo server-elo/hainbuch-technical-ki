@@ -11,12 +11,16 @@ import {
   ShieldCheck,
   ArrowDown,
   ZoomIn,
+  Lock,
+  LogIn,
 } from 'lucide-react';
 import { T, type UiLang } from '../../i18n';
 
 export interface ChatInputBarProps {
   t: (typeof T)[keyof typeof T];
   uiLang: UiLang;
+  isLoggedIn?: boolean;
+  onRequireLogin?: () => void;
   isLoading: boolean;
   atBottom: boolean;
   onScrollToBottom: () => void;
@@ -39,6 +43,8 @@ export interface ChatInputBarProps {
 export function ChatInputBar({
   t,
   uiLang,
+  isLoggedIn = true,
+  onRequireLogin,
   isLoading,
   atBottom,
   onScrollToBottom,
@@ -107,6 +113,41 @@ export function ChatInputBar({
       }
     }
   };
+
+  if (!isLoggedIn) {
+    const isDe = uiLang === 'de';
+    return (
+      <div className="composer-wrap relative px-3 sm:px-6 pt-3 sm:pt-3.5 bg-white border-t border-neutral-200 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-4">
+        <div className="measure">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-neutral-50/90 px-4 py-3 shadow-xs">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200/80 text-red-600 flex items-center justify-center shrink-0">
+                <Lock size={18} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-neutral-900">
+                  {isDe ? 'Anmeldung erforderlich' : 'Sign in required'}
+                </div>
+                <p className="text-xs text-neutral-500 leading-snug mt-0.5">
+                  {isDe
+                    ? 'Chat, Zeichnungsanalyse und Live-Sprachmodus sind nur für angemeldete Nutzer freigeschaltet.'
+                    : 'Chat, drawing analysis, and live voice mode are available to signed-in users only.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onRequireLogin}
+              className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+            >
+              <LogIn size={14} />
+              <span>{isDe ? 'Anmelden / Registrieren' : 'Sign in / Register'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="composer-wrap relative px-3 sm:px-6 pt-3 sm:pt-4 bg-white border-t border-neutral-200 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:pb-4">
