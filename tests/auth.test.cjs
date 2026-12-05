@@ -10,6 +10,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hb-auth-"));
 process.env.APP_DB_PATH = path.join(tmp, "test.db");
 process.env.APP_KEY = "test-key";
 process.env.TRUST_LOOPBACK = "0";
+process.env.REGISTER_INVITE_CODE = "TEST-PIN-75V";
 
 const { createServer } = require("../server/app.cjs");
 
@@ -38,9 +39,21 @@ describe("Auth & history ownership", () => {
   let victimToken;
   let victimConvId;
 
-  test("register issues a session token", async () => {
+  test("register rejects missing or wrong invite code (403) and succeeds with valid code", async () => {
+    const noCode = await call("POST", "/api/auth/sync", {
+      body: { email: "blocked@example.com", password: "secret123", consentTerms: true },
+    });
+    assert.strictEqual(noCode.status, 403);
+    assert.strictEqual(noCode.json.error, "invalid-invite-code");
+
+    const badCode = await call("POST", "/api/auth/sync", {
+      body: { email: "blocked@example.com", password: "secret123", consentTerms: true, inviteCode: "WRONG123" },
+    });
+    assert.strictEqual(badCode.status, 403);
+    assert.strictEqual(badCode.json.error, "invalid-invite-code");
+
     const r = await call("POST", "/api/auth/sync", {
-      body: { email: "victim@example.com", password: "secret123", consentTerms: true },
+      body: { email: "victim@example.com", password: "secret123", consentTerms: true, inviteCode: "test-pin-75v" },
     });
     assert.strictEqual(r.status, 200);
     assert.ok(r.json.token);
@@ -70,7 +83,7 @@ describe("Auth & history ownership", () => {
 
   test("another user cannot read the victim's conversation", async () => {
     const reg = await call("POST", "/api/auth/sync", {
-      body: { email: "attacker@example.com", password: "secret123", consentTerms: true },
+      body: { email: "attacker@example.com", password: "secret123", consentTerms: true, inviteCode: "TEST-PIN-75V" },
     });
     const r = await call("GET", `/api/history/${victimConvId}`, { headers: { Authorization: `Bearer ${reg.json.token}` } });
     assert.strictEqual(r.status, 404);
@@ -97,7 +110,7 @@ describe("Auth & history ownership", () => {
   test("logout revokes the session token server-side", async () => {
     const reg = await call("POST", "/api/auth/sync", {
       headers: { "cf-connecting-ip": "203.0.113.10" },
-      body: { email: "logout-user@example.com", password: "secret123", consentTerms: true },
+      body: { email: "logout-user@example.com", password: "secret123", consentTerms: true, inviteCode: "TEST-PIN-75V" },
     });
     assert.strictEqual(reg.status, 200);
     const tok = reg.json.token;
@@ -110,7 +123,7 @@ describe("Auth & history ownership", () => {
   test("DELETE /api/auth/account permanently removes user, session, and conversations (DSGVO)", async () => {
     const reg = await call("POST", "/api/auth/sync", {
       headers: { "cf-connecting-ip": "203.0.113.11" },
-      body: { email: "gdpr-delete@example.com", password: "secret123", consentTerms: true },
+      body: { email: "gdpr-delete@example.com", password: "secret123", consentTerms: true, inviteCode: "TEST-PIN-75V" },
     });
     assert.strictEqual(reg.status, 200);
     const tok = reg.json.token;

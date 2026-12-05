@@ -37,6 +37,7 @@ const VOICE_MODEL = (process.env.VOICE_MODEL || "models/gemini-3.8-live").trim()
 const VOICE_FALLBACK_MODEL = (process.env.VOICE_FALLBACK_MODEL || "models/gemini-3.1-flash-live-preview").trim();
 const VOICE_PIN = (process.env.VOICE_PIN || "").trim();
 const REQUIRE_LOGIN_FOR_CHAT = process.env.REQUIRE_LOGIN_FOR_CHAT !== "0";
+const REGISTER_INVITE_CODE = (process.env.REGISTER_INVITE_CODE || "").trim();
 
 module.exports = {
   ROOT_DIR,
@@ -69,4 +70,5 @@ module.exports = {
   VOICE_FALLBACK_MODEL,
   VOICE_PIN,
   REQUIRE_LOGIN_FOR_CHAT,
+  REGISTER_INVITE_CODE,
 };

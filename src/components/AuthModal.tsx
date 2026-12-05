@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Mail, Lock, Eye, EyeOff, User as UserIcon, Globe, Loader2, LogIn, UserPlus } from 'lucide-react';
+import { X, Mail, Lock, KeyRound, Eye, EyeOff, User as UserIcon, Globe, Loader2, LogIn, UserPlus } from 'lucide-react';
 import { T } from '../i18n';
 import { COUNTRIES } from '../lib/profile';
 import { syncProfile } from '../lib/historyApi';
@@ -20,10 +20,12 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
   onClose: () => void;
   onSaved: (r: AuthResult) => void;
 }) {
+  const isDe = t.login === 'Anmelden';
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [country, setCountry] = useState(initialCountry || '');
   const [terms, setTerms] = useState(false);
@@ -45,6 +47,10 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
   /** Google sign-in (only rendered when Firebase is configured). */
   const google = async () => {
     if (busy) return;
+    if (mode === 'register' && !inviteCode.trim()) {
+      setError('!INVITE!');
+      return;
+    }
     if (mode === 'register' && !terms) {
       setError('!TERMS!');
       return;
@@ -59,6 +65,7 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
         country,
         consentTerms: mode === 'register',
         consentMarketing: marketing,
+        inviteCode: mode === 'register' ? inviteCode.trim() : undefined,
       });
       onSaved({
         email: j.user.email || g.email,
@@ -70,7 +77,7 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
       const code = (err as { code?: string; status?: number }).code;
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
       const status = (err as { status?: number }).status;
-      setError(status === 404 ? '!NOTREG!' : status === 400 ? '!TERMS!' : '!OFFLINE!');
+      setError(status === 403 || code === 'invalid-invite-code' ? '!BADINVITE!' : status === 404 ? '!NOTREG!' : status === 400 ? '!TERMS!' : '!OFFLINE!');
     } finally {
       setBusy(false);
     }
@@ -89,6 +96,10 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
       setError('!PWDLEN!');
       return;
     }
+    if (mode === 'register' && !inviteCode.trim()) {
+      setError('!INVITE!');
+      return;
+    }
     if (mode === 'register' && !terms) {
       setError('!TERMS!');
       return;
@@ -99,7 +110,7 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
         ? { email: cleanEmail, password, loginOnly: true }
         : {
             email: cleanEmail, password, displayName: name.trim(), country,
-            consentTerms: true, consentMarketing: marketing,
+            consentTerms: true, consentMarketing: marketing, inviteCode: inviteCode.trim(),
           });
       onSaved({
         email: j.user.email || cleanEmail,
@@ -110,7 +121,9 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
     } catch (err: unknown) {
       const status = (err as { status?: number }).status;
       const code = (err as { code?: string }).code;
-      if (status === 401) {
+      if (status === 403 || code === 'invalid-invite-code') {
+        setError('!BADINVITE!');
+      } else if (status === 401) {
         setError('!WRONGPWD!');
       } else if (status === 404) {
         setError('!NOTREG!');
@@ -209,6 +222,23 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
             </label>
 
             <label className="block mt-3 text-xs font-semibold text-neutral-600">
+              <span className="flex items-center gap-1.5 mb-1">
+                <KeyRound size={12} className="text-red-600" />
+                {isDe ? 'Zugangscode / PIN *' : 'Access Code / PIN *'}
+              </span>
+              <input
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                maxLength={40}
+                placeholder={isDe ? 'Zugangscode eingeben' : 'Enter access code'}
+                autoComplete="off"
+                spellCheck={false}
+                required
+                className="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm font-mono uppercase tracking-wider outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
+              />
+            </label>
+
+            <label className="block mt-3 text-xs font-semibold text-neutral-600">
               <span className="flex items-center gap-1.5 mb-1"><Globe size={12} /> {t.country}</span>
               <select
                 value={country} onChange={(e) => setCountry(e.target.value)}
@@ -272,32 +302,36 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
 
         {error && (
           <div className="mt-3 p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-medium">
-            {error === '!WRONGPWD!'
-              ? t.wrongPwd
-              : error === '!PWDLEN!'
-                ? t.pwdShort
-                : error === '!NOTREG!'
-                  ? t.notRegistered
-                  : error === '!ALREADYREG!'
-                    ? t.alreadyReg
-                    : error === '!TERMS!'
-                      ? t.termsRequired
-                      : error === '!EMAIL!'
-                        ? t.emailInvalid
-                        : error === '!OFFLINE!'
-                          ? (
-                              <div className="flex items-center justify-between gap-2">
-                                <span>{t.errorOffline}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => window.location.reload()}
-                                  className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg shrink-0 cursor-pointer shadow-xs transition-colors"
-                                >
-                                  {t.retry}
-                                </button>
-                              </div>
-                            )
-                          : error}
+            {error === '!INVITE!'
+              ? (isDe ? 'Bitte geben Sie den Zugangscode / die PIN für die Registrierung ein.' : 'Please enter the registration access code / PIN.')
+              : error === '!BADINVITE!'
+                ? (isDe ? 'Ungültiger Zugangscode — Registrierung nicht erlaubt.' : 'Invalid access code — registration denied.')
+                : error === '!WRONGPWD!'
+                  ? t.wrongPwd
+                  : error === '!PWDLEN!'
+                    ? t.pwdShort
+                    : error === '!NOTREG!'
+                      ? t.notRegistered
+                      : error === '!ALREADYREG!'
+                        ? t.alreadyReg
+                        : error === '!TERMS!'
+                          ? t.termsRequired
+                          : error === '!EMAIL!'
+                            ? t.emailInvalid
+                            : error === '!OFFLINE!'
+                              ? (
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span>{t.errorOffline}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => window.location.reload()}
+                                      className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg shrink-0 cursor-pointer shadow-xs transition-colors"
+                                    >
+                                      {t.retry}
+                                    </button>
+                                  </div>
+                                )
+                              : error}
           </div>
         )}
 

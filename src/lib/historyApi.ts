@@ -22,10 +22,10 @@ export interface HistoryMessage {
 
 const req = <T = any>(path: string, init?: RequestInit) => apiJson<T>(path, init);
 
-/** Register / login with email & password. Returns { token, user }. */
+/** Register / login with email & password (plus registration inviteCode). Returns { token, user }. */
 export async function syncProfile(body: {
   email: string; password?: string; displayName?: string; country?: string; uiLang?: string;
-  consentTerms?: boolean; consentMarketing?: boolean; loginOnly?: boolean;
+  consentTerms?: boolean; consentMarketing?: boolean; loginOnly?: boolean; inviteCode?: string;
 }): Promise<{ token: string; user: { id: string; email: string; displayName: string; country: string; uiLang: string } }> {
   return req('/api/auth/sync', { method: 'POST', body: JSON.stringify(body) });
 }
