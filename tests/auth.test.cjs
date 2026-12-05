@@ -151,4 +151,161 @@ describe("Auth & history ownership", () => {
     const otherUser = db.consumeRateQuota({ ipBucket: "ip:good-visitor", ipLimit: 3, globalLimit: 100 });
     assert.strictEqual(otherUser.allowed, true);
   });
+
+  test("POST /api/auth/password verifies current password, updates hash, and rotates sessions", async () => {
+    const ip = { "cf-connecting-ip": "203.0.113.12" };
+    const reg = await call("POST", "/api/auth/sync", {
+      headers: ip,
+      body: { email: "pwd-change@example.com", password: "oldPassword1", consentTerms: true, inviteCode: "TEST-PIN-75V" },
+    });
+    assert.strictEqual(reg.status, 200);
+    const oldToken = reg.json.token;
+
+    // Unauthenticated rejected
+    const noAuth = await call("POST", "/api/auth/password", {
+      headers: ip,
+      body: { currentPassword: "oldPassword1", newPassword: "newPassword2" },
+    });
+    assert.strictEqual(noAuth.status, 401);
+
+    // Wrong current password rejected
+    const wrongCur = await call("POST", "/api/auth/password", {
+      headers: { ...ip, Authorization: `Bearer ${oldToken}` },
+      body: { currentPassword: "wrongPassword", newPassword: "newPassword2" },
+    });
+    assert.strictEqual(wrongCur.status, 401);
+    assert.strictEqual(wrongCur.json.error, "wrong-password");
+
+    // Same password rejected
+    const samePwd = await call("POST", "/api/auth/password", {
+      headers: { ...ip, Authorization: `Bearer ${oldToken}` },
+      body: { currentPassword: "oldPassword1", newPassword: "oldPassword1" },
+    });
+    assert.strictEqual(samePwd.status, 400);
+    assert.strictEqual(samePwd.json.error, "same-password");
+
+    // Valid change succeeds and rotates session token
+    const ok = await call("POST", "/api/auth/password", {
+      headers: { ...ip, Authorization: `Bearer ${oldToken}` },
+      body: { currentPassword: "oldPassword1", newPassword: "newPassword2" },
+    });
+    assert.strictEqual(ok.status, 200);
+    assert.ok(ok.json.token && ok.json.token !== oldToken);
+
+    // Old token is revoked; new token works
+    assert.strictEqual((await call("GET", "/api/history", { headers: { Authorization: `Bearer ${oldToken}` } })).status, 401);
+    assert.strictEqual((await call("GET", "/api/history", { headers: { Authorization: `Bearer ${ok.json.token}` } })).status, 200);
+
+    // Login with old password fails, new password succeeds
+    const loginOld = await call("POST", "/api/auth/sync", {
+      headers: ip,
+      body: { email: "pwd-change@example.com", password: "oldPassword1", loginOnly: true },
+    });
+    assert.strictEqual(loginOld.status, 401);
+    const loginNew = await call("POST", "/api/auth/sync", {
+      headers: ip,
+      body: { email: "pwd-change@example.com", password: "newPassword2", loginOnly: true },
+    });
+    assert.strictEqual(loginNew.status, 200);
+  });
+
+  test("POST /api/auth/microsoft verifies RS256 id_token via JWKS and enforces invite code on registration", async () => {
+    const crypto = require("crypto");
+    const authRoute = require("../server/routes/authRoute.cjs");
+    const ip = { "cf-connecting-ip": "203.0.113.13" };
+
+    // Unconfigured returns 503
+    delete process.env.MICROSOFT_CLIENT_ID;
+    const uncfg = await call("POST", "/api/auth/microsoft", {
+      headers: ip,
+      body: { code: "c", codeVerifier: "v", redirectUri: "http://127.0.0.1/auth/microsoft/callback" },
+    });
+    assert.strictEqual(uncfg.status, 503);
+    assert.strictEqual(uncfg.json.error, "microsoft-not-configured");
+
+    // Generate ephemeral RS256 keypair to simulate Microsoft JWKS signing
+    const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const jwk = { ...publicKey.export({ format: "jwk" }), kid: "ms-test-kid", use: "sig", alg: "RS256" };
+    const signJwt = (payload, aud = "ms-client-123") => {
+      const h = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT", kid: "ms-test-kid" })).toString("base64url");
+      const p = Buffer.from(JSON.stringify({
+        aud,
+        iss: "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+        exp: Math.floor(Date.now() / 1000) + 300,
+        sub: "ms-sub-1",
+        ...payload,
+      })).toString("base64url");
+      const sig = crypto.createSign("RSA-SHA256").update(`${h}.${p}`).sign(privateKey, "base64url");
+      return `${h}.${p}.${sig}`;
+    };
+
+    process.env.MICROSOFT_CLIENT_ID = "ms-client-123";
+    authRoute._msTestHooks.fetchJwks = async () => [jwk];
+    let nextTokenPayload = null;
+    authRoute._msTestHooks.exchangeCode = async () => nextTokenPayload;
+
+    try {
+      // Wrong audience rejected (401)
+      nextTokenPayload = { id_token: signJwt({ email: "outlook@hainbuch.de", name: "Max Sales" }, "wrong-aud") };
+      const badAud = await call("POST", "/api/auth/microsoft", {
+        headers: ip,
+        body: { code: "abc", codeVerifier: "ver123", redirectUri: "http://127.0.0.1/auth/microsoft/callback", loginOnly: true },
+      });
+      assert.strictEqual(badAud.status, 401);
+
+      // Valid token for unregistered user in loginOnly mode returns 404
+      nextTokenPayload = { id_token: signJwt({ email: "outlook@hainbuch.de", name: "Max Sales" }) };
+      const notReg = await call("POST", "/api/auth/microsoft", {
+        headers: ip,
+        body: { code: "abc", codeVerifier: "ver123", redirectUri: "http://127.0.0.1/auth/microsoft/callback", loginOnly: true },
+      });
+      assert.strictEqual(notReg.status, 404);
+      assert.strictEqual(notReg.json.error, "not-registered");
+
+      // Register without invite code rejected (403)
+      const noPin = await call("POST", "/api/auth/microsoft", {
+        headers: ip,
+        body: { code: "abc", codeVerifier: "ver123", redirectUri: "http://127.0.0.1/auth/microsoft/callback", consentTerms: true },
+      });
+      assert.strictEqual(noPin.status, 403);
+      assert.strictEqual(noPin.json.error, "invalid-invite-code");
+
+      // Register with valid invite code succeeds (200)
+      const regOk = await call("POST", "/api/auth/microsoft", {
+        headers: ip,
+        body: {
+          code: "abc",
+          codeVerifier: "ver123",
+          redirectUri: "http://127.0.0.1/auth/microsoft/callback",
+          consentTerms: true,
+          inviteCode: "test-pin-75v",
+        },
+      });
+      assert.strictEqual(regOk.status, 200);
+      assert.ok(regOk.json.token);
+      assert.strictEqual(regOk.json.user.email, "outlook@hainbuch.de");
+      assert.strictEqual(regOk.json.user.displayName, "Max Sales");
+
+      // Subsequent loginOnly works WITHOUT invite code
+      const loginOk = await call("POST", "/api/auth/microsoft", {
+        headers: ip,
+        body: { code: "abc", codeVerifier: "ver123", redirectUri: "http://127.0.0.1/auth/microsoft/callback", loginOnly: true },
+      });
+      assert.strictEqual(loginOk.status, 200);
+      assert.ok(loginOk.json.token);
+
+      // Existing email/password user can also sign in seamlessly via Microsoft without invite code
+      nextTokenPayload = { id_token: signJwt({ email: "victim@example.com", name: "Victim Linked" }) };
+      const linked = await call("POST", "/api/auth/microsoft", {
+        headers: ip,
+        body: { code: "abc", codeVerifier: "ver123", redirectUri: "http://127.0.0.1/auth/microsoft/callback", loginOnly: true },
+      });
+      assert.strictEqual(linked.status, 200);
+      assert.strictEqual(linked.json.user.email, "victim@example.com");
+    } finally {
+      authRoute._msTestHooks.fetchJwks = null;
+      authRoute._msTestHooks.exchangeCode = null;
+      delete process.env.MICROSOFT_CLIENT_ID;
+    }
+  });
 });

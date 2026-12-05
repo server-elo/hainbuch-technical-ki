@@ -25,6 +25,7 @@ import MessageText from './components/chat/MessageText';
 const SetupSheetModal = React.lazy(() => import('./components/SetupSheetModal'));
 const RoiTimeCalculatorModal = React.lazy(() => import('./components/RoiTimeCalculatorModal'));
 const AuthModal = React.lazy(() => import('./components/AuthModal'));
+const ChangePasswordModal = React.lazy(() => import('./components/ChangePasswordModal'));
 const CountryLangPicker = React.lazy(() => import('./components/CountryLangPicker'));
 const HistorySidebar = React.lazy(() => import('./components/HistorySidebar'));
 const VoiceLiveModal = React.lazy(() => import('./components/VoiceLiveModal'));
@@ -43,6 +44,7 @@ export default function App() {
   // Modals & UI state
   const [activeSetupSheet, setActiveSetupSheet] = useState<SetupSheetData | null>(null);
   const [showRoiModal, setShowRoiModal] = useState(false);
+  const [showChangePwd, setShowChangePwd] = useState(false);
   const [showVoice, setShowVoice] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<PreviewDoc | null>(null);
   const [inputValue, setInputValue] = useState('');
@@ -82,17 +84,20 @@ export default function App() {
     uiLang,
     geoCountry,
     llmOnline,
+    microsoftConfig,
     t,
     showAuth,
     setShowAuth,
     showCountry,
     setShowCountry,
     handleAuthSaved,
+    handleTokenUpdated,
     handleLogout: authLogout,
     handleDeleteAccount: authDeleteAccount,
     handleCountryPick,
   } = useProfileAuth(() => {
     setShowVoice(false);
+    setShowChangePwd(false);
     setHistItems([]);
     setShowHistory(false);
     resetChat();
@@ -415,6 +420,7 @@ export default function App() {
           onOpenHistory={() => (profile.email || profile.token ? openHistoryPanel() : setShowAuth(true))}
           onOpenCountry={() => setShowCountry(true)}
           onOpenAuth={() => setShowAuth(true)}
+          onOpenChangePassword={() => setShowChangePwd(true)}
           onLogout={handleLogout}
           onDeleteAccount={handleDeleteAccount}
           onResetChat={resetChat}
@@ -565,7 +571,32 @@ export default function App() {
 
       {showAuth && (
         <Suspense fallback={null}>
-          <AuthModal t={t} initialCountry={profile.country || geoCountry} onClose={() => setShowAuth(false)} onSaved={onAuthSaved} />
+          <AuthModal
+            t={t}
+            initialCountry={profile.country || geoCountry}
+            microsoftConfig={microsoftConfig}
+            onClose={() => setShowAuth(false)}
+            onSaved={onAuthSaved}
+          />
+        </Suspense>
+      )}
+
+      {showChangePwd && profile.email && (
+        <Suspense fallback={null}>
+          <ChangePasswordModal
+            t={t}
+            email={profile.email}
+            onClose={() => setShowChangePwd(false)}
+            onSaved={(newToken) => {
+              handleTokenUpdated(newToken);
+              setShowChangePwd(false);
+              showToast(
+                uiLang === 'de'
+                  ? 'Passwort wurde erfolgreich geändert.'
+                  : 'Password updated successfully.'
+              );
+            }}
+          />
         </Suspense>
       )}
 

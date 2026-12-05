@@ -38,6 +38,9 @@ const VOICE_FALLBACK_MODEL = (process.env.VOICE_FALLBACK_MODEL || "models/gemini
 const VOICE_PIN = (process.env.VOICE_PIN || "").trim();
 const REQUIRE_LOGIN_FOR_CHAT = process.env.REQUIRE_LOGIN_FOR_CHAT !== "0";
 const REGISTER_INVITE_CODE = (process.env.REGISTER_INVITE_CODE || "").trim();
+const MICROSOFT_CLIENT_ID = (process.env.MICROSOFT_CLIENT_ID || "").trim();
+const MICROSOFT_CLIENT_SECRET = (process.env.MICROSOFT_CLIENT_SECRET || "").trim();
+const MICROSOFT_TENANT = (process.env.MICROSOFT_TENANT || "common").trim();
 
 module.exports = {
   ROOT_DIR,
@@ -71,4 +74,7 @@ module.exports = {
   VOICE_PIN,
   REQUIRE_LOGIN_FOR_CHAT,
   REGISTER_INVITE_CODE,
+  MICROSOFT_CLIENT_ID,
+  MICROSOFT_CLIENT_SECRET,
+  MICROSOFT_TENANT,
 };

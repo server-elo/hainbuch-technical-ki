@@ -62,6 +62,9 @@ export interface StatusPayload {
   catalog?: number;
   history?: boolean;
   authMode?: string;
+  microsoftAuth?: boolean;
+  microsoftClientId?: string | null;
+  microsoftTenant?: string;
   country?: string | null;
 }
 
@@ -316,7 +319,7 @@ async function parseErrorResponse(
   } catch { /* non-JSON error body (e.g. Cloudflare HTML 502) */ }
 
   // Emit global session-expired event ONLY when a stored Bearer session was rejected with 'login required'
-  if (res.status === 401 && sentBearer && code === 'login required' && !path.startsWith('/api/auth/sync')) {
+  if (res.status === 401 && sentBearer && code === 'login required' && !path.startsWith('/api/auth/sync') && !path.startsWith('/api/auth/microsoft')) {
     notifySessionExpired(code);
   }
 

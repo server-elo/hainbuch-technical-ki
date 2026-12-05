@@ -20,7 +20,7 @@ const { handleStatus } = require("./routes/statusRoute.cjs");
 const { handleChat } = require("./routes/chatRoute.cjs");
 const { handleFeedback } = require("./routes/feedbackRoute.cjs");
 const { handleAdmin } = require("./routes/adminRoute.cjs");
-const { handleAuthSync, handleAuthLogout, handleAccountDelete } = require("./routes/authRoute.cjs");
+const { handleAuthSync, handlePasswordChange, handleMicrosoftAuth, handleAuthLogout, handleAccountDelete } = require("./routes/authRoute.cjs");
 const { handleHistory } = require("./routes/historyRoute.cjs");
 const { handleMachines } = require("./routes/machinesRoute.cjs");
 const { handleVoiceHttp, attachVoiceWebSocket } = require("./services/voiceLiveService.cjs");
@@ -176,9 +176,15 @@ function createServer() {
       return handleAdmin(req, res, rawUrl);
     }
 
-    // 6. User Auth Sync, Logout & DSGVO Account Deletion
+    // 6. User Auth Sync, Password Change, Microsoft OAuth, Logout & DSGVO Account Deletion
     if (req.method === "POST" && rawUrl === "/api/auth/sync") {
       return handleAuthSync(req, res);
+    }
+    if (req.method === "POST" && rawUrl === "/api/auth/password") {
+      return handlePasswordChange(req, res);
+    }
+    if (req.method === "POST" && rawUrl === "/api/auth/microsoft") {
+      return handleMicrosoftAuth(req, res);
     }
     if (req.method === "POST" && rawUrl === "/api/auth/logout") {
       return handleAuthLogout(req, res);

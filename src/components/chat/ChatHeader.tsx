@@ -10,6 +10,7 @@ import {
   X,
   Clock,
   Trash2,
+  KeyRound,
 } from 'lucide-react';
 import { T, type UiLang } from '../../i18n';
 import type { Profile } from '../../lib/profile';
@@ -53,6 +54,7 @@ export interface ChatHeaderProps {
   onOpenHistory: () => void;
   onOpenCountry: () => void;
   onOpenAuth: () => void;
+  onOpenChangePassword: () => void;
   onLogout: () => void;
   onDeleteAccount: () => Promise<boolean>;
   onResetChat: () => void;
@@ -78,6 +80,7 @@ export function ChatHeader({
   onOpenHistory,
   onOpenCountry,
   onOpenAuth,
+  onOpenChangePassword,
   onLogout,
   onDeleteAccount,
   onResetChat,
@@ -88,6 +91,7 @@ export function ChatHeader({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
+  const isDe = uiLang === 'de';
 
   useEffect(() => {
     if (!showAccount) return;
@@ -171,6 +175,13 @@ export function ChatHeader({
                     className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
                   >
                     <History size={14} className="text-neutral-400" /> {t.history}
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={() => { setShowAccount(false); setConfirmLogout(false); setConfirmDelete(false); onOpenChangePassword(); }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
+                  >
+                    <KeyRound size={14} className="text-neutral-400" /> {isDe ? 'Passwort ändern' : 'Change password'}
                   </button>
                   {confirmLogout ? (
                     <div className="px-2.5 py-2">

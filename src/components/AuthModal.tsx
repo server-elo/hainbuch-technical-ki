@@ -4,6 +4,7 @@ import { T } from '../i18n';
 import { COUNTRIES } from '../lib/profile';
 import { syncProfile } from '../lib/historyApi';
 import { firebaseConfigured, signInWithGoogle, syncWithFirebase } from '../lib/firebase';
+import { signInWithMicrosoft, syncWithMicrosoft, type MicrosoftAuthConfig } from '../lib/microsoftAuth';
 
 type Strings = (typeof T)[keyof typeof T];
 
@@ -14,9 +15,10 @@ export interface AuthResult {
   token: string;
 }
 
-export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
+export default function AuthModal({ t, initialCountry, microsoftConfig, onClose, onSaved }: {
   t: Strings;
   initialCountry: string;
+  microsoftConfig?: MicrosoftAuthConfig;
   onClose: () => void;
   onSaved: (r: AuthResult) => void;
 }) {
@@ -42,6 +44,70 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
   const switchMode = (m: 'login' | 'register') => {
     setMode(m);
     setError('');
+  };
+
+  /** Microsoft / Outlook OAuth 2.0 (PKCE) login & registration. */
+  const microsoft = async () => {
+    if (busy) return;
+    setError('');
+    if (!microsoftConfig?.enabled || !microsoftConfig.clientId) {
+      setError('!MSNOTCFG!');
+      return;
+    }
+    if (mode === 'register' && !inviteCode.trim()) {
+      setError('!INVITE!');
+      return;
+    }
+    if (mode === 'register' && !terms) {
+      setError('!TERMS!');
+      return;
+    }
+    setBusy(true);
+    try {
+      const oauth = await signInWithMicrosoft(microsoftConfig, {
+        mode,
+        displayName: name.trim(),
+        country,
+        consentTerms: mode === 'register',
+        consentMarketing: marketing,
+        inviteCode: mode === 'register' ? inviteCode.trim() : undefined,
+      });
+      const j = await syncWithMicrosoft({
+        code: oauth.code,
+        codeVerifier: oauth.codeVerifier,
+        redirectUri: oauth.redirectUri,
+        loginOnly: mode === 'login',
+        displayName: name.trim() || undefined,
+        country,
+        consentTerms: mode === 'register',
+        consentMarketing: marketing,
+        inviteCode: mode === 'register' ? inviteCode.trim() : undefined,
+      });
+      onSaved({
+        email: j.user.email,
+        displayName: j.user.displayName || name.trim(),
+        country: j.user.country || country,
+        token: j.token,
+      });
+    } catch (err: unknown) {
+      const code = (err as { code?: string }).code;
+      const status = (err as { status?: number }).status;
+      if (code === 'ms/cancelled') return;
+      if (status === 503 || code === 'microsoft-not-configured') {
+        setError('!MSNOTCFG!');
+      } else if (status === 403 || code === 'invalid-invite-code') {
+        setError('!BADINVITE!');
+      } else if (status === 404 || code === 'not-registered') {
+        setMode('register');
+        setError('!MSNOTREG!');
+      } else if (code === 'terms-required' || status === 400) {
+        setError('!TERMS!');
+      } else {
+        setError('!MSFAIL!');
+      }
+    } finally {
+      setBusy(false);
+    }
   };
 
   /** Google sign-in (only rendered when Firebase is configured). */
@@ -123,6 +189,8 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
       const code = (err as { code?: string }).code;
       if (status === 403 || code === 'invalid-invite-code') {
         setError('!BADINVITE!');
+      } else if (code === 'oauth-only') {
+        setError('!OAUTHONLY!');
       } else if (status === 401) {
         setError('!WRONGPWD!');
       } else if (status === 404) {
@@ -306,32 +374,40 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
               ? (isDe ? 'Bitte geben Sie den Zugangscode / die PIN für die Registrierung ein.' : 'Please enter the registration access code / PIN.')
               : error === '!BADINVITE!'
                 ? (isDe ? 'Ungültiger Zugangscode — Registrierung nicht erlaubt.' : 'Invalid access code — registration denied.')
-                : error === '!WRONGPWD!'
-                  ? t.wrongPwd
-                  : error === '!PWDLEN!'
-                    ? t.pwdShort
-                    : error === '!NOTREG!'
-                      ? t.notRegistered
-                      : error === '!ALREADYREG!'
-                        ? t.alreadyReg
-                        : error === '!TERMS!'
-                          ? t.termsRequired
-                          : error === '!EMAIL!'
-                            ? t.emailInvalid
-                            : error === '!OFFLINE!'
-                              ? (
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span>{t.errorOffline}</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => window.location.reload()}
-                                      className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg shrink-0 cursor-pointer shadow-xs transition-colors"
-                                    >
-                                      {t.retry}
-                                    </button>
-                                  </div>
-                                )
-                              : error}
+                : error === '!MSNOTCFG!'
+                  ? (isDe ? 'Microsoft / Outlook-Anmeldung wird noch freigeschaltet (Azure App-ID fehlt in .env). Bitte melden Sie sich vorerst mit E-Mail & Passwort an.' : 'Microsoft / Outlook sign-in is not activated yet (Azure Client ID pending in .env). Please use email & password for now.')
+                  : error === '!MSNOTREG!'
+                    ? (isDe ? 'Dieses Microsoft-Konto ist noch nicht registriert — bitte Zugangscode eingeben, Datenschutz bestätigen und mit Microsoft registrieren.' : 'This Microsoft account is not registered yet — please enter the access code, accept privacy terms, and register with Microsoft.')
+                    : error === '!MSFAIL!'
+                      ? (isDe ? 'Microsoft / Outlook-Anmeldung fehlgeschlagen. Bitte erneut versuchen.' : 'Microsoft / Outlook sign-in failed. Please try again.')
+                      : error === '!OAUTHONLY!'
+                        ? (isDe ? 'Dieses Konto nutzt Microsoft / Outlook — bitte unten mit Microsoft anmelden.' : 'This account uses Microsoft / Outlook — please sign in with Microsoft below.')
+                        : error === '!WRONGPWD!'
+                          ? t.wrongPwd
+                          : error === '!PWDLEN!'
+                            ? t.pwdShort
+                            : error === '!NOTREG!'
+                              ? t.notRegistered
+                              : error === '!ALREADYREG!'
+                                ? t.alreadyReg
+                                : error === '!TERMS!'
+                                  ? t.termsRequired
+                                  : error === '!EMAIL!'
+                                    ? t.emailInvalid
+                                    : error === '!OFFLINE!'
+                                      ? (
+                                          <div className="flex items-center justify-between gap-2">
+                                            <span>{t.errorOffline}</span>
+                                            <button
+                                              type="button"
+                                              onClick={() => window.location.reload()}
+                                              className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg shrink-0 cursor-pointer shadow-xs transition-colors"
+                                            >
+                                              {t.retry}
+                                            </button>
+                                          </div>
+                                        )
+                                      : error}
           </div>
         )}
 
@@ -342,26 +418,45 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
           {busy && <Loader2 size={14} className="animate-spin" />}
           {mode === 'login' ? t.login : t.continueBtn}
         </button>
+
+        <div className="mt-3 flex items-center gap-2 text-[11px] text-neutral-400">
+          <span className="flex-1 border-t border-neutral-200" />
+          <span>{t.or}</span>
+          <span className="flex-1 border-t border-neutral-200" />
+        </div>
+
+        <button
+          type="button"
+          onClick={microsoft}
+          disabled={busy}
+          className="mt-3 w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 bg-white hover:bg-neutral-50 disabled:opacity-50 text-neutral-800 text-sm font-semibold rounded-xl transition-colors border border-neutral-300 shadow-sm cursor-pointer"
+        >
+          <svg width="16" height="16" viewBox="0 0 21 21" aria-hidden="true" className="shrink-0">
+            <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+            <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+            <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+            <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+          </svg>
+          <span>
+            {mode === 'login'
+              ? (isDe ? 'Mit Microsoft / Outlook anmelden' : 'Sign in with Microsoft / Outlook')
+              : (isDe ? 'Mit Microsoft / Outlook registrieren' : 'Register with Microsoft / Outlook')}
+          </span>
+        </button>
+
         {firebaseConfigured && (
-          <>
-            <div className="mt-3 flex items-center gap-2 text-[11px] text-neutral-400">
-              <span className="flex-1 border-t border-neutral-200" />
-              <span>{t.or}</span>
-              <span className="flex-1 border-t border-neutral-200" />
-            </div>
-            <button
-              type="button" onClick={google} disabled={busy}
-              className="mt-3 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white hover:bg-neutral-50 disabled:opacity-50 text-neutral-800 text-sm font-semibold rounded-xl transition-colors border border-neutral-300 shadow-sm cursor-pointer"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.3H12v4.5h6.5c-.1 1.1-.8 2.7-2.4 3.8l-.1.7 3.5 2.7.2.1c2.2-2 3.8-5 3.8-9.5z" />
-                <path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.8-2.9c-1 .7-2.9 1.7-4.1 1.7-3.2 0-5.9-2.1-6.8-5l-.7.1-2.8 2.2-.1.6C3.5 21.5 7.5 24 12 24z" />
-                <path fill="#FBBC05" d="M5.2 14.9c-.2-.7-.4-1.6-.4-2.9s.1-2.1.4-2.9l-.1-.6-2.8-2.2-.5.3C.6 8.2 0 10 0 12s.6 3.8 1.7 5.4l3.5-2.5z" />
-                <path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.5 0 3.5 2.5 1.7 6.6l3.5 2.8c1-2.9 3.7-4.7 6.8-4.7z" />
-              </svg>
-              Google
-            </button>
-          </>
+          <button
+            type="button" onClick={google} disabled={busy}
+            className="mt-2 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white hover:bg-neutral-50 disabled:opacity-50 text-neutral-800 text-sm font-semibold rounded-xl transition-colors border border-neutral-300 shadow-sm cursor-pointer"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.3H12v4.5h6.5c-.1 1.1-.8 2.7-2.4 3.8l-.1.7 3.5 2.7.2.1c2.2-2 3.8-5 3.8-9.5z" />
+              <path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.8-2.9c-1 .7-2.9 1.7-4.1 1.7-3.2 0-5.9-2.1-6.8-5l-.7.1-2.8 2.2-.1.6C3.5 21.5 7.5 24 12 24z" />
+              <path fill="#FBBC05" d="M5.2 14.9c-.2-.7-.4-1.6-.4-2.9s.1-2.1.4-2.9l-.1-.6-2.8-2.2-.5.3C.6 8.2 0 10 0 12s.6 3.8 1.7 5.4l3.5-2.5z" />
+              <path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.5 0 3.5 2.5 1.7 6.6l3.5 2.8c1-2.9 3.7-4.7 6.8-4.7z" />
+            </svg>
+            Google
+          </button>
         )}
         <button
           type="button" onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
