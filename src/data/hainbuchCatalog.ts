@@ -1,9 +1,7 @@
 /**
  * Complete official HAINBUCH product portfolio researched directly from https://www.hainbuch.com/produkte/
- * Covers all 10 product worlds (40 product series) including 2025/2026 innovations:
- * B-teX, MAXXOS T212, Microspanndorn, centroteX S4, TOPlus premium, TOPlus IQ / MANDO IQ,
- * AC-Linie (TOPlus AC / centroteX AC / DockLock AC), Handling Line, Spannkopf-Adapter,
- * Mehrspindler & Vischer & Bolli Automation.
+ * Covers all 10 product worlds (47 curated product series) including 2025/2026 innovations,
+ * accessories, changing fixtures, multiple clamping towers, wear parts & multi-spindle feed fingers.
  */
 
 export type ProductCategory =
@@ -33,9 +31,16 @@ export interface HainbuchProduct {
   };
   highlights: string[];
   url: string;
+  cadUrl?: string;
   shopQuery: string;
   aiPrompt: string;
 }
+
+export const HAINBUCH_OFFICIAL_LINKS = {
+  catalogPortalDe: 'https://www.hainbuch.com/service/downloads/kataloge/',
+  catalogPortalEn: 'https://www.hainbuch.com/en/service/downloads/catalogues/',
+  cadPortal: 'https://shop.hainbuch.com',
+};
 
 export const PRODUCT_CATEGORIES: { id: 'all' | 'new' | ProductCategory; labelDe: string; labelEn: string }[] = [
   { id: 'all', labelDe: 'Alle Produkte', labelEn: 'All Products' },
@@ -359,6 +364,22 @@ export const HAINBUCH_PRODUCTS: HainbuchProduct[] = [
     shopQuery: 'ms dock',
     aiPrompt: 'Wie funktionieren die Dorn-Betätigungseinheiten ms dock und hs dock, um MANDO/MAXXOS Spanndorne auf einer 5-Achs-Fräsmaschine einzusetzen?',
   },
+  {
+    id: 'spanntuerme-mehrfachspannung',
+    name: 'Mehrfachspannplatten, Spanntürme & Pyramiden',
+    tagline: 'Hochproduktive Mehrfachspannung für 4- & 5-Achs-Bearbeitungszentren',
+    category: 'stationary',
+    image: '/shop-img/80034.jpg',
+    specs: { range: '2- / 4- / 6-fach & Pyramide', accuracy: '≤ 10 µm Parallelität', actuation: 'Hydraulisch / Manuell' },
+    highlights: [
+      '2-fach Reihe, 4-fach quadratisch & 4-fach Reihe direkt ab Lager (180 mm Stichmaß)',
+      'Spanntürme & 5-Achs-Pyramiden kombiniert mit MANOK plus, HYDROK & DockLock',
+      'Maximale Spindellaufzeit durch Mehrfachbestückung und Palettenwechsel',
+    ],
+    url: 'https://www.hainbuch.com/produkte/stationaere-spannmittel/',
+    shopQuery: 'Mehrfachspannplatte',
+    aiPrompt: 'Wie lege ich eine HAINBUCH Mehrfachspannplatte (2-fach / 4-fach) oder einen Spannturm mit HYDROK/MANOK plus und DockLock für mein Bearbeitungszentrum aus?',
+  },
 
   // ── AUTOMATISIERUNG & IQ ──────────────────────────────────────────────
   {
@@ -481,6 +502,22 @@ export const HAINBUCH_PRODUCTS: HainbuchProduct[] = [
     url: 'https://www.hainbuch.com/produkte/schnellwechselsysteme/centrex-duo/',
     shopQuery: 'CENTREX duo',
     aiPrompt: 'Wie funktioniert die CENTREX duo Zentriereinheit im Vorrichtungsbau?',
+  },
+  {
+    id: 'schnellwechsel-zubehoer',
+    name: 'DockLock / centroteX / mandoteX Zubehör',
+    tagline: 'Einzugsbolzen, Maschinenadapter, Grundplatten & Schutzkappen',
+    category: 'quickchange',
+    image: '/hero-img/prod_mandotex.png',
+    specs: { range: 'Nullpunkt & Spindel', accuracy: '≤ 3–5 µm', actuation: 'Original-Systemzubehör' },
+    highlights: [
+      'DockLock Einzugsbolzen ohne Kugel-Abdrücke durch flächige Umschließung',
+      'centroteX Maschinen- und Spannmitteladapter für blitzschnelles Umrüsten',
+      'mandoteX Wechseladapter für wiederholgenauen Spanndornwechsel',
+    ],
+    url: 'https://shop.hainbuch.com',
+    shopQuery: 'DockLock centroteX mandoteX',
+    aiPrompt: 'Welche Adapter, Einzugsbolzen und Zubehörteile benötige ich für die Einführung von centroteX, mandoteX oder DockLock auf meinen Maschinen?',
   },
 
   // ── NULLPUNKTSPANNSYSTEME ─────────────────────────────────────────────
@@ -652,6 +689,102 @@ export const HAINBUCH_PRODUCTS: HainbuchProduct[] = [
     shopQuery: 'vario',
     aiPrompt: 'Erkläre die HAINBUCH Anschlagsysteme vario quick, vario flex und vario part für reproduzierbare Einfuttertiefen.',
   },
+  {
+    id: 'spindelflansche-zugrohr',
+    name: 'Spindelflansche & Zugrohradapter',
+    tagline: 'Maschinenanbindung ISO A2-5 / A2-6 / A2-8 / A2-11 & DIN 6353',
+    category: 'elements',
+    image: '/hero-img/prod_centrotex_s.png',
+    specs: { range: 'A2-4 bis A2-11 · M40–M90', accuracy: 'Spielfreie Anbindung', actuation: 'Alle CNC-Spindeln' },
+    highlights: [
+      'Zwischenflansche für Kurzkegel ISO 702-1 (DIN 55026/55027/55029) & zylindrisch DIN 6353',
+      'Passende Zugrohradapter für DMG MORI, Mazak, Index, Okuma, Emco & Nakamura',
+      'Saubere Kraftübertragung vom Spannzylinder direkt auf SPANNTOP, TOPlus & MANDO',
+    ],
+    url: 'https://shop.hainbuch.com',
+    shopQuery: 'Spindelflansch Zugrohradapter',
+    aiPrompt: 'Welchen Spindelflansch (z. B. A2-5, A2-6, A2-8) und Zugrohradapter benötige ich für ein HAINBUCH Spannfutter auf meiner Drehmaschine?',
+  },
+  {
+    id: 'ausdrehringe',
+    name: 'Ausdrehringe (RD & SE)',
+    tagline: 'Präzisions-Vorspannringe zum konturgenauen Selbstausdrehen weicher Spannköpfe',
+    category: 'elements',
+    image: '/hero-img/prod_spannkopf.png',
+    specs: { range: 'Gr. 26 – 160 (RD & SE)', accuracy: 'Unter realer Spannkraft', actuation: 'Für weiche Spannköpfe (HSW)' },
+    highlights: [
+      'Spannt weiche Spannköpfe spielfrei vor – für exakten Rundlauf nach dem Ausdrehen',
+      'Ideal für Sonderkonturen, Stufendurchmesser & empfindliche Fertigteile',
+      'Erhältlich für runde (RD) und sechseckige (SE) Spannköpfe aller Baugrößen',
+    ],
+    url: 'https://shop.hainbuch.com',
+    shopQuery: 'Ausdrehring',
+    aiPrompt: 'Wie drehe ich einen weichen HAINBUCH Spannkopf (HSW) mithilfe eines Ausdrehrings korrekt aus und welche Baugröße brauche ich?',
+  },
+  {
+    id: 'pflegeset',
+    name: 'Pflege- & Wartungsset / Spezialfett',
+    tagline: 'Original HAINBUCH Fett, Fettpresse & Wartungszubehör für volle Spannkraft',
+    category: 'elements',
+    image: '/hero-img/prod_pflegeset.png',
+    specs: { range: 'Alle Spannmittel', accuracy: 'Konstante Spannkraft', actuation: 'Wartung & Service' },
+    highlights: [
+      'Verhindert Reibungsverluste im Kegel und erhält die maximale radiale Haltekraft',
+      'Schützt vor Passungsrost, Späne-Eintrag und vorzeitigem Verschleiß',
+      'Ideal in Kombination mit regelmäßiger TESTit-Spannkraftprüfung',
+    ],
+    url: 'https://shop.hainbuch.com',
+    shopQuery: 'Pflegeset Fett',
+    aiPrompt: 'Wie pflege und warte ich ein HAINBUCH Spannfutter (TOPlus / SPANNTOP) oder einen Spanndorn richtig und welches Fett/Intervall wird empfohlen?',
+  },
+  {
+    id: 'segmentspannbuechsen-se-t212',
+    name: 'Segmentspannbüchsen SE (für MAXXOS T212)',
+    tagline: 'Sechseckige vulkanisierte Spannelemente für maximale Drehmomentübertragung',
+    category: 'elements',
+    image: '/hero-img/prod_segmentbuechse.png',
+    specs: { range: 'Ø 8 – 100 mm (XXS–F)', accuracy: '≤ 10 µm', actuation: 'Glatt / Geriffelt / SAD' },
+    highlights: [
+      'Formschlüssige Sechskant-Pyramide verhindert Durchrutschen bei Schwerzerspanung',
+      'Schmutzdicht vulkanisiert – ideal für Sacklochbohrungen ohne Zugbolzen',
+      'Auch als SAD-Ausführung zum Selbstabdrehen für Sonderbohrungen erhältlich',
+    ],
+    url: 'https://www.hainbuch.com/produkte/spannelemente/segmentspannbuechsen/',
+    shopQuery: 'MAXXOS T212 Segmentspannbüchse',
+    aiPrompt: 'Welche Segmentspannbüchse SE brauche ich für den HAINBUCH MAXXOS T212 Spanndorn und wann ist die SAD-Ausführung zum Selbstabdrehen sinnvoll?',
+  },
+  {
+    id: 'wechselvorrichtungen',
+    name: 'Wechselvorrichtungen & Montagewerkzeuge',
+    tagline: 'Manuelle, pneumatische & vertikale Spannkopf-Wechsler inkl. RS-Schlüssel',
+    category: 'elements',
+    image: '/shop-img/80179.jpg',
+    specs: { range: 'Gr. 26 – 160 (RD & SE)', accuracy: '< 30 s Wechsel', actuation: 'Manuell / Pneumatisch' },
+    highlights: [
+      'Werkzeugloser, kraftsparender Spannkopfwechsel in Sekunden ohne Beschädigung',
+      'Ausführungen für horizontale & vertikale Maschinen sowie Wandhalterungen',
+      'Inklusive RS-Einstellschlüssel & Montagehilfen für SPANNTOP, TOPlus & MANOK',
+    ],
+    url: 'https://www.hainbuch.com/produkte/zubehoer/',
+    shopQuery: 'Wechselvorrichtung',
+    aiPrompt: 'Welche HAINBUCH Spannkopf-Wechselvorrichtung (manuell vs. pneumatisch, RD vs. SE) passt zu meiner Futtergröße?',
+  },
+  {
+    id: 'ersatz-verschleissteile',
+    name: 'Abstreifer, Dichtringe & Ersatzteile',
+    tagline: 'Original-Verschleißteile, Zugbolzen & Dichtsätze für volle Spannkraft',
+    category: 'elements',
+    image: '/hero-img/prod_pflegeset.png',
+    specs: { range: 'Alle HAINBUCH-Baureihen', accuracy: 'Original-Erstausrüster', actuation: 'Service & Wartung' },
+    highlights: [
+      'Schmutzabstreifer & O-Ring-Dichtpakete schützen Kegel vor Spänen und KSS',
+      'Original-Zugbolzen, Federpakete & Befestigungssätze für dauerhaften Rundlauf',
+      'Reduziert ungeplante Maschinenstillstände und sichert konstante Haltekraft',
+    ],
+    url: 'https://shop.hainbuch.com',
+    shopQuery: 'Abstreifer Dichtung Ersatzteil',
+    aiPrompt: 'Welche typischen HAINBUCH Verschleiß- und Ersatzteile (Abstreifer, Dichtringe, Zugbolzen) sollte ich für TOPlus, SPANNTOP oder MANDO vorrätig halten?',
+  },
 
   // ── PRÜF- & MESSTECHNIK ───────────────────────────────────────────────
   {
@@ -688,6 +821,22 @@ export const HAINBUCH_PRODUCTS: HainbuchProduct[] = [
     url: 'https://www.hainbuch.com/produkte/ausstattungen-fuer-mehrspindler/',
     shopQuery: 'Mehrspindler',
     aiPrompt: 'Welche HAINBUCH Spannsysteme und Vorschubzangen gibt es für Mehrspindel-Drehautomaten (z. B. Index MS, Schütte, Gildemeister)?',
+  },
+  {
+    id: 'vorschubzangen-mehrspindler',
+    name: 'Vorschubzangen & Spannzangen (Mehrspindler)',
+    tagline: 'Einsatzgehärtete Vorschubzangen mit regulierbarer Schubkraft für Stangenautomaten',
+    category: 'special',
+    image: '/hero-img/prod_mehrspindler.png',
+    specs: { range: 'Index / Schütte / Gildemeister', accuracy: 'Riefenfreier Vorschub', actuation: 'Stangenbearbeitung' },
+    highlights: [
+      'Regulierbare Schubkraft schont empfindliche Stangenoberflächen bei hohen Taktraten',
+      'Profilgeschliffene Rund-, Sechskant- & Vierkant-Ausführungen für hohe Standzeit',
+      'Schneller Wechsel direkt von vorne für minimale Umrüstzeiten am Mehrspindler',
+    ],
+    url: 'https://www.hainbuch.com/produkte/ausstattungen-fuer-mehrspindler/',
+    shopQuery: 'Vorschubzange Spannzange',
+    aiPrompt: 'Wie wähle ich die passende HAINBUCH Vorschubzange oder Spannzange für meinen Mehrspindel-Drehautomaten (Stangenprofil, Werkstoff, Maschinentyp)?',
   },
   {
     id: 'sonderloesungen',

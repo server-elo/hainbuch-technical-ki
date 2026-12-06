@@ -4966,5 +4966,273 @@
     "children": [],
     "type": "product",
     "display_name": "Weiteres Zubehör"
+  },
+  {
+    "url": "https://shop.hainbuch.com/search?q=Mehrfachspannplatte",
+    "path": "/produkte/stationaere-spannmittel/mehrfachspannplatten/",
+    "category_path": [
+      "stationaere-spannmittel"
+    ],
+    "slug": "mehrfachspannplatten",
+    "name": "Mehrfachspannplatten",
+    "claim": "2-fach Reihe, 4-fach quadratisch und 4-fach Reihe mit integrierter Hydraulikversorgung",
+    "meta_title": "HAINBUCH Mehrfachspannplatten | Stationäre Mehrfachspannung",
+    "meta_description": "Mehrfachspannplatten für HYDROK und MANOK plus in 2-fach und 4-fach Ausführung mit Parallelität 0,01 mm und bis 100 bar Betätigungsdruck.",
+    "features": [
+      "Ausführungen: 2-fach Reihe (360 × 180 mm), 4-fach quadratisch (360 × 360 mm) und 4-fach Reihe (720 × 180 mm)",
+      "Stichmaß der Spannstelle 180 mm, Parallelität 0,01 mm, Höhe 35 mm, Spannkantenhöhe 20 mm",
+      "Integrierte Hydraulik- und Druckluftkanäle, Anschlussgewinde zweiseitig G1/4\" (Anschlussseite wählbar)",
+      "Max. Betätigungsdruck 100 bar, direkt kompatibel mit HYDROK und MANOK plus",
+      "Reduziert Nebenzeiten durch gleichzeitige Mehrfachspannung auf Bearbeitungszentren"
+    ],
+    "vorteile": [
+      "Maximale Spindellaufzeit durch Mehrfachspannung auf dem Maschinentisch",
+      "Kompakte Bauhöhe 35 mm für maximalen Arbeitsraum",
+      "Zweiseitig wählbarer G1/4\" Hydraulikanschluss ohne externe Schlauchbündel"
+    ],
+    "varianten": [
+      "2-fach Reihe",
+      "4-fach quadratisch",
+      "4-fach Reihe"
+    ],
+    "pdfs": [],
+    "is_leaf": true,
+    "children": [],
+    "type": "product",
+    "display_name": "Mehrfachspannplatten"
+  },
+  {
+    "url": "https://shop.hainbuch.com/search?q=Spannturm",
+    "path": "/produkte/stationaere-spannmittel/spanntuerme-spannpyramiden/",
+    "category_path": [
+      "stationaere-spannmittel"
+    ],
+    "slug": "spanntuerme-spannpyramiden",
+    "name": "Spanntürme & Spannpyramiden",
+    "claim": "Hochproduktive 4- und 5-Achs-Mehrseiten- & Palettenspannung mit HAINBUCH-Baukasten",
+    "meta_title": "HAINBUCH Spanntürme & Spannpyramiden | 4- & 5-Achs-Bearbeitung",
+    "meta_description": "Spanntürme und Spannpyramiden in 2-fach, 4-fach und 6-fach Ausführung für MANOK plus, HYDROK, InoFlex VF und DockLock.",
+    "features": [
+      "2-fach, 4-fach, 6-fach Spanntürme sowie 5-Achs-Spannpyramiden",
+      "Wiederholgenauigkeit ≤ 0,005 – 0,010 mm",
+      "Direkt kombinierbar mit MANOK plus, HYDROK, InoFlex VF und DockLock Nullpunktspannsystem",
+      "Ideal für Horizontal-Bearbeitungszentren, Palettenspeicher und mannlose Schichten"
+    ],
+    "vorteile": [
+      "Maximale Spindellaufzeit im Mehrschicht- und Automationsbetrieb",
+      "Voller Zugriff auf den HAINBUCH-Baukasten (MANDO Adapt, Backenmodul, Magnetmodul)",
+      "Schnelle Paletten-Umrüstung über DockLock-Schnittstelle"
+    ],
+    "varianten": [
+      "2-fach Spannturm",
+      "4-fach Spannturm",
+      "6-fach Spannturm",
+      "Spannpyramide"
+    ],
+    "pdfs": [],
+    "is_leaf": true,
+    "children": [],
+    "type": "product",
+    "display_name": "Spanntürme & Spannpyramiden"
+  },
+  {
+    "url": "https://shop.hainbuch.com/search?q=Spindelflansch",
+    "path": "/produkte/zubehoer/spindelflansche-zugrohradapter/",
+    "category_path": [
+      "zubehoer"
+    ],
+    "slug": "spindelflansche-zugrohradapter",
+    "name": "Spindelflansche & Zugrohradapter",
+    "claim": "Passgenaue Maschinenanbindung für alle gängigen CNC-Spindelköpfe und Zugrohre",
+    "meta_title": "HAINBUCH Spindelflansche & Zugrohradapter | ISO A2 / DIN 6353",
+    "meta_description": "Präzisions-Zwischenflansche (ISO A2-4 bis A2-11, DIN 55026/55027/55029, DIN 6353) und Zugrohradapter M40–M90 für alle HAINBUCH-Spannmittel.",
+    "features": [
+      "Spindelnasen: ISO 702-1 / DIN 55026 (A2-4, A2-5, A2-6, A2-8, A2-11), Kurzkegel DIN 55027/55029, Zylindrisch DIN 6353 (Ø 140 / 170 / 220)",
+      "Zugrohradapter M40 bis M90 (z. B. M52×1,5, M60×2, M68×2, M72×2, M80×2)",
+      "Passend für DMG MORI, Mazak, Index, Okuma, Emco, Citizen, Nakamura und weitere CNC-Drehmaschinen",
+      "Kompatibel mit SPANNTOP, TOPlus, B-Top, B-teX, InoFlex, MANDO, MAXXOS und centroteX"
+    ],
+    "vorteile": [
+      "Spielfreie, schwingungsarme Kraftübertragung zwischen Spannzylinder und Spannmittel",
+      "Höchste Rundlaufgenauigkeit direkt ab Maschinenspindel",
+      "Schnelle Auswahl nach Spindelnase und Zugrohrgewinde"
+    ],
+    "varianten": [
+      "ISO A2-5",
+      "ISO A2-6",
+      "ISO A2-8",
+      "ISO A2-11",
+      "DIN 6353",
+      "Zugrohradapter"
+    ],
+    "pdfs": [],
+    "is_leaf": true,
+    "children": [],
+    "type": "product",
+    "display_name": "Spindelflansche & Zugrohradapter"
+  },
+  {
+    "url": "https://shop.hainbuch.com/search?q=Ausdrehring",
+    "path": "/produkte/zubehoer/ausdrehringe/",
+    "category_path": [
+      "zubehoer"
+    ],
+    "slug": "ausdrehringe",
+    "name": "Ausdrehringe für weiche Spannköpfe",
+    "claim": "Spielfreies Vorspannen weicher Spannköpfe (RD & SE) zum präzisen Selbstausdrehen",
+    "meta_title": "HAINBUCH Ausdrehringe | Weiche Spannköpfe präzise ausdrehen",
+    "meta_description": "Präzisions-Ausdrehringe für weiche Spannköpfe RD und SE (Baugrößen 26–160) zum spielfreien Selbstausdrehen und Selbstausfräsen unter Spannkraft.",
+    "features": [
+      "Baugrößen 26, 32, 40, 42, 52, 65, 80, 100, 120, 140 und 160 in Rund (RD) und Sechseck (SE)",
+      "Definiertes Vorspannen weicher Spannköpfe (HSW) direkt im Spannfutter unter realer Betriebsspannkraft",
+      "Ermöglicht exaktes Selbstausdrehen von Stufen, Sonderkonturen und hochgenauen Rundlauf-Durchmessern"
+    ],
+    "vorteile": [
+      "Eliminiert Spiel und Kippbewegung beim Ausdrehen weicher Spannköpfe",
+      "Exakte Kontur- und Rundlaufgenauigkeit direkt auf der Produktionsmaschine",
+      "Schnelle, reproduzierbare Vorbereitung von Sonderspannköpfen"
+    ],
+    "varianten": [
+      "Ausdrehring RD (Gr. 26–160)",
+      "Ausdrehring SE (Gr. 26–160)"
+    ],
+    "pdfs": [],
+    "is_leaf": true,
+    "children": [],
+    "type": "product",
+    "display_name": "Ausdrehringe für weiche Spannköpfe"
+  },
+  {
+    "url": "https://shop.hainbuch.com/search?q=Wechselvorrichtung",
+    "path": "/produkte/zubehoer/spannkopf-wechselvorrichtungen/",
+    "category_path": [
+      "zubehoer"
+    ],
+    "slug": "spannkopf-wechselvorrichtungen",
+    "name": "Spannkopf-Wechselvorrichtungen",
+    "claim": "Manueller, pneumatischer und vertikaler Spannkopfwechsel in unter 30 Sekunden",
+    "meta_title": "HAINBUCH Spannkopf-Wechselvorrichtungen | Schnellwechsel < 30 Sek.",
+    "meta_description": "Original HAINBUCH Spannkopf-Wechselvorrichtungen (manuell, pneumatisch 2-Hand, vertikal) sowie RS-Einstellschlüssel für Baugrößen 26–160.",
+    "features": [
+      "Verfügbar für Baugrößen 26 bis 160 in Rund (RD) und Sechseck (SE)",
+      "Ausführungen: manuell, pneumatisch (2-Hand-Sicherheitsbedienung) und für vertikale Maschinen",
+      "Wechselzeit unter 30 Sekunden pro Spannkopf ohne Kraftaufwand",
+      "Ergänzbar durch RS-Einstellschlüssel und Wechselvorrichtungshalter für SPANNTOP, TOPlus, MANOK und HYDROK"
+    ],
+    "vorteile": [
+      "Sekundenschnelles Umrüsten ohne Beschädigung von Spannkopf oder Futterkegel",
+      "Ergonomisches, sicheres Handling auch bei großen Baugrößen (Gr. 100–160)",
+      "Direkt einsetzbar für rotierende und stationäre HAINBUCH-Spannmittel"
+    ],
+    "varianten": [
+      "Manuelle Wechselvorrichtung",
+      "Pneumatische Wechselvorrichtung",
+      "Vertikale Wechselvorrichtung",
+      "RS-Einstellschlüssel"
+    ],
+    "pdfs": [],
+    "is_leaf": true,
+    "children": [],
+    "type": "product",
+    "display_name": "Spannkopf-Wechselvorrichtungen"
+  },
+  {
+    "url": "https://shop.hainbuch.com/search?q=Spannbolzen",
+    "path": "/produkte/schnellwechselsysteme/docklock-centrotex-spannbolzen/",
+    "category_path": [
+      "schnellwechselsysteme"
+    ],
+    "slug": "docklock-centrotex-spannbolzen",
+    "name": "DockLock, centroteX & mandoteX Spannbolzen & Zubehör",
+    "claim": "Original Einzugsbolzen, Zentrierbuchsen, Wechseladapter und Schutzkappen",
+    "meta_title": "HAINBUCH Spannbolzen & Schnellwechsel-Zubehör | DockLock & centroteX",
+    "meta_description": "Original Einzugs-/Spannbolzen, Zentrierbuchsen, Schutzkappen und Wechseladapter für DockLock, centroteX und mandoteX mit ≤ 0,003–0,005 mm Wiederholgenauigkeit.",
+    "features": [
+      "Einzugs- und Spannbolzen für DockLock Nullpunktspannsysteme",
+      "Maschinen- und Spannmitteladapter, Flanschringe sowie Zentrierbuchsen für centroteX S / S4 / M / AC",
+      "Dorn-Wechseladapter für mandoteX und passende Schutzkappen gegen Späne und KSS",
+      "Wiederholgenauigkeit ≤ 0,003 – 0,005 mm durch gehärtete, präzisionsgeschliffene Funktionsflächen"
+    ],
+    "vorteile": [
+      "100 % Original-Passgenauigkeit für alle HAINBUCH-Schnellwechsel- und Nullpunktsysteme",
+      "Dauerhaft reproduzierbarer Nullpunkt beim täglichen Rüstwechsel",
+      "Zuverlässiger Schutz ungenutzter Schnittstellen durch passende Schutzkappen"
+    ],
+    "varianten": [
+      "DockLock Spannbolzen",
+      "centroteX Adapter & Flanschringe",
+      "mandoteX Wechseladapter",
+      "Zentrierbuchsen & Schutzkappen"
+    ],
+    "pdfs": [],
+    "is_leaf": true,
+    "children": [],
+    "type": "product",
+    "display_name": "DockLock, centroteX & mandoteX Spannbolzen & Zubehör"
+  },
+  {
+    "url": "https://shop.hainbuch.com/search?q=Abstreifer",
+    "path": "/produkte/zubehoer/abstreifer-dichtringe-verschleissteile/",
+    "category_path": [
+      "zubehoer"
+    ],
+    "slug": "abstreifer-dichtringe-verschleissteile",
+    "name": "Abstreifer, Dichtringe & Verschleißteile",
+    "claim": "Original HAINBUCH Ersatz- und Verschleißteile für dauerhafte Spannkraft und Präzision",
+    "meta_title": "HAINBUCH Abstreifer, Dichtringe & Original-Ersatzteile",
+    "meta_description": "Original Schmutzabstreifer, O-Ringe, Dichtpakete, Zugbolzen und Federpakete für TOPlus, SPANNTOP, MANDO, MAXXOS und DockLock.",
+    "features": [
+      "Schmutzabstreifer, O-Ringe, Dichtpakete, Zugbolzen, Federpakete und Befestigungsschrauben",
+      "Passend für TOPlus, SPANNTOP, MANDO, MAXXOS, MANOK, HYDROK und DockLock",
+      "Schützt die Kegel- und Führungsflächen zuverlässig vor Feinstspänen und Kühlschmierstoff"
+    ],
+    "vorteile": [
+      "Erhält dauerhaft volle Spannkraft und optimale Rundlaufgenauigkeit",
+      "Verhindert vorzeitigen Verschleiß und ungeplante Maschinenstillstände",
+      "Perfekte Ergänzung zum HAINBUCH Pflege-Set bei der vorbeugenden Wartung"
+    ],
+    "varianten": [
+      "Schmutzabstreifer",
+      "Dichtringe & Dichtsätze",
+      "Zugbolzen & Federpakete"
+    ],
+    "pdfs": [],
+    "is_leaf": true,
+    "children": [],
+    "type": "product",
+    "display_name": "Abstreifer, Dichtringe & Verschleißteile"
+  },
+  {
+    "url": "https://shop.hainbuch.com/search?q=Vorschubzange",
+    "path": "/produkte/ausstattungen-fuer-mehrspindler/vorschubzangen-mehrspindler/",
+    "category_path": [
+      "ausstattungen-fuer-mehrspindler"
+    ],
+    "slug": "vorschubzangen-mehrspindler",
+    "name": "Vorschubzangen & Spannzangen für Mehrspindler",
+    "claim": "Einsatzgehärtete, profilgeschliffene Vorschub- und Spannzangen für Mehrspindel-Drehautomaten",
+    "meta_title": "HAINBUCH Vorschubzangen & Spannzangen für Mehrspindler",
+    "meta_description": "Präzisions-Vorschubzangen und Spannzangen mit regulierbarer Schubkraft für Index MS, Schütte, Gildemeister, Mori-Say, Tornos und Wickman.",
+    "features": [
+      "Passend für Index MS, Schütte, Gildemeister, Mori-Say, Tornos und Wickman Mehrspindel-Drehautomaten",
+      "Einsatzgehärteter Stahl, profilgeschliffen, mit regulierbarer Schubkraft",
+      "Minimale Riefenbildung am Stangenmaterial und schneller Wechsel von vorne",
+      "Hohe Standzeiten durch verschleißfeste Werkstoffe im Hochvolumen-Dauerbetrieb"
+    ],
+    "vorteile": [
+      "Prozesssicherer Stangenvorschub ohne Oberflächenmarkierungen",
+      "Reduzierte Rüstzeit dank Wechselmöglichkeit von der Spindelstirnseite",
+      "Lange Lebensdauer bei Großserien-Drehteilen"
+    ],
+    "varianten": [
+      "Vorschubzangen",
+      "Mehrspindler-Spannzangen",
+      "Führungsbuchsen"
+    ],
+    "pdfs": [],
+    "is_leaf": true,
+    "children": [],
+    "type": "product",
+    "display_name": "Vorschubzangen & Spannzangen für Mehrspindler"
   }
 ]

@@ -3748,5 +3748,245 @@
     },
     "matnr": [],
     "excerpt": "Katalog S.374 Passend für: Spanndorn MANDO T211, MANDO T212, MANDO T812, MAXXOS T211. Schnellwechselsystem für Spanndorne, sehr preiswert."
+  },
+  {
+    "name": "B-teX 250 centroteX M (3-Backen-Kraftspannfutter)",
+    "page": 900,
+    "fields": {
+      "spannbereich_mm": "68 – 250",
+      "durchlass_mm": "82",
+      "aussendurchmesser_mm": "320",
+      "wiederholgenauigkeit_mm": "≤ 0,005 (über CENTREX)",
+      "bauart": "3-Backen-Kraftspannfutter mit CENTREX-Schnellwechsel-Schnittstelle"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH B-teX 250 centroteX M: 3-Backen-Kraftspannfutter für große Futterteile (Außen- und Innenspannung über Krallen- oder weiche Aufsatzbacken, Spannbereich bis Ø 250 mm, Durchlass Ø 82 mm). Schnellwechsel über CENTREX / centroteX M ohne Ausrichten (Wiederholgenauigkeit ≤ 0,005 mm). Bestellnummern spindel- und backenabhängig im HAINBUCH Online-Shop (shop.hainbuch.com)."
+  },
+  {
+    "name": "MAXXOS T212 Größe XXS–F (Sechskant-Spanndorn)",
+    "page": 901,
+    "fields": {
+      "spannbereich_mm": "8 – 100",
+      "baugroessen": "XXS (8–13 mm), XS, A (18–24 mm), B, C, D, E, F (50–100 mm)",
+      "rundlauf_mm": "≤ 0,010",
+      "bauart": "Sechseckige Pyramide (SE), ohne Zugbolzen (ideal für Sacklöcher & Schwerzerspanung)"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH MAXXOS T212: Hochsteifer Sechskant-Spanndorn (SE-Pyramide) für Schwerzerspanung, Sacklochbohrungen und kurze Spannlängen ohne störenden Zugbolzen. Spannbereich Ø 8 – 100 mm (Größen XXS bis F), Rundlauf ≤ 0,010 mm, formschlüssige Drehmomentübertragung. Passende Segmentspannbüchsen SE und Größen im HAINBUCH Online-Shop (shop.hainbuch.com)."
+  },
+  {
+    "name": "Microspanndorn Größe 1–8 (Kleinstbohrungen Ø 5,6–15,59 mm)",
+    "page": 902,
+    "fields": {
+      "spannbereich_mm": "5,6 – 15,59",
+      "baugroessen": "8 Baugrößen (kurze Version Drehen/Fräsen, lange Version Schleifen)",
+      "rundlauf_mm": "≤ 0,015",
+      "schnittstelle": "CENTREX-Schnittstelle mit Kraftausgleichsmodul (Spannkraftreduzierung)"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH Microspanndorn: Präzisions-Innenspanndorn für kleinste Bohrungen von Ø 5,6 bis 15,59 mm in 8 Baugrößen (kurz für Drehen/Fräsen, lang für Schleifen). Rundlauf ≤ 0,015 mm, schlanke Störkontur, integrierte Spannkraftreduzierung im Kraftausgleichsmodul und CENTREX-Schnittstelle."
+  },
+  {
+    "name": "TOPlus IQ Größe 42–100 (Intelligentes Sensor-Spannfutter)",
+    "page": 903,
+    "fields": {
+      "spannbereich_mm": "4 – 100",
+      "messgenauigkeit_mm": "≤ ± 0,010 (Inline-Durchmesserprüfung)",
+      "sensorik": "Spannkraft, Werkstück-Ø, Anlagekontrolle, Temperatur, Condition Monitoring",
+      "bauart": "Sechseck-Kraftspannfutter (SE) mit integrierter Mess-Intelligenz"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH TOPlus IQ: Intelligentes Sechseck-Kraftspannfutter mit integrierter Sensorik direkt an der Spannstelle. Misst Spannkraft, Werkstückdurchmesser (± 0,01 mm), Plananlage und Temperatur in Echtzeit und überträgt Prozessdaten an die Maschinensteuerung (Industrie 4.0 / mannlose Fertigung)."
+  },
+  {
+    "name": "MANDO IQ (Intelligenter Sensor-Spanndorn)",
+    "page": 904,
+    "fields": {
+      "spannbereich_mm": "20 – 100",
+      "sensorik": "Spannkraft, Bohrungsdurchmesser, Werkstückanlage, Echtzeit-Überwachung",
+      "bauart": "Sensor-Innenspanndorn für automatisierte Fertigung"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH MANDO IQ: Intelligenter Innenspanndorn mit integrierter Sensorik zur kontinuierlichen Überwachung von Spannkraft, Bohrungsdurchmesser und Werkstückanlage direkt während der Bearbeitung."
+  },
+  {
+    "name": "TOPlus AC (Automatisiertes Kraftspannfutter / AC-Linie)",
+    "page": 905,
+    "fields": {
+      "spannbereich_mm": "4 – 100",
+      "wechselart": "Vollautomatischer Roboter-Wechsel von Spannkopf & Werkstückanschlag",
+      "bauart": "AC [automated change] Kraftspannfutter für mannlose Zellen"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH TOPlus AC (AC-Linie): Automatisiertes Sechseck-Kraftspannfutter für den vollautomatischen Roboter-Wechsel von Spannkopf und Werkstückanschlag direkt in der Maschine – ideal für Losgröße 1 bis Großserie im 24/7-Betrieb."
+  },
+  {
+    "name": "centroteX AC (Automatisiertes Spindel-Schnellwechselsystem)",
+    "page": 906,
+    "fields": {
+      "wiederholgenauigkeit_mm": "≤ 0,003 (ohne Ausrichten)",
+      "wechselzeit": "ca. 2 min (vollautomatisch per Roboter)",
+      "bauart": "Automatisierte Spindel-Schnellwechselschnittstelle (Futter ↔ Dorn ↔ Backen)"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH centroteX AC: Vollautomatisches Spindel-Schnellwechselsystem zum robotergestützten Wechsel kompletter vorgerüsteter Spannfutter, Spanndorne oder Backenfutter innerhalb von ca. 2 Minuten bei ≤ 0,003 mm Wiederholgenauigkeit."
+  },
+  {
+    "name": "centroteX S4 (Mechanisches Schnellwechselsystem)",
+    "page": 907,
+    "fields": {
+      "wiederholgenauigkeit_mm": "≤ 0,002 – 0,003 (ohne Ausrichten)",
+      "wechselzeit": "< 1 min (manuell, werkzeugarm)",
+      "bauart": "Mechanisches Spindel-Schnellwechselsystem (Maschinen- & Spannmitteladapter)"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH centroteX S4: Weiterentwickeltes mechanisches Schnellwechselsystem für Spindeln. Ermöglicht den kompletten Wechsel zwischen Spannfutter, Spanndorn und Backenfutter in unter 1 Minute bei ≤ 0,002–0,003 mm Wiederholgenauigkeit ohne Ausrichten."
+  },
+  {
+    "name": "DockLock AC (Automatisiertes Nullpunktspannsystem)",
+    "page": 908,
+    "fields": {
+      "wiederholgenauigkeit_mm": "≤ 0,005 (ohne Ausrichten)",
+      "wechselzeit": "ca. 2 min (automatisiert per Roboter)",
+      "bauart": "Stationäres Nullpunktspannsystem (DockLock safe hydraulisch / airline pneumatisch / AC)"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH DockLock AC / safe / airline: Stationäres Nullpunktspannsystem mit flächiger, umschließender Spannung (keine Kugelabdrücke am Spannbolzen), Wiederholgenauigkeit ≤ 0,005 mm ohne Ausrichten. Als DockLock AC vollautomatisch roboterwechselbar."
+  },
+  {
+    "name": "HYDROK CFK / Leichtbau-Stationärspannung",
+    "page": 909,
+    "fields": {
+      "spannbereich_mm": "3 – 100",
+      "betatigung": "Hydraulisch / Pneumatisch (Baukastensystem RD & SE)",
+      "vorteil": "Deutliche Gewichtsreduzierung für 5-Achs-Schwenktische & hohe Dynamik"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH HYDROK & CFK-Leichtbau-Lösungen: Kraftbetätigte Stationär-Spannstöcke (hydraulisch/pneumatisch) mit vollem HAINBUCH-Baukasten (Spannköpfe, Backenmodule, MANDO Adapt) sowie CFK-Leichtbau-Ausführungen für gewichtsoptimierte 5-Achs-Tische und Roboterzellen."
+  },
+  {
+    "name": "Handling Line (Roboter- & Portallader-Spannmittelwechsel)",
+    "page": 910,
+    "fields": {
+      "einsatz": "Automatisiertes Greifen, Magazinieren & Wechseln von Spannmitteln",
+      "kompatibilitaet": "centroteX AC, TOPlus AC, DockLock AC, Monteq"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH Handling Line: Modulare Greifer-, Magazin- und Wechselkomponenten für den sicheren automatisierten Wechsel von Spannköpfen, Anschlägen und kompletten Spannmitteln per Industrieroboter oder Portallader."
+  },
+  {
+    "name": "Vischer & Bolli Automation (V&B Nullpunkt- & Automationsspannung)",
+    "page": 911,
+    "fields": {
+      "einsatz": "Nullpunktspannsysteme, Palettenautomation, Mehrfachspannung für BAZ & 5-Achs",
+      "bauart": "HAINBUCH / Vischer & Bolli Automations-Systemwelt"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH / Vischer & Bolli Automation: Hochpräzise Nullpunktspannsysteme, Palettenschnittstellen und Mehrfachspannvorrichtungen für automatisierte Bearbeitungszentren und flexible Fertigungszellen."
+  },
+  {
+    "name": "Spindelflansche & Zugrohradapter (ISO A2-5 / A2-6 / A2-8 / A2-11 / DIN 6353)",
+    "page": 912,
+    "fields": {
+      "spindelnasen": "ISO 702-1 / DIN 55026 (A2-4, A2-5, A2-6, A2-8, A2-11), Kurzkegel DIN 55027/55029, Zylindrisch DIN 6353 (Ø 140 / 170 / 220)",
+      "zugrohrgewinde": "Zugrohradapter M40 bis M90 (z. B. M52×1,5, M60×2, M68×2, M72×2, M80×2)",
+      "passend_fuer": "SPANNTOP, TOPlus, B-Top, B-teX, InoFlex, MANDO, MAXXOS, centroteX"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH Spindelflansche & Zugrohradapter: Passgenaue Zwischenflansche für alle gängigen CNC-Spindelköpfe (DIN 55026 / ISO A2-4 bis A2-11, DIN 6353 zylindrisch, DMG MORI, Mazak, Index, Okuma, Emco, Citizen, Nakamura) sowie passende Zugrohradapter zur spielfreien Anbindung an den Spannzylinder. Auswahl nach konkreter Maschine im HAINBUCH-Shop."
+  },
+  {
+    "name": "Ausdrehringe für weiche Spannköpfe RD & SE (Gr. 26–160)",
+    "page": 913,
+    "fields": {
+      "baugroessen": "Größe 26, 32, 40, 42, 52, 65, 80, 100, 120, 140, 160 (RD & SE)",
+      "funktion": "Spielfreies Vorspannen weicher Spannköpfe zum präzisen Selbstausdrehen / Selbstausfräsen"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH Ausdrehringe (RD & SE): Präzisions-Ausdrehringe zum definierten Vorspannen weicher Spannköpfe (HSW) direkt im Futter, damit die gewünschte Werkstückkontur (Stufen, Sonderkontur, hochgenauer Rundlauf) unter realer Spannkraft ausgedreht oder eingefräst wird."
+  },
+  {
+    "name": "Pflege- & Wartungsset / Spezialfett / Fettpresse",
+    "page": 914,
+    "fields": {
+      "inhalt": "Original HAINBUCH Spezialfett (z. B. OKS), Fettpresse, Reinigungstücher, Wartungsanleitung",
+      "nutzen": "Erhält volle Spannkraft & Rundlaufgenauigkeit, verhindert Reibungsverluste & Passungsrost"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH Pflege- & Wartungsset: Original Schmier- und Wartungszubehör (Spezialfett, Fettpresse, Reinigungsset) für regelmäßige Wartung von SPANNTOP, TOPlus, MANDO, MAXXOS, MANOK und HYDROK. Empfohlen in Kombination mit regelmäßiger TESTit-Spannkraftprüfung."
+  },
+  {
+    "name": "vario part Werkstück-Anschlagsystem (1-mm-Endmaßraster)",
+    "page": 915,
+    "fields": {
+      "raster_mm": "1-mm-Stufen (Präzisions-Maßscheiben ähnlich Endmaßkasten)",
+      "einsatz": "Reproduzierbare Einfuttertiefe ohne Eigenbau-/Anschlagrohlinge",
+      "passend_fuer": "SPANNTOP, TOPlus, MANOK, HYDROK"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH vario part: Hochsteifes, modulares Werkstück-Anschlagsystem mit geschliffenen Präzisionsscheiben im 1-mm-Raster (wie ein Endmaßkasten). Ermöglicht sekundenschnelle, reproduzierbare Tiefeneinstellung direkt in der Maschine ohne Ausdrehen von Anschlagrohlingen."
+  },
+  {
+    "name": "Segmentspannbüchsen SE für MAXXOS T212 (Gr. XXS–F)",
+    "page": 916,
+    "fields": {
+      "spannbereich_mm": "8 – 100",
+      "baugroessen": "XXS, XS, A, B, C, D, E, F (Sechskant-Pyramide SE)",
+      "ausfuehrung": "Glatt, geriffelt oder SAD zum Selbstabdrehen, schmutzdicht vulkanisiert"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH Segmentspannbüchsen SE für MAXXOS T212: Vulkanisierte sechseckige Spannelemente für formschlüssige Drehmomentübertragung und maximale Steifigkeit auf dem MAXXOS T212 Spanndorn (Ø 8–100 mm). Erhältlich glatt, geriffelt oder zum Selbstabdrehen (SAD)."
+  },
+  {
+    "name": "DockLock, centroteX & mandoteX Spannbolzen & Zubehör",
+    "page": 917,
+    "fields": {
+      "komponenten": "Einzugs-/Spannbolzen, Zentrierbuchsen, Schutzkappen, Wechseladapter, Flanschringe",
+      "wiederholgenauigkeit_mm": "≤ 0,003 – 0,005"
+    },
+    "matnr": [],
+    "excerpt": "Original HAINBUCH Einzelteile & Zubehör für Nullpunkt- und Schnellwechselsysteme (DockLock Spannbolzen & Grundplatten, centroteX Maschinen-/Spannmitteladapter, mandoteX Dorn-Wechseladapter). Konkrete Artikelnummern je Baugröße im HAINBUCH Online-Shop."
+  },
+  {
+    "name": "Spannkopf-Wechselvorrichtungen (manuell, pneumatisch & vertikal)",
+    "page": 918,
+    "fields": {
+      "baugroessen": "Gr. 26 – 160 (RD & SE)",
+      "ausfuehrung": "Manuell, pneumatisch (2-Hand) & vertikal + RS-Einstellschlüssel",
+      "wechselzeit": "< 30 Sekunden pro Spannkopf"
+    },
+    "matnr": [],
+    "excerpt": "Original HAINBUCH Spannkopf-Wechselvorrichtungen (manuell, pneumatisch und für vertikale Maschinen) sowie RS-Einstellschlüssel und Wechselvorrichtungshalter für sekundenschnellen, kraftsparenden Spannkopfwechsel in SPANNTOP, TOPlus, MANOK und HYDROK. Konkrete Materialnummern je Baugröße im Tab Shop-Artikel."
+  },
+  {
+    "name": "Spanntürme & Spannpyramiden (4- & 5-Achs-Bearbeitung)",
+    "page": 919,
+    "fields": {
+      "baugroessen": "2-fach, 4-fach, 6-fach & Pyramiden-Ausführung",
+      "komponenten": "Kompatibel mit MANOK plus, HYDROK, InoFlex VF & DockLock",
+      "wiederholgenauigkeit_mm": "≤ 0,005 – 0,010"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH Spanntürme, Spannpyramiden und Mehrfachspannplatten für die hochproduktive Mehrseiten- und Palettenbearbeitung auf 4- und 5-Achs-Bearbeitungszentren. Maximale Spindellaufzeit durch Mehrfachspannung mit direkter DockLock-Nullpunktanbindung und vollem HAINBUCH-Baukasten."
+  },
+  {
+    "name": "Abstreifer, Dichtringe & Verschleißteile (Original-Ersatzteile)",
+    "page": 920,
+    "fields": {
+      "komponenten": "Schmutzabstreifer, O-Ringe, Dichtpakete, Zugbolzen, Federpakete & Befestigungsschrauben",
+      "ausfuehrung": "Original-Ersatzteile für TOPlus, SPANNTOP, MANDO, MAXXOS & DockLock"
+    },
+    "matnr": [],
+    "excerpt": "Original HAINBUCH Verschleiß- und Ersatzteile (Abstreifer, Dichtringe, Zugbolzen, Federn und Dichtsätze) zum zuverlässigen Schutz vor Spänen, Kühlschmierstoff und Rundlaufverlust. Erhalten die volle Spannkraft und Lebensdauer aller rotierenden und stationären HAINBUCH-Spannmittel."
+  },
+  {
+    "name": "Vorschubzangen & Spannzangen für Mehrspindler",
+    "page": 921,
+    "fields": {
+      "baugroessen": "Index MS, Schütte, Gildemeister, Mori-Say, Tornos & Wickman",
+      "ausfuehrung": "Einsatzgehärteter Stahl, regulierbare Schubkraft, profilgeschliffen"
+    },
+    "matnr": [],
+    "excerpt": "HAINBUCH Vorschubzangen und Präzisions-Spannzangen für Mehrspindel-Drehautomaten mit einstellbarer Vorschubkraft und minimaler Riefenbildung am Stangenmaterial. Hohe Standzeiten durch verschleißfeste Werkstoffe und schnellen Wechsel von vorne."
   }
 ]
