@@ -1028,5 +1028,135 @@
   "name": "Monteq M",
   "page": 401,
   "image": "hero_372.jpg"
+ },
+ {
+  "name": "Mehrfachspannplatten",
+  "page": 540,
+  "image": "80034.jpg"
+ },
+ {
+  "name": "centroteX S Schnellwechselsystem",
+  "page": 374,
+  "image": "prod_centrotex_s.png"
+ },
+ {
+  "name": "centroteX M Schnellwechselsystem",
+  "page": 374,
+  "image": "prod_btex.png"
+ },
+ {
+  "name": "mandoteX Schnellwechselsystem",
+  "page": 374,
+  "image": "prod_mandotex.png"
+ },
+ {
+  "name": "B-teX 250 centroteX M (3-Backen-Kraftspannfutter)",
+  "page": 900,
+  "image": "prod_btex.png"
+ },
+ {
+  "name": "MAXXOS T212 Größe XXS–F (Sechskant-Spanndorn)",
+  "page": 901,
+  "image": "prod_maxxos_t212.png"
+ },
+ {
+  "name": "Microspanndorn Größe 1–8 (Kleinstbohrungen Ø 5,6–15,59 mm)",
+  "page": 902,
+  "image": "prod_microspanndorn.png"
+ },
+ {
+  "name": "TOPlus IQ Größe 42–100 (Intelligentes Sensor-Spannfutter)",
+  "page": 903,
+  "image": "prod_toplus_iq.png"
+ },
+ {
+  "name": "MANDO IQ (Intelligenter Sensor-Spanndorn)",
+  "page": 904,
+  "image": "prod_toplus_iq.png"
+ },
+ {
+  "name": "TOPlus AC (Automatisiertes Kraftspannfutter / AC-Linie)",
+  "page": 905,
+  "image": "prod_ac_line.png"
+ },
+ {
+  "name": "centroteX AC (Automatisiertes Spindel-Schnellwechselsystem)",
+  "page": 906,
+  "image": "prod_ac_line.png"
+ },
+ {
+  "name": "centroteX S4 (Mechanisches Schnellwechselsystem)",
+  "page": 907,
+  "image": "prod_centrotex_s4.png"
+ },
+ {
+  "name": "DockLock AC (Automatisiertes Nullpunktspannsystem)",
+  "page": 908,
+  "image": "prod_docklock_ac.png"
+ },
+ {
+  "name": "HYDROK CFK / Leichtbau-Stationärspannung",
+  "page": 909,
+  "image": "hero_254.jpg"
+ },
+ {
+  "name": "Handling Line (Roboter- & Portallader-Spannmittelwechsel)",
+  "page": 910,
+  "image": "prod_handling_line.jpg"
+ },
+ {
+  "name": "Vischer & Bolli Automation (V&B Nullpunkt- & Automationsspannung)",
+  "page": 911,
+  "image": "prod_docklock_ac.png"
+ },
+ {
+  "name": "Spindelflansche & Zugrohradapter (ISO A2-5 / A2-6 / A2-8 / A2-11 / DIN 6353)",
+  "page": 912,
+  "image": "prod_centrotex_s.png"
+ },
+ {
+  "name": "Ausdrehringe für weiche Spannköpfe RD & SE (Gr. 26–160)",
+  "page": 913,
+  "image": "prod_spannkopf.png"
+ },
+ {
+  "name": "Pflege- & Wartungsset / Spezialfett / Fettpresse",
+  "page": 914,
+  "image": "prod_pflegeset.png"
+ },
+ {
+  "name": "vario part Werkstück-Anschlagsystem (1-mm-Endmaßraster)",
+  "page": 915,
+  "image": "prod_vario.png"
+ },
+ {
+  "name": "Segmentspannbüchsen SE für MAXXOS T212 (Gr. XXS–F)",
+  "page": 916,
+  "image": "prod_segmentbuechse.png"
+ },
+ {
+  "name": "DockLock, centroteX & mandoteX Spannbolzen & Zubehör",
+  "page": 917,
+  "image": "prod_mandotex.png"
+ },
+ {
+  "name": "Spannkopf-Wechselvorrichtungen (manuell, pneumatisch & vertikal)",
+  "page": 918,
+  "image": "80179.jpg"
+ },
+ {
+  "name": "Spanntürme & Spannpyramiden (4- & 5-Achs-Bearbeitung)",
+  "page": 919,
+  "image": "80034.jpg"
+ },
+ {
+  "name": "Abstreifer, Dichtringe & Verschleißteile (Original-Ersatzteile)",
+  "page": 920,
+  "image": "prod_pflegeset.png"
+ },
+ {
+  "name": "Vorschubzangen & Spannzangen für Mehrspindler",
+  "page": 921,
+  "image": "prod_mehrspindler.png"
  }
 ]

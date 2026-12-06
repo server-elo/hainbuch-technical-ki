@@ -99,22 +99,51 @@ describe("Structured ISO 286 FitSolutions & Catalog Upgrades", () => {
     assert.strictEqual(isOriginAllowed("https://evil-phishing-site.example"), false);
   });
 
-  test("enriched official HAINBUCH KB retrieves 2025/2026 innovations cleanly", () => {
-    const queries = ["B-teX", "MAXXOS T212", "Microspanndorn", "centroteX S4", "TOPlus premium", "TOPlus IQ", "DockLock"];
-    for (const q of queries) {
+  test("enriched official HAINBUCH KB and catalog retrieve 2025/2026 innovations & accessories cleanly with valid photos", () => {
+    const { getHeroForProduct } = require("../server/services/catalogService.cjs");
+    const kbQueries = ["B-teX", "MAXXOS T212", "Microspanndorn", "centroteX S4", "TOPlus premium", "TOPlus IQ", "DockLock", "Mehrfachspannplatten", "Ausdrehringe", "Vorschubzangen"];
+    for (const q of kbQueries) {
       const hits = retrieveKb(q, 5);
       assert.ok(hits.length > 0, `Expected KB hit for ${q}`);
     }
+    const catChecks = [
+      ["B-teX 250", /B-teX/i],
+      ["MAXXOS T212", /^MAXXOS T212/i],
+      ["Microspanndorn", /^Microspanndorn/i],
+      ["TOPlus IQ", /^TOPlus IQ/i],
+      ["MANDO IQ", /^MANDO IQ/i],
+      ["TOPlus AC", /^TOPlus AC/i],
+      ["centroteX S4", /^centroteX S4/i],
+      ["DockLock AC", /^DockLock AC/i],
+      ["Pflege-Set", /Pflege/i],
+      ["Spannkopf-Wechselvorrichtungen", /Wechselvorrichtung/i],
+      ["Spanntürme", /Spanntürme/i],
+    ];
+    for (const [q, rx] of catChecks) {
+      const hits = retrieveCatalog(q, 3);
+      assert.ok(hits.length > 0 && rx.test(hits[0].name), `Expected top catalog hit matching ${rx} for "${q}", got "${hits[0]?.name}"`);
+      const img = getHeroForProduct(hits[0].name);
+      assert.ok(img, `Expected hero image for "${hits[0].name}"`);
+      const exists = fs.existsSync(path.join(__dirname, "..", "catalog", img)) || fs.existsSync(path.join(__dirname, "..", "catalog", "shop", img));
+      assert.ok(exists, `Image file "${img}" missing for "${hits[0].name}"`);
+    }
   });
 
-  test("all product catalog images exist as non-empty files in public/hero-img/", () => {
+  test("all product catalog images exist as non-empty files in public/hero-img/ or catalog/shop/", () => {
     const catalogSrc = fs.readFileSync(path.join(__dirname, "..", "src", "data", "hainbuchCatalog.ts"), "utf8");
-    const matches = [...catalogSrc.matchAll(/image:\s*'(\/hero-img\/[^']+)'/g)].map((m) => m[1]);
-    assert.ok(matches.length >= 25, `Expected >= 25 catalog image entries, found ${matches.length}`);
-    for (const rel of new Set(matches)) {
+    const heroMatches = [...catalogSrc.matchAll(/image:\s*'(\/hero-img\/[^']+)'/g)].map((m) => m[1]);
+    const shopMatches = [...catalogSrc.matchAll(/image:\s*'(\/shop-img\/[^']+)'/g)].map((m) => m[1]);
+    assert.ok(heroMatches.length >= 25, `Expected >= 25 hero image entries, found ${heroMatches.length}`);
+    for (const rel of new Set(heroMatches)) {
       const filePath = path.join(__dirname, "..", "public", rel);
       assert.ok(fs.existsSync(filePath), `Missing image asset: ${rel}`);
       assert.ok(fs.statSync(filePath).size > 1000, `Image asset appears empty/corrupt: ${rel}`);
+    }
+    for (const rel of new Set(shopMatches)) {
+      const fileName = rel.replace(/^\/shop-img\//, "");
+      const filePath = path.join(__dirname, "..", "catalog", "shop", fileName);
+      assert.ok(fs.existsSync(filePath), `Missing shop image asset: ${rel}`);
+      assert.ok(fs.statSync(filePath).size > 1000, `Shop image asset appears empty/corrupt: ${rel}`);
     }
   });
 });

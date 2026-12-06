@@ -95,8 +95,20 @@ const CATALOG_BM25 = buildBm25Index(CATALOG, (p) => [
   { text: catalogText(p), weight: 1.2 },
 ]);
 
+const SHORT_TECH_TOKENS = new Set(["iq", "ac", "s4", "se", "rd", "vd", "vf", "ms", "hs"]);
+
+function extractRawQueryTokens(query) {
+  return String(query || "")
+    .toLowerCase()
+    .replace(/[^\wäöüß\s-]/g, " ")
+    .split(/[\s-]+/)
+    .filter((t) => t.length > 2 || SHORT_TECH_TOKENS.has(t));
+}
+
 function rankCatalogBm25(query) {
-  const terms = expandQueryTerms(query).filter((t) => t.length > 2);
+  const rawTerms = [...new Set(extractRawQueryTokens(query))];
+  const expanded = expandQueryTerms(query).filter((t) => t.length > 2 || SHORT_TECH_TOKENS.has(t));
+  const terms = [...new Set([...rawTerms, ...expanded])];
   const geom = extractGeometry(query);
   const dias = geom.all;
   const rects = geom.rects;
@@ -107,12 +119,31 @@ function rankCatalogBm25(query) {
     bm25Map.set(h.idx, h.score);
   }
 
+  const qNorm = String(query || "").toLowerCase().replace(/\s+/g, " ").trim();
+
   const scored = CATALOG.map((p, idx) => {
     let score = bm25Map.get(idx) || 0;
-    const hay = `${p.name} ${catalogText(p)}`.toLowerCase();
+    const nameLow = String(p.name || "").toLowerCase();
+    const hay = `${nameLow} ${catalogText(p)}`.toLowerCase();
     for (const t of terms) {
       if (t.length > 3 && hay.includes(t)) score += 0.6;
     }
+    // Prioritize direct matches against the user's actual query tokens (including IQ, AC, S4, Pflege-Set, etc.)
+    if (qNorm.length >= 4 && nameLow.includes(qNorm)) {
+      score += 10;
+      if (nameLow.startsWith(qNorm)) score += 4;
+    }
+    let rawNameHits = 0;
+    for (const rt of rawTerms) {
+      if (SHORT_TECH_TOKENS.has(rt)) {
+        const rx = new RegExp(`(?:^|[^a-z0-9äöüß])${rt}(?:$|[^a-z0-9äöüß])`, "i");
+        if (rx.test(nameLow)) { score += 6; rawNameHits++; }
+      } else if (nameLow.includes(rt)) {
+        score += rt.length >= 5 ? 5 : 2.5;
+        rawNameHits++;
+      }
+    }
+    if (rawTerms.length >= 2 && rawNameHits === rawTerms.length) score += 6;
     const ranges = catalogClampRanges(p);
     if (dias.length && ranges.length) {
       for (const d of dias) {
