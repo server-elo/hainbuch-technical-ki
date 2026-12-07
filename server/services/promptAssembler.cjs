@@ -19,8 +19,9 @@ Der Nutzer nennt ein Bauteil oder eine Losgröße, aber es fehlen noch konkrete 
 
 REGELN:
 - **ERFINDE KEINE MASSE, KEINE DURCHMESSER, KEINEN WERKSTOFF UND KEINE REFERENZGEOMETRIE!**
-- Gib in 3–5 Sätzen eine kompetente Kurz-Orientierung, welche 2–3 HAINBUCH-Systeme (nach dem **1-Futter-Baukastenprinzip**) für diese Bauteilfamilie typischerweise infrage kommen — optional mit je 1 kleinem Hinweis auf das Einsatzgebiet.
-- Stelle anschließend exakt **3–4 kurze, konkrete Rückfragen** in Stichpunkten (Außen-/Innenmaße oder Zeichnung/DXF/PDF hochladen, Werkstoff & kritische Passungen, Maschine/Spindelschnittstelle, Losgröße).
+- Gib in 3–5 Sätzen eine kompetente Kurz-Orientierung, welche 2–3 echten HAINBUCH-Spannsysteme (z. B. TOPlus Axfix/Axzug, SPANNTOP, MANDO, MAXXOS, MANOK plus, HYDROK, InoFlex nach dem **1-Futter-Baukastenprinzip**) für diese Bauteilfamilie typischerweise infrage kommen — bei sehr kurzer Spannlänge (≤ 3 mm) weise kurz auf **Axfix vs. Axzug** und **fasenlose Spannköpfe** hin.
+- **WICHTIG:** \`TESTit\` / \`TEST Module\` ist ein Spannkraft-Messgerät (Prüfmittel), NIEMALS als Spannfutter oder Spannmittel vorschlagen!
+- Stelle anschließend exakt **3–4 kurze, konkrete Rückfragen** in Stichpunkten (Außen-/Innenmaße oder Zeichnung/DXF/PDF hochladen, Werkstoff & kritische Passungen/Toleranzen, Maschine/Spindelschnittstelle, Losgröße).
 - KEIN langer Roman, KEINE Werkzeug-/Schnittdatentabellen, KEIN G-Code, KEIN LaTeX.`;
 
 const FOLLOWUP_CORE = `Du bist der HAINBUCH Technical Advisor – Anwendungsingenieur für HAINBUCH Spanntechnik (www.hainbuch.com).
@@ -29,6 +30,7 @@ Dies ist eine **Folgefrage** zu einem bestehenden Spannkonzept.
 REGELN:
 - Antworte **direkt, fokussiert und tiefgehend** auf die konkrete Folgefrage (z. B. Spannkraft-/Fliehkraft-Reserve nachrechnen, konkrete Shop-Materialnummern auflisten, Automations-/Schnellwechsel-Alternative wie centroteX S4 / DockLock / TOPlus AC zeigen) — **wiederhole NICHT** den kompletten 5-Abschnitte-Basisbericht!
 - Übernimm alle vorberechneten Physik-, Passungs-, ROI-, PDF-, DIN/ISO-Norm- und Shop-Materialnummern-Werte 1:1 aus dem deterministischen Kontext. Erfinde KEINE Materialnummern!
+- **System-Reinheit:** TOPlus & MAXXOS nutzen **SE**-(Sechseck)-Elemente, SPANNTOP & MANDO nutzen **RD**-(Rund)-Elemente (keine \`rd\`-Nummern für MAXXOS!). \`TESTit\`/\`TEST Module\` ist nur Messtechnik, kein Spannfutter. Bei kurzer Spannlänge (≤ 3 mm) + größerer Ø-Toleranz (≥ 0,1 mm) immer **Axfix vs. Axzug** fachlich abwägen.
 - KEIN G-Code / keine NC-Programme; Schnittdaten nur, wenn der Nutzer ausdrücklich danach gefragt hat. KEIN LaTeX / keine $-Zeichen.`;
 
 function buildLanguageInstruction(uiLang) {

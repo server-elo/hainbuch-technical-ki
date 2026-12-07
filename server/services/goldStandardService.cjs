@@ -105,6 +105,14 @@ function extractRawQueryTokens(query) {
     .filter((t) => t.length > 2 || SHORT_TECH_TOKENS.has(t));
 }
 
+const MEASURING_QUERY_RE = /\b(?:testit|test[\s-]*modul\w*|spannkraftmess\w*|messgerät\w*|messsystem\w*|prüf\w*|pruef\w*|uvv|dguv|messung|messen|kraftmess\w*)\b/i;
+const MEASURING_ITEM_RE = /\b(?:TESTit|TEST[\s-]*Modul\w*|Spannkraftmessgerät)\b/i;
+
+function isMeasuringLeak(query, item) {
+  if (!item || !item.name) return false;
+  return MEASURING_ITEM_RE.test(item.name) && !MEASURING_QUERY_RE.test(String(query || ""));
+}
+
 function rankCatalogBm25(query) {
   const rawTerms = [...new Set(extractRawQueryTokens(query))];
   const expanded = expandQueryTerms(query).filter((t) => t.length > 2 || SHORT_TECH_TOKENS.has(t));
@@ -122,6 +130,7 @@ function rankCatalogBm25(query) {
   const qNorm = String(query || "").toLowerCase().replace(/\s+/g, " ").trim();
 
   const scored = CATALOG.map((p, idx) => {
+    if (isMeasuringLeak(query, p)) return { idx, p, score: 0 };
     let score = bm25Map.get(idx) || 0;
     const nameLow = String(p.name || "").toLowerCase();
     const hay = `${nameLow} ${catalogText(p)}`.toLowerCase();
@@ -170,14 +179,21 @@ function retrieveCatalog(query, top = 20) {
   return rankCatalogBm25(query).slice(0, top).map((s) => s.p);
 }
 
-/** Hybrid BM25 + Multilingual Vector RRF search across the 214 official HAINBUCH Catalog items. */
+/** Hybrid BM25 + Multilingual Vector RRF search across official HAINBUCH Catalog items. */
 function retrieveCatalogHybrid(query, queryVec, top = 6) {
   const bm25List = rankCatalogBm25(query).slice(0, 18).map((s) => s.idx);
-  const vecList = queryVec ? searchSemantic("catalog", queryVec, 15, 0.24).map((h) => h.idx) : [];
+  const vecList = queryVec
+    ? searchSemantic("catalog", queryVec, 15, 0.24)
+        .filter((h) => !isMeasuringLeak(query, CATALOG[h.idx]))
+        .map((h) => h.idx)
+    : [];
   if (!bm25List.length && !vecList.length) return [];
   if (!vecList.length) return bm25List.slice(0, top).map((i) => CATALOG[i]).filter(Boolean);
   const fused = reciprocalRankFusion(bm25List, vecList, { bm25Weight: 1.15, vecWeight: 0.8 });
-  return fused.slice(0, top).map((f) => CATALOG[f.idx]).filter(Boolean);
+  return fused
+    .map((f) => CATALOG[f.idx])
+    .filter((p) => p && !isMeasuringLeak(query, p))
+    .slice(0, top);
 }
 
 module.exports = {

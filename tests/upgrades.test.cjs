@@ -349,4 +349,30 @@ describe("Complete Alle-Daten Integration (96 PDFs, 28 DIN/ISO Metall Tables, 49
       }
     }
   });
+
+  test("postVerifier snaps mismatched existing hero photos (e.g. MANOK hero_242.jpg for centroteX S4) to canonical photo", () => {
+    const { postVerifyResponse } = require("../server/services/postVerifier.cjs");
+    const wrong = "#### centroteX S4\n\n![centroteX S4 (Mechanisches Schnellwechselsystem)](/hero-img/hero_242.jpg)\n\nWechsel < 2 Min.";
+    const res = postVerifyResponse(wrong, { uiLang: "de" });
+    assert.ok(
+      res.text.includes("![centroteX S4 (Mechanisches Schnellwechselsystem)](/hero-img/prod_centrotex_s4.png)"),
+      `Expected centroteX S4 image snapped to prod_centrotex_s4.png, got:\n${res.text}`
+    );
+    assert.strictEqual(res.stats.brokenImagesFixed, 1);
+  });
+
+  test("catalog retrieval excludes TESTit/TEST Modul measuring gear from clamping queries unless measuring is requested", () => {
+    const clampingHits = retrieveCatalog("Werkstück mit nur 1,5 mm Spannlänge von außen spannen", 10);
+    assert.ok(clampingHits.length > 0);
+    assert.strictEqual(
+      clampingHits.some((h) => /^TEST(?:it|[\s-]*Modul)/i.test(h.name)),
+      false,
+      `Measuring gear must not leak into clamping hits: ${clampingHits.map((h) => h.name).join(", ")}`
+    );
+    const measuringHits = retrieveCatalog("TESTit Spannkraftmessung dynamisch prüfen", 5);
+    assert.ok(
+      measuringHits.some((h) => /^TEST(?:it|[\s-]*Modul)/i.test(h.name)),
+      "Explicit measuring query must still retrieve TESTit"
+    );
+  });
 });

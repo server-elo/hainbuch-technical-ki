@@ -7,7 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 const { HERO_DIR, SHOP_DIR } = require("../config.cjs");
-const { SHOP, CATALOG, PDF_DOCS, getHeroForProduct } = require("./catalogService.cjs");
+const { SHOP, CATALOG, PDF_DOCS, getHeroForProduct, getCanonicalHeroForProduct } = require("./catalogService.cjs");
 const { verifyFitNumbers } = require("./fitsService.cjs");
 
 const VERIFIED_MATNRS = new Set();
@@ -102,6 +102,15 @@ function verifyImagePaths(text) {
   let brokenFixed = 0;
   const fixed = String(text || "").replace(/!\[([^\]]*)\]\((\/(?:hero-img|shop-img)\/([^)\s?#]+))\)/gi, (full, alt, relUrl, fileName) => {
     const isHero = relUrl.startsWith("/hero-img/");
+    // If the LLM put a mismatched existing hero image (e.g. hero_242.jpg MANOK for centroteX S4), snap to the canonical product photo
+    if (isHero && alt) {
+      const canonical = getCanonicalHeroForProduct(alt);
+      if (canonical && canonical !== fileName && isExistingImageFile(canonical)) {
+        brokenFixed++;
+        const prefix = VALID_HERO_FILES.has(canonical) ? "/hero-img/" : "/shop-img/";
+        return `![${alt}](${prefix}${canonical})`;
+      }
+    }
     if (isHero && VALID_HERO_FILES.has(fileName)) return full;
     if (!isHero && VALID_SHOP_FILES.has(fileName)) return full;
     // Allow valid cross-directory assets (e.g. 80034.jpg / 80179.jpg stored in catalog/shop)

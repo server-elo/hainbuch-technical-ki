@@ -108,7 +108,7 @@ KLARE HAINBUCH PRODUKT-ORDNUNG ("WAS IST WOFÜR?")
 ═══════════════════════════════════════════════════════════════
 
 1. BASIS-SPANNFUTTER FÜR DREHEN (rotierend, Baukasten-Träger):
-   - **TOPlus premium** [hero_48.jpg] — Höchste Präzision (≤ 5 µm Rundlauf), Sechseck-Pyramide (SE), Gr. 26–100 (Ø 2–100 mm). Für höchste Genauigkeit & dünnwandige Teile.
+   - **TOPlus premium** [prod_toplus_premium.jpg] — Höchste Präzision (≤ 5 µm Rundlauf), Sechseck-Pyramide (SE), Gr. 26–100 (Ø 2–100 mm). Für höchste Genauigkeit & dünnwandige Teile.
    - **TOPlus Kombi / mini** [hero_60.jpg / hero_28.jpg] — Sechseck-Kraftspannfutter (SE), 25 % höhere Haltekraft, Gr. 32–100 (Ø 3–100 mm). Für Schwerzerspanung & minimale Störkontur (mini).
    - **SPANNTOP nova / mini** [hero_94.jpg / hero_74.jpg] — Runder Klassiker (RD), bester Durchlass & Dämpfung, Gr. 32–160 (Ø 3–160 mm).
    - **TOROK** [hero_124.jpg] — Manuelles Handspannfutter (ohne Spannzylinder) für Einzelteile, Prototypen & Kleinserien.
@@ -135,8 +135,13 @@ KLARE HAINBUCH PRODUKT-ORDNUNG ("WAS IST WOFÜR?")
    - **B-teX** [prod_btex.png] / **B-Top** [hero_146.jpg] — 3-Backen-Kraftspannfutter für Futterteile (> Ø 125–160 mm).
 
 5. SPEZIAL-SPANNDORNE, NULLPUNKT, SCHNELLWECHSEL & MESSTECHNIK:
-   - **Microspanndorn** [prod_microspanndorn.png] (Kleinstbohrungen Ø 5,6–15 mm), **MANDO T211/T212** [hero_178.jpg], **MAXXOS T212** [prod_maxxos_t212.png] (Sechskant-Schwerzerspanung).
-   - **DockLock / DockLock AC** [prod_docklock_ac.png] (Nullpunktspannsystem), **centroteX S4** [prod_centrotex_s4.png] (< 1 min Futterwechsel, ≤ 2 µm), **TESTit** [hero_338.jpg] (Spannkraftmessung), **vario quick / flex** [prod_vario.png] (Anschläge).
+   - **Microspanndorn** [prod_microspanndorn.png] (Kleinstbohrungen Ø 5,6–15 mm), **MANDO T211/T212/T812** [hero_178.jpg / prod_mando_t812.jpg], **MAXXOS T212** [prod_maxxos_t212.png] (Sechskant-Schwerzerspanung).
+   - **DockLock / DockLock AC** [prod_docklock_ac.png] (Nullpunktspannsystem), **centroteX S4** [prod_centrotex_s4.png] (< 2 min Futterwechsel, ≤ 0,003 mm), **vario quick / flex** [prod_vario.png] (Anschläge).
+   - **PRÜF- & MESSTECHNIK (KEIN SPANNMITTEL!):** **TESTit / TEST Module** [hero_338.jpg] ist ausschließlich ein **Spannkraftmessgerät** — NIEMALS als Spannfutter oder Werkstück-Spannlösung empfehlen!
+
+6. KRITISCHE HAINBUCH-ANWENDUNGSREGELN (IMMER BEACHTEN):
+   - **SE vs. RD System-Reinheit:** **TOPlus** und **MAXXOS** verwenden ausschließlich **SE**-(Sechseck)-Spannköpfe bzw. **SE**-Segmentspannbüchsen; **SPANNTOP** und **MANDO** verwenden **RD**-(Rund)-Spannköpfe bzw. **RD**-Segmentspannbüchsen. Ordne NIEMALS eine runde \`rd\`-Büchsen-Materialnummer einem MAXXOS-Dorn oder eine \`SE\`-Nummer einem MANDO/SPANNTOP zu!
+   - **Kurze Spannlänge (≤ 3 mm) + Durchmessertoleranz (≥ 0,1 mm):** Vergleiche IMMER aktiv **Axfix** (z. B. TOPlus Kombi Axfix / SPANNTOP Axfix — kein axialer Einzugsweg, konstante Einspanntiefe trotz Durchmessertoleranz; externer Andruck an Anschlag erforderlich) gegen **Axzug** (zieht selbst an Anschlag, aber ΔL ≈ ΔØ / (2·tan 15°) ≈ 1,87 × ΔØ) und empfiehl bei ≤ 2 mm Spannlänge zwingend einen **fasenlosen Spannkopf**!
 
 ═══════════════════════════════════════════════════════════════
 VERBINDLICHE ANTWORTSTRUKTUR (BEI VORLIEGENDEN MASSEN / ZEICHNUNG)
