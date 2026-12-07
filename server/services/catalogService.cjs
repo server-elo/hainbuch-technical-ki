@@ -130,7 +130,7 @@ const DOMAIN_SYNONYMS = [
   [/spannkopf[\s-]*adapter|reduzieradapter|reduzier/i, ["spannkopf-adapter", "spanntop", "toplus"]],
   [/exzenter|exzentrisch|nockenwelle|kurbelwelle/i, ["exzenterfutter", "inoflex"]],
   [/magnet|störkontur|stoerkontur|5[\s-]*seiten/i, ["magnetmodul", "manok"]],
-  [/mess|spannkraftmess|prüf|pruef/i, ["testit", "toplus iq"]],
+  [/testit|mess|spannkraftmess|prüf|pruef/i, ["testit", "test module", "test modul", "toplus iq"]],
   [/pflegeset|wartung|fettpresse|spezialfett|schmier/i, ["pflege", "wartungsset", "fett"]],
   [/ausdrehring|selbstausdreh|weich.*spannkopf/i, ["ausdrehring", "spannkopf", "toplus", "spanntop"]],
   [/spindelflansch|zugrohr|din\s*55026|a2-?5|a2-?6|a2-?8|kurzkegel/i, ["spindelflansch", "zugrohradapter", "centrotex"]],
@@ -632,12 +632,19 @@ const CANONICAL_HERO = {
   "test module": "hero_338.jpg",
 };
 
-function getHeroForProduct(name) {
+function getCanonicalHeroForProduct(name) {
   const lower = (name || "").toLowerCase().trim();
+  if (!lower) return null;
   const keys = Object.keys(CANONICAL_HERO).sort((a, b) => b.length - a.length);
   for (const k of keys) {
     if (lower.includes(k)) return CANONICAL_HERO[k];
   }
+  return null;
+}
+
+function getHeroForProduct(name) {
+  const canonical = getCanonicalHeroForProduct(name);
+  if (canonical) return canonical;
   if (HERO[name] && HERO[name] !== "hero_458.jpg") return HERO[name];
   return HERO[name] || null;
 }
@@ -1034,5 +1041,6 @@ module.exports = {
   searchMetallTabellen,
   retrieveShop,
   getHeroForProduct,
+  getCanonicalHeroForProduct,
   getCounts,
 };
