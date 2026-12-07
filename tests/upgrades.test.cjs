@@ -258,16 +258,19 @@ describe("Workholding Engine & Origin Mutation Security", () => {
   });
 });
 
-describe("Complete Alle-Daten Integration (96 PDFs, 28 DIN/ISO Metall Tables, 493 ONNX Vectors)", () => {
-  test("all 4 collections are loaded in RAM with real 384d multilingual ONNX vectors", () => {
+describe("Complete Alle-Daten Integration (244 PDFs / 12,061 Pages, 9 Collections, 17,495 ONNX Vectors)", () => {
+  test("all 9 collections are loaded in RAM with real 384d multilingual ONNX vectors (17,495 total)", () => {
     const { getCounts } = require("../server/services/catalogService.cjs");
     const { getEmbeddingStatus } = require("../server/services/embeddingService.cjs");
     const counts = getCounts();
     assert.ok(counts.kb >= 123, `Expected >= 123 KB entries, got ${counts.kb}`);
     assert.ok(counts.catalog >= 246, `Expected >= 246 catalog datasheets, got ${counts.catalog}`);
-    assert.ok(counts.pdfs >= 96, `Expected >= 96 PDFs, got ${counts.pdfs}`);
-    assert.ok(counts.pdfPages >= 887, `Expected >= 887 PDF pages, got ${counts.pdfPages}`);
+    assert.ok(counts.pdfs >= 244, `Expected >= 244 PDFs, got ${counts.pdfs}`);
+    assert.ok(counts.pdfPages >= 12061, `Expected >= 12,061 PDF pages, got ${counts.pdfPages}`);
     assert.ok(counts.metallTables >= 28, `Expected >= 28 Metall norm tables, got ${counts.metallTables}`);
+    assert.ok(counts.cncMachines >= 47, `Expected >= 47 CNC machines, got ${counts.cncMachines}`);
+    assert.ok(counts.maintenanceDocs >= 28, `Expected >= 28 maintenance/diagnostic docs, got ${counts.maintenanceDocs}`);
+    assert.ok(counts.competitorDocs >= 15, `Expected >= 15 competitor/retrofit docs, got ${counts.competitorDocs}`);
 
     const emb = getEmbeddingStatus();
     assert.strictEqual(emb.enabled, true);
@@ -276,15 +279,21 @@ describe("Complete Alle-Daten Integration (96 PDFs, 28 DIN/ISO Metall Tables, 49
     assert.strictEqual(emb.kbVectors, counts.kb);
     assert.strictEqual(emb.catalogVectors, counts.catalog);
     assert.strictEqual(emb.pdfVectors, counts.pdfs);
+    assert.ok(emb.pdfPageVectors >= 12061, `Expected >= 12,061 pdfPage vectors, got ${emb.pdfPageVectors}`);
+    assert.strictEqual(emb.shopVectors, counts.shop);
     assert.strictEqual(emb.metallVectors, counts.metallTables);
-    assert.ok(emb.totalVectors >= 493, `Expected >= 493 total vectors, got ${emb.totalVectors}`);
+    assert.strictEqual(emb.machineVectors, counts.cncMachines);
+    assert.strictEqual(emb.maintenanceVectors, counts.maintenanceDocs);
+    assert.strictEqual(emb.competitorVectors, counts.competitorDocs);
+    assert.ok(emb.totalVectors >= 17495, `Expected >= 17,495 total vectors, got ${emb.totalVectors}`);
   });
 
-  test("buildPdfRagContext retrieves machine-specific EMAG/INDEX/Lehmann/T812 PDFs with official https hainbuch.com links", () => {
+  test("buildPdfRagContext retrieves machine-specific PDFs, Betriebsanleitungen & HSW manuals with official https hainbuch.com links", () => {
     const { buildPdfRagContext } = require("../server/services/catalogService.cjs");
     const emag = buildPdfRagContext("SPANNTOP nova Spannfutter für EMAG VSC 10001846", 3);
     assert.ok(emag.includes("VERIFIZIERTE HAINBUCH PDF-"), "Expected PDF RAG header");
     assert.ok(emag.includes("https://www.hainbuch.com/"), "Expected live official hainbuch.com URL");
+    assert.ok(!emag.includes("](#pdf:"), "Must use official https URLs, not #pdf: anchor links");
     assert.ok(/EMAG|10001846/i.test(emag), `Expected EMAG hit, got: ${emag}`);
 
     const lehmann = buildPdfRagContext("pL Lehmann Rundtisch TOPlus mini Zugrohradapter 10001281", 3);
@@ -292,6 +301,29 @@ describe("Complete Alle-Daten Integration (96 PDFs, 28 DIN/ISO Metall Tables, 49
 
     const t812 = buildPdfRagContext("MANDO T812 Radialspannung ohne Axialzug", 3);
     assert.ok(/T812|MANDO/i.test(t812), `Expected MANDO T812 hit, got: ${t812}`);
+
+    const hsw = buildPdfRagContext("HSW Spannkopf Ausdrehanleitung weicher Spannkopf ausdrehen", 3);
+    assert.ok(/HSW|Ausdreh|Spannkopf/i.test(hsw), `Expected HSW manual hit, got: ${hsw}`);
+  });
+
+  test("buildMachinesRagContext, buildMaintenanceRagContext, and buildCompetitorRagContext retrieve verified engineering knowledge", () => {
+    const {
+      buildMachinesRagContext,
+      buildMaintenanceRagContext,
+      buildCompetitorRagContext,
+    } = require("../server/services/catalogService.cjs");
+
+    const mach = buildMachinesRagContext("DMG MORI NLX 2500 Spindelnase Zugrohr", 2);
+    assert.ok(mach.includes("CNC-MASCHINEN-"), `Expected CNC machines header, got: ${mach}`);
+    assert.ok(/DMG|NLX/i.test(mach), `Expected DMG NLX match, got: ${mach}`);
+
+    const maint = buildMaintenanceRagContext("Wartung Fettpresse 10015179 DIN EN 1550 Passungsrost", 2);
+    assert.ok(maint.includes("WARTUNGS-"), `Expected maintenance header, got: ${maint}`);
+    assert.ok(/10015179|DIN EN 1550|Passungsrost|Fett/i.test(maint), `Expected maintenance match, got: ${maint}`);
+
+    const comp = buildCompetitorRagContext("Umrüstung von SCHUNK ROTA THW auf HAINBUCH Vergleich", 2);
+    assert.ok(comp.includes("WETTBEWERBS-"), `Expected competitor header, got: ${comp}`);
+    assert.ok(/SCHUNK|ROTA|HAINBUCH/i.test(comp), `Expected SCHUNK retrofit match, got: ${comp}`);
   });
 
   test("buildMetallRagContext retrieves verified DIN/ISO tables for threads, spindle noses & materials", () => {
@@ -307,11 +339,11 @@ describe("Complete Alle-Daten Integration (96 PDFs, 28 DIN/ISO Metall Tables, 49
     assert.ok(/42CrMo4|Schnitt/i.test(steel), `Expected 42CrMo4 cutting data hit, got: ${steel}`);
   });
 
-  test("postVerifier accepts verified PDF Mat.-Nr., blocks hallucinated SKUs, and resolves cross-dir & new hero photos", () => {
+  test("postVerifier accepts verified PDF/machine/maintenance Mat.-Nr., blocks hallucinated SKUs, and resolves cross-dir & new hero photos", () => {
     const { postVerifyResponse, VERIFIED_MATNRS } = require("../server/services/postVerifier.cjs");
-    assert.ok(VERIFIED_MATNRS.size >= 6000, `Expected >= 6000 verified Mat.-Nr. across Shop+Catalog+PDFs, got ${VERIFIED_MATNRS.size}`);
-    for (const realMat of ["10015179", "10001846", "10001281", "10000599"]) {
-      assert.ok(VERIFIED_MATNRS.has(realMat), `Expected official PDF Mat.-Nr. ${realMat} in VERIFIED_MATNRS`);
+    assert.ok(VERIFIED_MATNRS.size >= 6000, `Expected >= 6000 verified Mat.-Nr. across Shop+Catalog+PDFs+Machines+Maint, got ${VERIFIED_MATNRS.size}`);
+    for (const realMat of ["10015179", "10001846", "10001281", "10000599", "10001489"]) {
+      assert.ok(VERIFIED_MATNRS.has(realMat), `Expected official Mat.-Nr. ${realMat} in VERIFIED_MATNRS`);
     }
 
     const res = postVerifyResponse(

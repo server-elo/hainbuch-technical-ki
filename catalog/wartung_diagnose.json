@@ -1,0 +1,475 @@
+{
+  "title": "HAINBUCH Wartungs-, Montage- & Störungsdiagnose-Datenbank",
+  "version": "1.0.0",
+  "language": "de",
+  "source": "HAINBUCH Produktkatalog (Mat.-Nr. 60000455, Kap. 11 Zubehör/Pflege S. 546–553), DIN EN 1550 (Sicherheit von Drehmaschinen-Spannfuttern) & HAINBUCH TESTit Prüfpraxis",
+  "maintenanceSchedule": [
+    {
+      "id": "maint-shift",
+      "interval": "Täglich / Je Schicht (8 h)",
+      "scope": "Spannkopf, Anschlag, Kegel-Sichtkontrolle & Späneschutz",
+      "tasks": [
+        "Spannkopf und Werkstückanschlag mit sauberem Tuch oder weicher Bürste von Spänen und KSS-Rückständen befreien (keine scharfe Druckluft direkt in Führungen/Dichtungen blasen, da sonst Feinstspäne in den Konus gedrückt werden).",
+        "Sichtprüfung der Gummi-Vulkanisierung am Spannkopf auf Risse, Quellung oder eingedrückte Späne.",
+        "Sichtprüfung der Werkstück-Anlageflächen (Plananschlag, Bohrbild-Stifte) auf Beschädigung oder Abrieb.",
+        "Bei Trockenbearbeitung, Guss-, Grauguss- oder Aluminium-Staub: Späneabführung und ggf. Sperrluft-/Anlagekontrolle prüfen."
+      ],
+      "lubricantsAndMatnr": ["10015179", "10007052"],
+      "checkMetric": "Freigängige, ruckfreie Spannbewegung über vollen Hub; kein Spalt am Plananschlag."
+    },
+    {
+      "id": "maint-weekly",
+      "interval": "Wöchentlich / alle 40 Betriebsstunden",
+      "scope": "Nachschmierung, Spannkopf-Ausbau & Konusreinigung",
+      "tasks": [
+        "Spannkopf mit Wechselvorrichtung ausbauen, Innenkonus des Futters und Außenkonus des Spannkopfs mit Mikrofasertuch und Reinigungsspray (aus Pflege-Set 10015179) gründlich reinigen.",
+        "Kegelflächen dünn mit HAINBUCH Anti-Haft-Spray (10007052) benetzen, um Passungsrost und Verkleben zwischen Spannkopf und Futter zu verhindern.",
+        "Schmiernippel an Spannfutter / Backenmodul / InoFlex gemäß Futtertyp mit dem jeweils freigegebenen HAINBUCH-Spezialfett abschmieren (Futter dabei 2–3× leer über vollen Hub verfahren, damit sich das Fett gleichmäßig verteilt).",
+        "Anzugsmoment der Befestigungsschrauben bei Stationärspannmitteln (MANOK plus, TOROK, InoFlex VD/VF) stichprobenartig mit Drehmomentschlüssel (10001468) prüfen."
+      ],
+      "lubricantsAndMatnr": ["10001489", "10001488", "10001493", "10007052", "10015179", "10001468"],
+      "checkMetric": "Gleichmäßiger, dünner Schmierfilm auf allen Gleitflächen; keine Trockenlauf- oder Fressspuren."
+    },
+    {
+      "id": "maint-monthly",
+      "interval": "Monatlich / alle 160–200 Betriebsstunden (bzw. nach Kollision)",
+      "scope": "Statische Spannkraftmessung nach DIN EN 1550 & Rundlaufkontrolle",
+      "tasks": [
+        "Statische Spannkraftmessung mit dem HAINBUCH TESTit Spannkraftmessgerät durchführen und dokumentieren (DIN EN 1550 Prüfprotokoll).",
+        "Abgleich der gemessenen Spannkraft mit dem Nennwert laut Futter-Datenblatt bei eingestelltem Hydraulikdruck: Bei > 15–20 % Kraftverlust sofort zerlegen, reinigen und neu schmieren.",
+        "Rundlaufprüfung an einem geschliffenen Prüfdorn / der Prüfwelle aus dem HAINBUCH Ausricht-Set (10018832–10018835) durchführen (Soll-Rundlauf TOPlus/SPANNTOP i. d. R. ≤ 0,005–0,010 mm je nach Baureihe).",
+        "Bei centroteX / DOCKLOCK: Plan- und Kegel-Wechselschnittstellen reinigen, Dichtringe prüfen und Wiederholgenauigkeit kontrollieren."
+      ],
+      "lubricantsAndMatnr": ["10018832", "10018833", "10018819", "10018820", "10018834", "10018835"],
+      "checkMetric": "Spannkraftverlust < 15 % gegenüber Neuzustand; Rundlauf innerhalb Katalogspezifikation."
+    },
+    {
+      "id": "maint-semiannual",
+      "interval": "Halbjährlich / alle 1.000 Betriebsstunden (oder bei Schichtbetrieb mit Guss/Schleifstaub vierteljährlich)",
+      "scope": "Komplett-Demontage, Grundreinigung, Verschleißprüfung & Komplett-Neufettung",
+      "tasks": [
+        "Spannfutter bzw. Spanndorn von der Maschinenspindel demontieren, vollständig zerlegen und alle Bauteile (Futterkörper, Zugbuchse, Bajonett, Keilstangen/Ausgleichselemente) von verharztem Fett und Feinabrieb reinigen.",
+        "Gleit- und Kegelflächen mit feinem Schleifpad (aus Pflege-Set 10015179) nur leicht abziehen, falls leichte KSS-Verfärbungen vorliegen (keinen Materialabtrag erzeugen!).",
+        "Alle O-Ringe, Abstreifer, Federn und Gewinde des Zugrohradapters prüfen und verschlissene Dichtelemente erneuern.",
+        "Neu-Schmierung mit dem produktspezifischen HAINBUCH-Fett (Universalfett 10001489/10001488, Exzenter-Spezialfett 10001491/10001490, InoFlex-Fett 10001230 oder InoZet-Fett 10001232).",
+        "Futter auf der Spindel montieren, mit dem Ausricht-Set auf minimalen Rundlauffehler ausrichten und abschließende TESTit Spannkraftmessung protokollieren."
+      ],
+      "lubricantsAndMatnr": ["10015179", "10001489", "10001488", "10001491", "10001230", "10001232", "10001493", "10001492"],
+      "checkMetric": "Neuwertige Spannkraft (≥ 95 % Nennwert), Rundlauf auf Prüfwelle < 0,005 mm."
+    }
+  ],
+  "lubricantsAndTools": [
+    {
+      "id": "lub-universal",
+      "name": "HAINBUCH Universalfett (500 g Kartusche / 1000 g Dose)",
+      "matnr": ["10001489", "10001488"],
+      "applicableProducts": "Alle HAINBUCH Spannfutter (SPANNTOP, TOPlus, MANOK, HYDROK, TOROK, MANDO, MAXXOS) außer Exzenterfutter, InoFlex und InoZet",
+      "engineeringNotes": "Hochdruckfestes, KSS-beständiges Spezialschmierfett mit niedrigem, konstantem Reibwert (µ) zur Erhaltung der maximalen radialen Spannkraft. Keine billigen Baumarkt-Mehrzweckfette verwenden — diese werden von Emulsionen ausgewaschen und senken die Spannkraft um bis zu 35 %."
+    },
+    {
+      "id": "lub-exzenter",
+      "name": "HAINBUCH Spezialfett für Exzenterfutter (400 g Kartusche / 1000 g Dose)",
+      "matnr": ["10001491", "10001490"],
+      "applicableProducts": "Exzenterfutter",
+      "engineeringNotes": "Speziell formuliert für die hohen Flächenpressungen in exzentrisch verstellbaren Spannmechanismen."
+    },
+    {
+      "id": "lub-inoflex",
+      "name": "HAINBUCH Spezialfett für InoFlex (400 g Kartusche)",
+      "matnr": ["10001230"],
+      "applicableProducts": "InoFlex VD, InoFlex VT-S, InoFlex VF (4-Backen-Ausgleichsfutter)",
+      "engineeringNotes": "Essentiell für die Leichtgängigkeit der Ausgleichs-Pendelbrücke und der 4 Grundbackenführungen; nur damit bleibt die selbstzentrierende Ausgleichsfunktion dauerhaft reibungsarm."
+    },
+    {
+      "id": "lub-inozet",
+      "name": "HAINBUCH Spezialfett für InoZet (400 g Kartusche)",
+      "matnr": ["10001232"],
+      "applicableProducts": "InoZet Ausgleichs-Spannsystem",
+      "engineeringNotes": "Spezifiziertes Spezialfett für InoZet-Gleitführungen."
+    },
+    {
+      "id": "lub-antihaft",
+      "name": "HAINBUCH Anti-Haft-Spray (400 ml)",
+      "matnr": ["10007052"],
+      "applicableProducts": "Alle HAINBUCH Produkte (Spannköpfe, Spanndorn-Segmentspannbüchsen, Adapterkegel)",
+      "engineeringNotes": "Verhindert Passungsrost und das Festkleben des Spannelements im Spannmittel durch KSS-Rückstände; sehr dünn auf die sauberen Kegelflächen aufsprühen."
+    },
+    {
+      "id": "tool-pflegeset",
+      "name": "HAINBUCH Pflege-Set (komplett)",
+      "matnr": ["10015179"],
+      "applicableProducts": "Alle HAINBUCH Spannmittel",
+      "engineeringNotes": "Enthält Reinigungsspray, Kriechöl, Fettpresse, Mikrofasertuch, 2× Schleifpad und 2 Paar Sicherheitshandschuhe — kompaktes Standard-Wartungspaket für die Werkstatt."
+    },
+    {
+      "id": "tool-fettpressen",
+      "name": "Hochdruckfettpresse & Kolbenstoßfettpresse",
+      "matnr": ["10001493", "10001492"],
+      "applicableProducts": "Schmiernippel an allen schmierbaren HAINBUCH Spannfuttern & Modulen",
+      "engineeringNotes": "Hochdruckfettpresse (10001493) für 400/500 g Kartuschen; Kolbenstoßfettpresse (10001492) für schwer zugängliche Einbauräume und kleine Nippel."
+    },
+    {
+      "id": "tool-drehmoment",
+      "name": "Drehmomentschlüssel 10–100 Nm + 6-Kant-Einsätze SW5 / SW6",
+      "matnr": ["10001468", "10001469", "10001470"],
+      "applicableProducts": "TOROK, MANOK, MANOK plus, ms dock, InoFlex VD/VF & Futter-Montageschrauben",
+      "engineeringNotes": "Reproduzierbare Spannkraft bei manuell betätigten Spannmitteln (TOROK/MANOK plus) nur mit definiertem Anzugsdrehmoment erreichbar."
+    },
+    {
+      "id": "tool-ausrichtset",
+      "name": "HAINBUCH Ausricht-Set (Messspannkopf + geschliffene Prüfwelle)",
+      "matnr": ["10018832", "10018833", "10018819", "10018820", "10018834", "10018835"],
+      "applicableProducts": "SPANNTOP / TOPlus Gr. 26 (10018832), Gr. 40 (10018833), Gr. 52 (10018819), Gr. 65 (10018820), Gr. 80 (10018834), Gr. 100 (10018835)",
+      "engineeringNotes": "Ermöglicht das µm-genaue Ausrichten des Spannfutters direkt am wirksamen Spannkegel auf der Maschinenspindel, unabhängig von Außenrundlauf-Toleranzen des Futterkörpers."
+    }
+  ],
+  "mountingAndDin1550": {
+    "dinEn1550Summary": "DIN EN 1550 (Sicherheit von Werkzeugmaschinen — Sicherheitsanforderungen für Gestaltung und Konstruktion von Spannfuttern) fordert, dass die verbleibende Spannkraft unter maximaler Betriebsdrehzahl (abzüglich Fliehkraftverlust) stets sicher ausreicht, um das Werkstück gegen die auftretenden Zerspanungskräfte zu halten. Die regelmäßige Messung der statischen Spannkraft (z. B. mit HAINBUCH TESTit) ist der verbindliche Standardnachweis für Arbeitssicherheit und Prozessfähigkeit.",
+    "testitBestPractices": [
+      "Vor der Messung Futter 3–5× über vollen Hub spannen/entspannen, damit sich Schmierfilm und Betätigungskraft stabilisieren.",
+      "TESTit-Messkopf mittig und plan einspannen; Hydraulikdruck am Maschinen-Manometer exakt ablesen und im Prüfprotokoll notieren.",
+      "Mindestens 3 Messungen durchführen und Mittelwert dokumentieren. Bei Spannkraftabfall > 15–20 % gegenüber Nennwert: Futter reinigen, fetten und erneut messen.",
+      "Bei hohen Drehzahlen zusätzlich die dynamische Fliehkraft-Kennlinie beachten — vulkanisierte HAINBUCH-Spannköpfe (geringe bewegte Einzelmasse) verlieren bei hohen Drehzahlen deutlich weniger Spannkraft als schwere Aufsatzbacken eines 3-Backenfutters."
+    ],
+    "mountingSteps": [
+      "Spindelnase (z. B. KK5/KK6/KK8 oder AP140) und Plananlage des Futters gründlich reinigen und mit Ölstein/feinem Pad nur auf Grate prüfen.",
+      "Zugrohrgewinde-Eingriffslänge prüfen: Mindesteinschraubtiefe ≥ 1,2–1,5 × Gewindedurchmesser sicherstellen und volle Hubreserve in beiden Endlagen ('Gespannt' ohne Werkstück nicht auf Block, 'Geöffnet' sicher frei) kontrollieren.",
+      "Futterbefestigungsschrauben über Kreuz stufenweise anziehen (vor endgültigem Festziehen ggf. leicht anlegen zum Ausrichten).",
+      "Ausricht-Set (10018832–10018835) einsetzen, Messuhr an der geschliffenen Prüfwelle ansetzen und Futterkörper durch sanfte Schläge mit Kunststoffhammer auf ≤ 0,002–0,003 mm Rundlauffehler ausrichten.",
+      "Befestigungsschrauben über Kreuz mit vorgeschriebenem Drehmoment festziehen und Rundlauf abschließend erneut prüfen."
+    ],
+    "axzugVsAxfix": {
+      "axzug": "Axialzug (Standard): Beim Spannen wird der Spannkopf leicht axial in den Kegel zurückgezogen und zieht das Werkstück kraftschlüssig gegen den Werkstück-Plananschlag. Ideal für Stangen- und Futterteile mit definierter Plananlage.",
+      "axfix": "Axfix (axial feststehend): Der Spannkopf führt keine axiale Bewegung aus — stattdessen bewegt sich die Spannhülse über den Spannkopf. Unverzichtbar bei Gegenspindel-Übergabe, sehr engen Längentoleranzen ohne Anschlag oder wenn ein Zurückziehen das Teil aus der Position ziehen würde."
+    }
+  },
+  "troubleshooting": [
+    {
+      "id": "diag-runout",
+      "title": "Rundlauffehler zu groß (> 0,010 mm am Werkstück)",
+      "category": "Genauigkeit",
+      "severity": "hoch",
+      "symptom": "Gedrehte oder gefräste Flächen zeigen Rundlaufabweichung > 10 µm nach Umspannen oder Werkzeugwechsel.",
+      "probableCauses": [
+        "Feinstspäne, KSS-Verkrustungen oder Passungsrost im Innenkegel des Futters oder auf dem Außenkegel des Spannkopfs.",
+        "Futter wurde bei der Montage nicht über das Ausricht-Set (Prüfwelle) auf der Spindelnase ausgerichtet.",
+        "Falscher Spannkopfdurchmesser gewählt (Werkstückdurchmesser liegt außerhalb des zulässigen Spanndurchmesserbereichs, typ. ± 0,5 mm bei Standard-SK).",
+        "Rohmaterial stark unrund oder konisch (gezogenes vs. gewalztes Material mit zu großer Toleranz).",
+        "Verschlissener oder durch Kollision plastisch verformter Spannkopf bzw. schadhafte Maschinenspindel-Lagerung."
+      ],
+      "diagnosticSteps": [
+        "1. Rundlauf direkt am Spindelkonus / an der Spindelnase prüfen (Soll ≤ 0,002 mm).",
+        "2. Rundlauf am Innenkegel des Futters (ohne Spannkopf) mit Fühlhebelmessgerät prüfen.",
+        "3. Saubere Prüfwelle / Ausricht-Set spannen und Rundlauf in 2 Ebenen (direkt vor dem Futter und 50 mm auskragend) messen.",
+        "4. Spannkopf um 120° bzw. 180° versetzt einsetzen: Wandert der Fehler mit → Spannkopf defekt/verschmutzt; bleibt der Fehler an derselben Spindelposition → Futter/Spindel neu ausrichten."
+      ],
+      "correctiveActions": [
+        "Innen- und Außenkegel gründlich reinigen (Pflege-Set 10015179) und dünn mit Anti-Haft-Spray (10007052) behandeln.",
+        "Futter mit passendem HAINBUCH Ausricht-Set (10018832–10018835) auf ≤ 0,002 mm neu ausrichten.",
+        "Passgenauen Spannkopf (Nenndurchmesser möglichst exakt auf Ist-Durchmesser des Werkstücks) einsetzen; bei großem Rohmaß-Aufmaß Spannkopf mit Rillenprofil (glatt vs. quer-/längsgerillt) wählen."
+      ],
+      "recommendedMatnr": ["10018832", "10018833", "10018819", "10018820", "10018834", "10018835", "10015179", "10007052"]
+    },
+    {
+      "id": "diag-clamping-force-loss",
+      "title": "Spannkraftverlust / Werkstück rutscht oder dreht durch",
+      "category": "Sicherheit & Spannkraft",
+      "severity": "kritisch",
+      "symptom": "Werkstück verdreht sich beim Schruppen, wandert axial aus dem Futter oder TESTit zeigt > 20 % Spannkraftabfall.",
+      "probableCauses": [
+        "Mangelnde oder falsche Schmierung (ausgewaschenes Fett erhöht den Reibwert im Kegel → drastischer radialer Kraftverlust trotz vollem Hydraulikdruck).",
+        "Zugrohr erreicht mechanischen Endanschlag, bevor volle Betätigungskraft aufgebaut wird (Zugrohrlänge falsch eingestellt oder Werkstück unter Nenn-Ø).",
+        "Hydraulikdruck am Spannzylinder zu niedrig eingestellt oder Leckage am Drehdurchführungs-/Zylinderkolben.",
+        "Glatter Spannkopf auf zunderhaltiger, öliger oder gehärteter Oberfläche bei hoher Schnittkraft.",
+        "Hohe Drehzahl ohne Berücksichtigung der Fliehkraft (besonders bei schweren Aufsatzbacken)."
+      ],
+      "diagnosticSteps": [
+        "1. Statische Spannkraft sofort mit TESTit messen und mit Katalog-Sollwert vergleichen.",
+        "2. Hydraulikdruck am Manometer prüfen und Zugrohrhub mit Messuhr im gespannten vs. ungespannten Zustand kontrollieren (muss mind. 1–2 mm Hubreserve haben).",
+        "3. Spannkopf ausbauen und Kegel auf Trockenlauf, Fressspuren oder verharztes Fett prüfen."
+      ],
+      "correctiveActions": [
+        "Futter komplett reinigen, mit HAINBUCH Universalfett (10001489/10001488) bzw. produktspezifischem Fett neu abschmieren und per TESTit nachmessen.",
+        "Zugrohrposition neu justieren, sodass der Spannpunkt sicher im mittleren Hubbereich liegt.",
+        "Bei rauer Vorbearbeitung auf längs- oder kreuzgerillten Spannkopf (oder Hartmetall-Einsätze) umstellen; ggf. von SPANNTOP auf TOPlus (bis zu 25 % höhere Haltekraft durch Sechskant-Geometrie) wechseln."
+      ],
+      "recommendedMatnr": ["10001489", "10001488", "10001493", "10015179"]
+    },
+    {
+      "id": "diag-chatter",
+      "title": "Rattern / Rattermarken an der Werkstückoberfläche",
+      "category": "Zerspanung & Steifigkeit",
+      "severity": "mittel",
+      "symptom": "Wellenförmige Rattermarken, lautes Kreischen beim Drehen, Abstechen oder Fräsen.",
+      "probableCauses": [
+        "Zu große freie Auskraglänge des Werkstücks (> 3 × D ohne Reitstock/Lünette).",
+        "Zu kurze Einspanntiefe im Spannkopf (Werkstück nutzt weniger als 60 % der Spannkopflänge → Kippmoment).",
+        "Werkstück liegt nicht vollflächig im Spannkopf an (Ø-Differenz zu groß → nur Linien- statt Flächenkontakt).",
+        "Zu geringe Systemsteifigkeit (z. B. langer Zwischenflansch oder klobiges Backenfutter mit großer Auskragung).",
+        "Falscher Schnittparameter (Schnittgeschwindigkeit vc im Resonanzbereich oder stumpfe Wendeschneidplatte)."
+      ],
+      "diagnosticSteps": [
+        "1. Einspanntiefe und Auskragverhältnis L/D prüfen.",
+        "2. Ist-Ø des Werkstücks mit Nenndurchmesser des Spannkopfs vergleichen (Abweichung > 0,3 mm verschlechtert Vollflächenkontakt).",
+        "3. Prüfen, ob Spannkopf vollständig in der Kegelaufnahme sitzt und keine Späne im Anschlag klemmen."
+      ],
+      "correctiveActions": [
+        "Einspanntiefe maximieren (mind. 1 × D oder volle Spannkopflänge nutzen) und Werkstückanschlag für axiale Abstützung einsetzen.",
+        "Bei dauerhaften Ratterproblemen auf TOPlus (vollflächige Sechskant-Pyramide bietet maximale Dämpfung und Steifigkeit) oder eine Direktflansch-Ausführung ohne Zwischenflansch umsteigen.",
+        "Bei L/D > 3 Reitstock-Zentrierspitze oder Gegenspindel-Abstützung einsetzen."
+      ],
+      "recommendedMatnr": []
+    },
+    {
+      "id": "diag-thinwall-distortion",
+      "title": "Dünnwand-Verzug / 3-Eck-Polygonbildung nach dem Ausspannen",
+      "category": "Werkstückqualität",
+      "severity": "hoch",
+      "symptom": "Nach dem Entspannen ist die Bohrung oder der Außendurchmesser unrund (typisch 3-Eck- oder 6-Eck-Form bei dünnwandigen Buchsen/Ringen).",
+      "probableCauses": [
+        "Zu hohe Spannkraft für die Wandstärke (elastische Verformung beim Spannen, die nach dem Öffnen zurückfedert).",
+        "Punktuelle Krafteinleitung durch 3 schmale Spannbacken statt großflächiger Umfangsspannung.",
+        "Spannkopf-Durchmesser weicht vom Roh-Ø ab, sodass nur die Segmentkanten drücken."
+      ],
+      "diagnosticSteps": [
+        "1. Rundheit im gespannten vs. ausgespannten Zustand auf Koordinatenmessgerät oder Rundheitsprüfer vergleichen.",
+        "2. Wandstärkenverhältnis s/D prüfen (kritisch ab s/D < 0,08).",
+        "3. Eingestellten Spanndruck (bar) und reale Spannkraft (TESTit) prüfen."
+      ],
+      "correctiveActions": [
+        "Hydraulikdruck fürs Schlichten absenken (bei CNC-Maschinen Dual-Pressure / Hochdruck fürs Schruppen, Niederdruck fürs Schlichten programmieren — Teil vor Schlichtgang kurz entspannen und mit halbem Druck neu spannen!).",
+        "Von 3-Backenfutter auf HAINBUCH Vollflächen-Spannkopf (SPANNTOP / TOPlus Rundspannkopf exakt auf Roh-Ø) oder InoFlex 4-Backen-Ausgleichsfutter wechseln (bis zu 10× geringerer Rundheitsverzug gegenüber 3-Backenfutter).",
+        "Bei Innenspannung dünnwandiger Ringe: MANDO / MAXXOS Segmentspannbüchse mit großflächiger Anlage einsetzen."
+      ],
+      "recommendedMatnr": []
+    },
+    {
+      "id": "diag-collet-sticks",
+      "title": "Spannkopf klemmt, öffnet nicht oder lässt sich schwer wechseln",
+      "category": "Mechanik & Bedienung",
+      "severity": "hoch",
+      "symptom": "Nach dem Öffnen des Zylinders bleibt das Werkstück eingeklemmt oder der Spannkopf löst sich nicht aus dem Bajonett.",
+      "probableCauses": [
+        "Passungsrost oder verklebter KSS-Film zwischen Spannkopf-Außenkegel und Futter-Innenkegel.",
+        "Trockenlauf durch fehlende Schmierung / vergessenes Anti-Haft-Spray.",
+        "Überhöhte Spannkraft oder zu kleiner Werkstück-Ø hat den Spannkopf zu tief in den Konus gezogen (Selbsthemmung).",
+        "Späne zwischen Bajonettverriegelung und Spannkopf eingeklemmt."
+      ],
+      "diagnosticSteps": [
+        "1. Prüfen, ob Zugrohr vollständig in Öffnungs-Endlage gefahren ist.",
+        "2. Kontrollieren, ob die passende HAINBUCH-Wechselvorrichtung verwendet wird und das Bajonett frei steht.",
+        "3. Nach Demontage Kegelflächen auf Reibkorrosion (braun-rötliche Verfärbung) oder Fressmarken untersuchen."
+      ],
+      "correctiveActions": [
+        "Spannkopf vorsichtig lösen (niemals mit hartem Stahlhammer auf Kegelflächen schlagen — nur Kunststoffhammer und Kriechöl aus Pflege-Set 10015179 nutzen).",
+        "Kegelflächen reinigen, leichte Verfärbungen sanft mit Schleifpad (10015179) egalisieren und dünn mit Anti-Haft-Spray (10007052) einsprühen.",
+        "Hubbegrenzung und Spanndruck überprüfen; bei wiederkehrendem Klemmen Schmierintervall verkürzen."
+      ],
+      "recommendedMatnr": ["10015179", "10007052"]
+    },
+    {
+      "id": "diag-chip-ingress",
+      "title": "Späne- und KSS-Eintritt in Futterkörper oder Zugrohr",
+      "category": "Verschleißschutz",
+      "severity": "mittel",
+      "symptom": "Spannkraft lässt schnell nach, Schwergängigkeit nach wenigen Schichten, grauer Schlamm (Guss/Alu) im Futterinneren.",
+      "probableCauses": [
+        "Gerissene oder fehlende Gummi-Vulkanisierung zwischen den Spannkopfsegmenten.",
+        "Ausblasen des Spannmittels mit ungerichteter Hochdruck-Druckluft presst Späne hinter Dichtungen.",
+        "Fehlende Stirn- oder Endanschlag-Abdichtung bei nicht durchlaufender Stange."
+      ],
+      "diagnosticSteps": [
+        "1. Spannkopf ausbauen und Vulkanisierungsnähte im Gegenlicht auf Risse/Ablösungen prüfen.",
+        "2. Abstreifer und O-Ringe an Zugbuchse und Werkstückanschlag inspizieren."
+      ],
+      "correctiveActions": [
+        "Beschädigten Spannkopf ersetzen (vulkanisierte HAINBUCH-Spannköpfe dichten zuverlässig gegen Späne und KSS ab).",
+        "Bei Kurzteilen geschlossenen Werkstückanschlag oder Verschlussstopfen montieren, damit keine Späne ins Zugrohr fallen.",
+        "Reinigungsdisziplin umstellen: Bürste/Tuch statt direkter Druckluft auf Dichtlippen; bei starkem Staubanfall Sperrluft-Option nutzen."
+      ],
+      "recommendedMatnr": ["10015179", "10001489"]
+    },
+    {
+      "id": "diag-centrotex-repeatability",
+      "title": "centroteX Wechselgenauigkeit überschreitet 0,003 mm",
+      "category": "Schnellwechselsystem",
+      "severity": "hoch",
+      "symptom": "Nach dem Rüstwechsel eines Spannmittels auf der centroteX-Schnittstelle tritt erhöhter Rund- oder Planlauffehler auf.",
+      "probableCauses": [
+        "Mikrospäne, Fusseln oder angetrocknete KSS-Reste auf dem Kurzkegel oder der Plananlage der centroteX-Basisplatte.",
+        "Bajonett- bzw. Verriegelungsschrauben nicht bis zum Anschlag oder mit ungleichmäßigem Drehmoment angezogen.",
+        "Zugrohr-Kupplung nicht sauber eingerastet oder verschlissen."
+      ],
+      "diagnosticSteps": [
+        "1. Basisplatte (maschinenseitig) und Aufnahmeflansch (spannmittelseitig) mit Lupe/Tuch auf Druckstellen und Schmutz prüfen.",
+        "2. Rundlauf der maschinenseitigen centroteX-Basisplatte ohne Aufsatz messen.",
+        "3. Aufsatz erneut montieren und Verriegelung sowie Plananlage mit Fühlerlehre (0,01 mm darf nicht eindringen) prüfen."
+      ],
+      "correctiveActions": [
+        "Beide Schnittstellen mit Reinigungsspray und fusselfreiem Mikrofasertuch (10015179) penibel säubern.",
+        "Beschädigte Druckstellen behutsam abziehen (keine Kegelgeometrie verändern); bei tiefen Riefen HAINBUCH-Service kontaktieren.",
+        "Verriegelung immer sauber nach Betriebsanleitung bis Endanschlag schließen."
+      ],
+      "recommendedMatnr": ["10015179", "10001468"]
+    },
+    {
+      "id": "diag-mando-wear",
+      "title": "MANDO / MAXXOS Spanndorn: Rundlauf-Drift oder Segmentbüchse klemmt",
+      "category": "Innenspannung",
+      "severity": "hoch",
+      "symptom": "Werkstückbohrung lässt sich schwer aufschieben, klemmt nach dem Entspannen oder Rundlauf verschlechtert sich.",
+      "probableCauses": [
+        "Fehlschmierung oder Schmutz zwischen Zugbolzen-Pyramide/Kegel und Segmentspannbüchse.",
+        "Werkstückbohrung hat zu große Durchmessertoleranz (überschreitet max. radialen Spannhub der Segmentspannbüchse).",
+        "Abgenutzte Gummi-Vulkanisierung der Segmentspannbüchse verhindert gleichmäßiges Zurückfedern."
+      ],
+      "diagnosticSteps": [
+        "1. Bohrungs-Istmaß mit Innenmikrometer gegen Spannbereich der Segmentspannbüchse prüfen.",
+        "2. Segmentspannbüchse abziehen, Kegel/Sechskantpyramide des Spanndorns auf Abrieb oder Riefen kontrollieren.",
+        "3. Rückstellkraft der Vulkanisierung prüfen."
+      ],
+      "correctiveActions": [
+        "Dornkegel und Segmentspannbüchse reinigen, dünn mit HAINBUCH Anti-Haft-Spray (10007052) bzw. Universalfett (10001489) gemäß Dorn-Anleitung behandeln.",
+        "Verschlissene Segmentspannbüchse austauschen (kostengünstiges Verschleißteil — der Grunddorn bleibt erhalten).",
+        "Bei sehr engen Rundlaufanforderungen (≤ 0,005 mm) MAXXOS Sechskant-Spanndorn mit exakter Bohrungspassung einsetzen."
+      ],
+      "recommendedMatnr": ["10007052", "10001489", "10015179"]
+    },
+    {
+      "id": "diag-inoflex-balance",
+      "title": "InoFlex 4-Backen-Ausgleichsfutter spannt ungleichmäßig oder zentriert schlecht",
+      "category": "Ausgleichsspannung",
+      "severity": "hoch",
+      "symptom": "Ein Backenpaar trägt stärker als das andere, Unrundheit oder Mittenversatz bei Guss-/Freiformteilen.",
+      "probableCauses": [
+        "Ausgleichs-Pendelmechanik trocken gelaufen oder mit falschem Fett verharzt.",
+        "Ausgleichsweg erschöpft, weil Rohteil-Formabweichung größer als der maximale Pendelhub ist.",
+        "Unterschiedliche Backenhöhen oder falsch montierte Aufsatzbacken (Verzahnung um 1 Zahn versetzt)."
+      ],
+      "diagnosticSteps": [
+        "1. Position aller 4 Grund- und Aufsatzbacken sowie Zähnezahl-Markierung prüfen.",
+        "2. Leichtgängigkeit des Ausgleichsmechanismus im ungespannten Zustand prüfen.",
+        "3. Spannkraft beider Backenpaare getrennt mit TESTit vergleichen."
+      ],
+      "correctiveActions": [
+        "InoFlex ausschließlich mit dem vorgeschriebenen HAINBUCH Spezialfett für InoFlex (Mat.-Nr. 10001230) über alle Schmiernippel abschmieren und mehrfach verfahren.",
+        "Aufsatzbacken symmetrisch neu ausrichten / ausdrehen (dabei Ausgleichsmechanik gemäß Anleitung mit Zentrierring/Vorrichtung vorpositionieren).",
+        "Anzugsdrehmoment der Backenbefestigung mit Drehmomentschlüssel (10001468) sichern."
+      ],
+      "recommendedMatnr": ["10001230", "10001493", "10001468"]
+    },
+    {
+      "id": "diag-docklock-gap",
+      "title": "DOCKLOCK Nullpunkt-Spannsystem: Spalt unter Palette oder Einzugskraftverlust",
+      "category": "Stationär- & Nullpunktspannung",
+      "severity": "kritisch",
+      "symptom": "Palette / MANOK liegt nicht plan auf dem DOCKLOCK-Modul auf, Vibrationen beim Fräsen oder Luftanlagekontrolle meldet Fehler.",
+      "probableCauses": [
+        "Späne auf den 4 Planauflageflächen oder im Einzugszapfen-Konus.",
+        "Falscher oder ungenügend angezogener Einzugsbolzen (Drehmoment/Stichmaß prüfen).",
+        "Öffnungs-Luftdruck < 5–6 bar (DOCKLOCK öffnet mechanisch per Federkraft gespannt, pneumatisch gelöst — zu geringer Lösedruck führt zu unvollständigem Öffnen/Schließen)."
+      ],
+      "diagnosticSteps": [
+        "1. Pneumatik-Öffnungsdruck (typ. 6 bar gefilterte, geölte/trockene Druckluft laut Datenblatt) prüfen.",
+        "2. Einzugsbolzen auf Verschleißkerben und exakten Sitz kontrollieren.",
+        "3. Auflageflächen auf Späne und Druckstellen prüfen; Fühlerlehre 0,01 mm anlegen."
+      ],
+      "correctiveActions": [
+        "Planauflagen und Einzugsbohrung reinigen, Blasluft-Abfrage nutzen.",
+        "Verschlissene Einzugsbolzen paarweise bzw. komplett im Satz ersetzen.",
+        "Einzugskraft mit TESTit Nullpunkt-Modul prüfen und dokumentieren."
+      ],
+      "recommendedMatnr": ["10015179", "10001468"]
+    },
+    {
+      "id": "diag-highspeed-vibration",
+      "title": "Unwucht oder Erwärmung bei hoher Drehzahl (> 4.000 min⁻¹)",
+      "category": "Hochdrehzahl & Dynamik",
+      "severity": "hoch",
+      "symptom": "Spürbare Vibrationen der Drehmaschine, unruhiges Drehbild oder rasche Erwärmung der Spindellager.",
+      "probableCauses": [
+        "Unwucht durch asymmetrisches Werkstück, versetzte Stange im Stangenlader oder fehlende Auswuchtung bei schweren Sonderbacken.",
+        "Maximal zulässige Drehzahl (n_max laut Futtergravur) überschritten.",
+        "Zwischenflansch oder Futterkörper hat radialen Schlag (> 0,01 mm)."
+      ],
+      "diagnosticSteps": [
+        "1. Gravierter n_max-Wert auf Futter und Spannkopf/Modul mit programmierter Drehzahl (G96/G50-Drehzahlbegrenzung!) vergleichen.",
+        "2. Leerlauf-Vibration ohne Werkstück vs. mit Werkstück vergleichen.",
+        "3. Rundlauf des Futterkörpers und der Stangenführung (Führungsrohr-Reduzierbuchse im Stangenlader!) prüfen."
+      ],
+      "correctiveActions": [
+        "Drehzahlbegrenzung G50 S... sicher unterhalb n_max des schwächsten Glieds (Futter, Modul oder Werkstück) programmieren.",
+        "Passende Führungsbuchse im Stangenlader verwenden (Stange darf im Zugrohr nicht schlagen).",
+        "Bei Hochdrehzahl-Anwendungen leichte, symmetrische Spannköpfe (TOPlus mini / SPANNTOP mini) statt schwerer Backenfutter einsetzen und Futter exakt auf ≤ 0,002 mm ausrichten."
+      ],
+      "recommendedMatnr": ["10018832", "10018833", "10018819", "10018820"]
+    },
+    {
+      "id": "diag-axial-shift",
+      "title": "Längentoleranz-Abweichung / Axialversatz beim Spannen",
+      "category": "Geometrie & Übergabe",
+      "severity": "mittel",
+      "symptom": "Werkstücklänge schwankt um 0,05–0,30 mm von Teil zu Teil oder Werkstück zieht sich bei Gegenspindel-Übergabe aus der Hauptspindel.",
+      "probableCauses": [
+        "Einsatz eines Axialzug-Futters (Axzug) auf der Gegenspindel bei Stangen-Übergabe ohne gleichzeitiges Nachführen der Z-Achse.",
+        "Rohdurchmesser-Schwankung verändert bei Axzug-Systemen geringfügig die axiale Einzugstiefe, wenn kein fester Plananschlag genutzt wird.",
+        "Späne zwischen Werkstückstirnseite und Endanschlag."
+      ],
+      "diagnosticSteps": [
+        "1. Prüfen, ob Axzug oder Axfix verbaut ist.",
+        "2. Rohdurchmesser-Streuung der Stange messen.",
+        "3. Übergabe-Zyklus im CNC-Programm prüfen (synchronisiertes Spannen / Drehmomentbegrenzung bei Z-Anfahrt)."
+      ],
+      "correctiveActions": [
+        "Für hochgenaue Längenmaße bei Stangen-Übergabe oder ohne Plananschlag auf Axfix-Futter (z. B. TOPlus mini Axfix / SPANNTOP nova Axfix) setzen.",
+        "Bei Einlege-Futterteilen mit Axzug immer einen gehärteten Plananschlag (mit Ausblasbohrungen) einsetzen und Teil beim Spannen leicht andrücken."
+      ],
+      "recommendedMatnr": []
+    },
+    {
+      "id": "diag-stroke-limit",
+      "title": "Maschine meldet 'Spannzylinder Endlage' / 'Futter nicht gespannt'",
+      "category": "Hydraulik & Sensorik",
+      "severity": "hoch",
+      "symptom": "CNC-Steuerung bricht Programmstart ab, weil der Näherungsschalter am Spannzylinder keine gültige Spannposition meldet.",
+      "probableCauses": [
+        "Zugrohr-Adapter nach Futterwechsel nicht neu auf den korrekten Spannhub justiert.",
+        "Werkstückdurchmesser weicht zu stark vom Spannkopf-Nenndurchmesser ab (zu klein → Durchziehen auf Block; zu groß → Hub zu kurz).",
+        "Induktive Endlagenschalter am Spannzylinder verstellt (z. B. nach Wechsel von 3-Backenfutter mit großem Hub auf Spannkopf mit kompaktem Hub)."
+      ],
+      "diagnosticSteps": [
+        "1. Hubweg des Zugrohrs beim Spannen mit Werkstück vs. Leerhub messen.",
+        "2. Schaltpunkte der beiden Endlagenschalter (S1 Gespannt / S2 Geöffnet) an der Zylinder-Rückseite beobachten.",
+        "3. Zugrohr-Gewinde-Einschraubtiefe prüfen."
+      ],
+      "correctiveActions": [
+        "Zugrohrposition so einstellen, dass mit eingelegtem Werkstück mindestens 2–3 mm Sicherheits-Hubreserve vor mechanischem Anschlag verbleiben.",
+        "Näherungsschalter sauber auf den realen Spannhub des HAINBUCH-Futters justieren (typ. 4–8 mm axialer Spannhub je nach Baugröße).",
+        "Bei automatisierten Zellen mit wechselnden Durchmessern HAINBUCH IQ-Spannmittel (integrierte Weg- & Spannkraftmessung) in Betracht ziehen."
+      ],
+      "recommendedMatnr": []
+    },
+    {
+      "id": "diag-rubber-aging",
+      "title": "Vulkanisierung am Spannkopf porös, aufgequollen oder abgelöst",
+      "category": "Werkstoff & KSS-Verträglichkeit",
+      "severity": "mittel",
+      "symptom": "Gummistege zwischen den Segmenten reißen ein, quellen auf oder lösen sich vom Stahlsegment.",
+      "probableCauses": [
+        "Aggressive oder schlecht eingestellte Kühlschmierstoffe (falscher pH-Wert, aggressive Schneidöle oder ungeeignete Lösungsmittel beim Reinigen).",
+        "Einsatztemperaturen dauerhaft über der Spezifikation (z. B. beim Trocken-Hartdrehen ohne Kühlung oder induktiv vorgewärmten Teilen).",
+        "Normale Lebensdauer nach sehr hoher Lastwechselzahl (Hunderttausende Spannzyklen in der Großserie)."
+      ],
+      "diagnosticSteps": [
+        "1. KSS-Konzentration, pH-Wert und verwendete Reiniger prüfen (keine aggressiven Kaltreiniger/Aceton!).",
+        "2. Spannkopf auf Härtung/Sprödigkeit oder Quellung der Elastomer-Stege prüfen."
+      ],
+      "correctiveActions": [
+        "Spannkopf austauschen — defekte Vulkanisierung gefährdet Rundlauf, Späneschutz und sicheres Öffnen.",
+        "Nur freigegebene HAINBUCH-Pflegemittel (Pflege-Set 10015179, Anti-Haft-Spray 10007052, Universalfett 10001489) verwenden.",
+        "Bei extremen Temperaturen oder aggressiven Medien Sonder-Vulkanisierung (z. B. Viton/FKM-beständig) bei HAINBUCH anfragen."
+      ],
+      "recommendedMatnr": ["10015179", "10007052", "10001489"]
+    }
+  ]
+}

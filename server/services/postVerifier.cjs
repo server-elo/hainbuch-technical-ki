@@ -7,10 +7,16 @@
 const fs = require("fs");
 const path = require("path");
 const { HERO_DIR, SHOP_DIR } = require("../config.cjs");
-const { SHOP, CATALOG, PDF_DOCS, getHeroForProduct, getCanonicalHeroForProduct } = require("./catalogService.cjs");
+const { SHOP, CATALOG, PDF_DOCS, CNC_MASCHINEN, WARTUNG_DIAGNOSE, getHeroForProduct, getCanonicalHeroForProduct } = require("./catalogService.cjs");
 const { verifyFitNumbers } = require("./fitsService.cjs");
 
 const VERIFIED_MATNRS = new Set();
+const addMatNr = (val) => {
+  if (!val) return;
+  for (const m of String(val).matchAll(/\b(100\d{5})\b/g)) {
+    VERIFIED_MATNRS.add(m[1]);
+  }
+};
 for (const p of SHOP) {
   if (p && p.materialNo) VERIFIED_MATNRS.add(String(p.materialNo).trim());
 }
@@ -23,6 +29,18 @@ for (const d of (PDF_DOCS || [])) {
   for (const m of (d.matnr || [])) {
     if (m) VERIFIED_MATNRS.add(String(m).trim());
   }
+}
+for (const m of (CNC_MASCHINEN?.machines || [])) {
+  for (const nr of (m.verifiedMatnr || [])) addMatNr(nr);
+}
+for (const x of (WARTUNG_DIAGNOSE?.lubricantsAndTools || [])) {
+  for (const nr of (x.matnr || [])) addMatNr(nr);
+}
+for (const x of (WARTUNG_DIAGNOSE?.troubleshooting || [])) {
+  for (const nr of (x.recommendedMatnr || [])) addMatNr(nr);
+}
+for (const x of (WARTUNG_DIAGNOSE?.maintenanceSchedule || [])) {
+  for (const nr of (x.lubricantsAndMatnr || [])) addMatNr(nr);
 }
 
 const VALID_HERO_FILES = new Set();

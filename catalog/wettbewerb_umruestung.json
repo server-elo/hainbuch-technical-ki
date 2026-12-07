@@ -1,0 +1,269 @@
+{
+  "title": "HAINBUCH Wettbewerbs-, Systemvergleichs- & Umrüst-Matrix",
+  "version": "1.0.0",
+  "language": "de",
+  "source": "Technische Systemanalyse auf Basis der HAINBUCH Produktarchitektur (Produktkatalog Mat.-Nr. 60000455) sowie sachlicher Konstruktions- und Fertigungsvergleiche gängiger CNC-Spannsysteme",
+  "objectivityNotice": "Alle Vergleiche sind technisch-konstruktiv und herstellerneutral formuliert. Jedes Spannprinzip hat physikalische Stärken und Grenzen — die Matrix zeigt transparent, wann ein HAINBUCH-System überlegen ist und wann alternative Konzepte sinnvoll bleiben.",
+  "systemComparisons": [
+    {
+      "id": "cmp-toplus-vs-3jaw",
+      "title": "TOPlus / SPANNTOP Spannkopffutter vs. Klassisches 3-Backen-Keilstangenfutter",
+      "category": "Außenspannung Drehen",
+      "hainbuchSystem": "TOPlus (Sechskant-Pyramide) / SPANNTOP nova (Rundkegel)",
+      "referenceSystem": "Konventionelles 3-Backen-Kraftspannfutter (z. B. Ø 200–250 mm)",
+      "keyMetrics": {
+        "runout": "HAINBUCH TOPlus/SPANNTOP: typ. ≤ 0,005–0,010 mm (ab Werk) | 3-Backenfutter: typ. 0,020–0,050 mm (mit unausgedrehten harten Backen) bzw. ≤ 0,010 mm nach zeitintensivem Ausdrehen weicher Backen",
+        "setupTime": "Spannkopfwechsel: < 30 Sek. ohne Ausdrehen | Backenwechsel + Ausdrehen weicher Backen: 15–30 Min.",
+        "centrifugalLoss": "Sehr gering durch leichte, kompakte Spannkopfsegmente → hohe Restspannkraft bis 5.000–7.000 min⁻¹ | 3-Backenfutter verliert durch schwere Aufsatzbacken ab 3.000–4.000 min⁻¹ massiv Spannkraft",
+        "interferingContour": "Schlanke Kegelkontur, ~30–40 % geringere Störkontur am Revolver & bei B-Achs-Bearbeitung | Großer Futter-Ø und weit vorstehende Backen",
+        "clampingContact": "Vollflächige Umfangsanlage (keine Druckmarken, deutlich weniger Dünnwand-Verzug) | 3-Punkt-Anlage mit höherer lokaler Flächenpressung"
+      },
+      "whenHainbuchWins": [
+        "Stangen- und Futterteile Ø 3–100 mm (bis 125/160 mm) mit häufigen Durchmesserwechseln und Losgrößen von 5 bis 50.000 Stück.",
+        "Hohe Drehzahlen, dünnwandige Buchsen/Rohre, kurze Einspannlängen und enge Rundlauftoleranzen ohne Backenausdrehen.",
+        "Komplettbearbeitung (Drehen + Fräsen), da TOPlus Sechskant höhere Drehmomente überträgt und Vibrationen stark dämpft."
+      ],
+      "whenAlternativeMakesSense": [
+        "Sehr große Werkstückdurchmesser (> 160 mm Flansche, Ringe, Gussgehäuse) außerhalb des Spannkopf-Durchlassbereichs — hier kombiniert man HAINBUCH per centroteX mit InoFlex oder einem 3-Backenfutter (B-TOP3 / B-TEX).",
+        "Extrem grobe Schmiede-/Gussrohlinge mit > 5 mm Durchmesserstreuung innerhalb eines Loses (ohne Vorbearbeitung)."
+      ]
+    },
+    {
+      "id": "cmp-spanntop-vs-din6343",
+      "title": "SPANNTOP / TOPlus Spannkopffutter vs. DIN 6343 Spannzangenfutter",
+      "category": "Stangen- & Präzisionsspannung",
+      "hainbuchSystem": "SPANNTOP nova / TOPlus mini & premium",
+      "referenceSystem": "Konventionelles Druck- oder Zug-Spannzangenfutter nach DIN 6343 (z. B. 173E / 185E)",
+      "keyMetrics": {
+        "parallelClamping": "HAINBUCH: Parallelspannung über gesamte Spannlänge (Keilwirkung über starre Stahlsegmente) | DIN 6343: Federzange kippt beim Schließen leicht auf — bei Ø-Abweichung oft nur Linienkontakt vorn oder hinten",
+        "clampingForce": "Bis zu 30–50 % höhere radiale Haltekraft (TOPlus durch Sechskant-Reibgeometrie nochmals höher als Rundkegel)",
+        "changeoverTime": "Schnellwechsel-Spannkopf von vorn mit Wechselvorrichtung in < 30 Sek. ohne Gewindeschrauben | DIN 6343: Überwurfmutter / Druckhülse demontieren (3–5 Min., Gefahr des Verkantens)",
+        "chipProtection": "Vulkanisierte Elastomernähte dichten Späne und KSS ab | Geschlitzte DIN-6343-Zangen lassen Feinstspäne und KSS in den Kegel durch",
+        "modularity": "Direkt adaptierbar auf Innenspannung (MANDO adapt), Backenmodul oder Stirnmitnehmer im selben Futter | DIN 6343: reine Außenspannung, keine Baukasten-Adaption"
+      },
+      "whenHainbuchWins": [
+        "Moderne CNC-Drehmaschinen und Dreh-Fräszentren, bei denen kurze Rüstzeiten, maximale Haltekraft, Späneschutz und Baukasten-Flexibilität zählen.",
+        "Werkstücke mit kurzer Spannlänge oder höheren Fräskräften (keine Kippneigung wie bei geschlitzten Federzangen)."
+      ],
+      "whenAlternativeMakesSense": [
+        "Ältere Kurven-/Langdrehautomaten mit fest verbauter Führungsbuchse und maschinenspezifischem F-Zangen-Standard ohne Umbauoption.",
+        "Extrem selten genutzte Kleinstmaschinen mit vorhandenem großem Bestand an DIN-6343-Zangen bei unkritischer Zerspanung."
+      ]
+    },
+    {
+      "id": "cmp-mando-vs-hydro",
+      "title": "MANDO / MAXXOS Segment-Spanndorn vs. Hydrodehn-Spanndorn",
+      "category": "Innenspannung",
+      "hainbuchSystem": "MANDO T211/T212/G211 & MAXXOS T211/T212 (mechanische Segmentspannbüchse)",
+      "referenceSystem": "Hydraulischer Dehnspanndorn (Hydrodehn-Spanntechnik)",
+      "keyMetrics": {
+        "runout": "MANDO: ≤ 0,010 mm, MAXXOS: ≤ 0,005 mm | Hydrodehn-Spanndorn: ≤ 0,002–0,003 mm (beim Feinschleifen/Verzahnen auf engen Bohrungen)",
+        "boreTolerance": "MANDO/MAXXOS: großer radialer Spannhub (typ. 0,5–1,5 mm im Ø) → spannt auch vorgebohrte/gedrehte Rohbohrungen (IT9–IT12) prozesssicher | Hydrodehn: max. 0,03–0,08 mm Dehnweg (erfordert IT6–IT7-Vorbohrung; Überdehnung zerstört Dehnbüchse!)",
+        "cuttingLoad": "Hohe Drehmomentübertragung (MAXXOS Sechskant-Pyramide auch für Schwerzerspanung & unterbrochenen Schnitt) | Hydrodehn: empfindlich gegen hohe Querkräfte, Schläge und Temperaturen > 50 °C",
+        "serviceAndCost": "Verschleißteil ist nur die günstige Segmentspannbüchse (Wechsel in < 1 Min.); Grunddorn hält jahrelang | Hydrodehn: bei Leckage oder Überdehnung teure Werksreparatur oder Kompletttausch",
+        "flexibility": "1 Grunddorn deckt über Wechsel-Segmentspannbüchsen einen breiten Durchmesserbereich ab | Hydrodehn: meist fix auf einen Nenndurchmesser (nur mit Zwischenbüchsen begrenzter Bereich)"
+      },
+      "whenHainbuchWins": [
+        "CNC-Drehen, Hartdrehen, Verzahnen und Fräsen mit realen Bohrungstoleranzen (> IT7), hohen Zerspanungskräften oder häufig wechselnden Bohrungsdurchmessern.",
+        "Einsatz als MANDO adapt direkt im vorhandenen SPANNTOP-/TOPlus-Futter ohne Futterwechsel."
+      ],
+      "whenAlternativeMakesSense": [
+        "Reines Rundschleifen oder Messen bei ultra-engen Rundlauftoleranzen ≤ 0,002 mm an bereits feingeschliffenen H6/H7-Bohrungen ohne hohe Schnittkräfte."
+      ]
+    },
+    {
+      "id": "cmp-inoflex-vs-3jaw",
+      "title": "InoFlex 4-Backen-Ausgleichsfutter vs. Standard-3-Backenfutter",
+      "category": "Dünnwand-, Guss- & Freiformspannung",
+      "hainbuchSystem": "InoFlex VD / VT-S / VF (zentrisch ausgleichendes 4-Backenfutter)",
+      "referenceSystem": "Konventionelles zentrisches 3-Backenfutter",
+      "keyMetrics": {
+        "roundnessDistortion": "InoFlex verteilt Spannkraft gleichmäßig auf 4 paarweise ausgleichende Backen → bis zu 10× geringerer Verzug bei dünnwandigen Ringen/Rohren | 3-Backenfutter erzeugt ausgeprägtes 3-Eck-Polygon",
+        "workpieceShapes": "Spannt runde, kubische (4-Kant/Rechteck), asymmetrische Guss- und Schmiedeteile mit demselben Futter | 3-Backenfutter nur sinnvoll für runde/6-Kant-Symmetrie",
+        "centering": "Zentriert automatisch in beiden Achsen (X und Y) über Ausgleichs-Pendelmechanik trotz Rohmaß-Unrundheit | 3-Backenfutter klemmt bei unrunden Rohteilen oft nur an 2 Punkten unsicher"
+      },
+      "whenHainbuchWins": [
+        "Dünnwandige Lagerringe, E-Motor-Statorgehäuse, Getrieberinge, Pumpengehäuse, Armaturen und rechteckige/unrunde Gussteile auf Dreh-, Mill-Turn- und 5-Achs-Maschinen."
+      ],
+      "whenAlternativeMakesSense": [
+        "Einfache dickwandige Drehteile aus sauberem Rundmaterial mit extrem kleinem Budget und ohne Verzugs- oder Formproblematik."
+      ]
+    },
+    {
+      "id": "cmp-centrotex-vs-manual",
+      "title": "centroteX S / S4 Schnellwechselsystem vs. Konventioneller Futterwechsel",
+      "category": "Rüstzeitoptimierung Drehen",
+      "hainbuchSystem": "centroteX S / centroteX S4 (Bajonett-Kurzkegel-Schnellwechsel)",
+      "referenceSystem": "Manuelles Abschrauben des Futters von der Spindelnase + Messuhr-Ausrichten",
+      "keyMetrics": {
+        "changeoverTime": "centroteX S/S4: < 5 Min. (mit centroteX S4 oft < 2–3 Min.), kein Ausrichten nötig | Konventioneller Wechsel (Zugrohr lösen, Flanschschrauben, Kran, Ausrichten): 30–60 Min.",
+        "repeatability": "≤ 0,002 mm Wechselgenauigkeit ohne Messuhr | Manuelles Ausrichten personenabhängig und zeitintensiv",
+        "flexibility": "Sekundenschneller Wechsel zwischen TOPlus, SPANNTOP, InoFlex 4-Backenfutter, 3-Backenfutter und Spanndorn auf derselben Maschine"
+      },
+      "whenHainbuchWins": [
+        "Ab ca. 2–3 Futterwechseln pro Woche (Lohnfertigung, Dreh-Fräszentren, Kleinserien) — Amortisation typischerweise in 4–9 Monaten über gewonnene Spindelstunden."
+      ],
+      "whenAlternativeMakesSense": [
+        "Reine Einzweck-Großserienmaschinen, auf denen das Spannfutter jahrelang nie gewechselt wird."
+      ]
+    },
+    {
+      "id": "cmp-manok-vs-vise",
+      "title": "MANOK plus / HYDROK Stationär-Spannmittel vs. 5-Achs-Maschinenschraubstock",
+      "category": "5-Achs-Fräsen & BAZ",
+      "hainbuchSystem": "MANOK plus (mechanisch) / HYDROK (hydraulisch) auf DOCKLOCK",
+      "referenceSystem": "Klassischer 5-Achs-Zentrischspanner / Maschinenschraubstock",
+      "keyMetrics": {
+        "accessibility": "Sehr schlanker runder Grundkörper → extrem freie 5-Achs-Zugänglichkeit mit kurzen, steifen Fräswerkzeugen | Schraubstock hat breite Backenkästen und Spindelgehäuse als Störkontur",
+        "roundAndBarParts": "Spannt Rund-, 4-Kant- und 6-Kant-Material im selben Spannkopf wie auf der Drehmaschine (kein Ausfräsen von weichen Backen!) | Schraubstock benötigt für runde Teile Prismenbacken oder weiche ausgefräste Backen",
+        "clampingDirection": "Zugspannung (Axialzug) zieht Werkstück kraftschlüssig auf die Planauflage ohne Aufbäumen | Mechanische Schraubstöcke neigen bei unpräzisen Führungen zum Hochheben"
+      },
+      "whenHainbuchWins": [
+        "Nachbearbeitung von Drehteilen auf 5-Achs-BAZ (identische Spannköpfe von Drehmaschine & Fräsmaschine nutzbar!), Rund-/Profilteile, hohe 5-Achs-Zugänglichkeit und automatisierte Palettenzellen."
+      ],
+      "whenAlternativeMakesSense": [
+        "Sehr große, flache oder stark längliche Rechteckplatten (> 160 mm Kantenlänge), für die ein breiter Zentrischspanner oder eine Mehrfach-Präge-Spannleiste mechanisch besser geeignet ist."
+      ]
+    },
+    {
+      "id": "cmp-docklock-vs-tnut",
+      "title": "DOCKLOCK Nullpunkt-Spannsystem vs. Direkte T-Nuten-Tischmontage",
+      "category": "Nullpunktspannung & Automation",
+      "hainbuchSystem": "DOCKLOCK (1-fach / 4-fach / Mehrfachspannplatten)",
+      "referenceSystem": "Direktes Aufschrauben und Antasten von Schraubstöcken/Vorrichtungen auf T-Nuten-Tisch",
+      "keyMetrics": {
+        "setupTime": "Vorrichtungswechsel in < 1 Min. mit sofortigem Nullpunkt | T-Nuten-Aufbau + Ausrichten + Nullpunkt antasten: 20–45 Min.",
+        "repeatability": "< 0,005 mm reproduzierbar über Einzugsbolzen",
+        "automation": "Direkt kompatibel mit Roboter- & Palettenhandling (AC-Linie), integrierbare Medien- & Luftanlagekontrolle"
+      },
+      "whenHainbuchWins": [
+        "Alle 3- und 5-Achs-BAZ mit häufigem Produktwechsel, Rüstplatz außerhalb der Maschine (hauptzeitparalleles Rüsten) oder geplanter Roboterautomation."
+      ],
+      "whenAlternativeMakesSense": [
+        "Einmalige Großvorrichtungen im Sondermaschinenbau, die monatelang unverändert auf dem Tisch bleiben."
+      ]
+    },
+    {
+      "id": "cmp-iq-vs-standard",
+      "title": "HAINBUCH IQ-Spannmittel (TOPlus IQ / MANDO IQ) vs. Ungeregelte Standard-Spannmittel",
+      "category": "Industrie 4.0 & Mannlose Fertigung",
+      "hainbuchSystem": "TOPlus IQ / MANDO IQ (integrierte berührungslose Sensorik)",
+      "referenceSystem": "Konventionelles Spannfutter ohne Live-Spannkraft- & Wegüberwachung",
+      "keyMetrics": {
+        "monitoring": "Echtzeit-Messung von realer Spannkraft (kN), Spannweg, Werkstückdurchmesser und Temperatur direkt am Spannmittel | Standard: nur indirekter Hydraulikdruck am Aggregat bekannt (erkennt Fettmangel/Klemmen nicht!)",
+        "processSafety": "Sofortiger Maschinenstopp vor Ausschuss oder Werkstückflug bei schleichendem Spannkraftabfall oder falscher Teilelage",
+        "predictiveMaintenance": "Zeigt Schmierbedarf objektiv anhand steigender Reibung/sinkender Spannkraft an"
+      },
+      "whenHainbuchWins": [
+        "Mannlose 3-Schicht-Automationszellen, sicherheitskritische Luftfahrt-/Automotive-Serienteile, empfindliche Dünnwandteile mit engem Spannkraftfenster."
+      ],
+      "whenAlternativeMakesSense": [
+        "Manuell bediente Einzelteil- oder Prototypenmaschinen mit ständiger Bedienerpräsenz — hier reicht regelmäßige statische Prüfung mit TESTit."
+      ]
+    }
+  ],
+  "competitorRetrofits": [
+    {
+      "id": "ret-schunk",
+      "competitor": "Schunk",
+      "competitorSystems": ["ROTA THW / THW3 / NCF / NCO (Backenfutter)", "TANDEM (Kraftspannblock)", "VERO-S (Nullpunkt)", "TENDO / Hydrodehn-Spanndorn"],
+      "hainbuchEquivalent": "TOPlus / SPANNTOP (Stange/Futter), InoFlex (4-Backen Ausgleich), B-TOP3 / B-TEX (3-Backen), MANOK plus / HYDROK (Stationär), DOCKLOCK (Nullpunkt), MAXXOS / MANDO (Innenspannung)",
+      "technicalComparison": "Schunk ist sehr stark bei klassischen Schnellwechsel-3-Backenfuttern (ROTA THW3) und VERO-S Nullpunktmodulen. HAINBUCH bietet mit TOPlus/SPANNTOP das deutlich kompaktere, fliehkraftärmere und schneller rüstbare Vollflächen-Spannkopf-Konzept plus den einzigartigen modularen Baukasten (1 Grundfutter → Außenspannung + MANDO adapt Innenspannung + Backenmodul + Stirnmitnehmer ohne Futterwechsel).",
+      "retrofitPath": [
+        "1. Spindelnase (DIN 55026 KK5/KK6/KK8) und Zugrohrgewinde vermessen (Spindeldaten-Formular S. 620).",
+        "2. Bei Umstieg von ROTA THW auf TOPlus Gr. 65/80: vorhandenen Hohlspannzylinder der Maschine weiterverwenden, lediglich passenden HAINBUCH-Zugrohradapter einsetzen und Endlagenschalter neu justieren.",
+        "3. Wenn sowohl 3-Backen-Großteile als auch Stangen/Futterteile auf derselben Maschine laufen: centroteX S4 Basisplatte montieren → Wechsel zwischen TOPlus und vorhandenem/neuem Backenfutter in < 5 Min.",
+        "4. Im Fräsbereich: MANOK plus / HYDROK lassen sich über passende Schnittstellenflansche auch auf bestehenden Nullpunkt-Rasterplatten integrieren."
+      ],
+      "honestCaveat": "Falls bereits ein kompletter Werk-Standard auf Schunk VERO-S Nullpunktbolzen über 10+ Fräsmaschinen etabliert ist, lohnt sich meist eine Adapterplatte unter MANOK/HYDROK statt eines Kompletttauschs aller Tischmodule."
+    },
+    {
+      "id": "ret-roehm",
+      "competitor": "Röhm",
+      "competitorSystems": ["DURO-T / DURO-A RC (Keilstangenfutter)", "KFD-HE / KFD-HS (Standard-3-Backenfutter)", "KZF (Spannzangenfutter)"],
+      "hainbuchEquivalent": "TOPlus premium / SPANNTOP nova (Ersatz für KZF & KFD im Ø-Bereich bis 100/125 mm), InoFlex (für dünnwandige/unrunde Teile), centroteX S/S4",
+      "technicalComparison": "Röhm KFD/DURO sind robuste Standard-Backenfutter, stoßen aber bei schnellen Kleinserienwechseln, hohen Drehzahlen und dünnwandigen Buchsen an physikalische Grenzen (Backenmasse, 3-Punkt-Verzug, Ausdrehzeit). Gegenüber Röhm KZF punktet HAINBUCH durch den schnellen Frontwechsel der vulkanisierten Spannköpfe, die Parallelspannung und die Direktadaption auf Innenspannung.",
+      "retrofitPath": [
+        "1. Bestehendes Röhm KFD/DURO von der KK5/KK6/KK8-Spindelnase demontieren.",
+        "2. HAINBUCH TOPlus/SPANNTOP mit maschinenspezifischem Zugrohradapter montieren und mit Ausricht-Set (10018832–10018835) auf ≤ 0,002 mm ausrichten.",
+        "3. Bei gemischtem Teilespektrum centroteX-Flansch auch für das vorhandene Röhm-Futter vorsehen — bestehende Investition bleibt weiter nutzbar!"
+      ],
+      "honestCaveat": "Für Großteile Ø 200–500 mm bleiben schwere Röhm- oder HAINBUCH-InoFlex-Backenfutter die richtige Wahl."
+    },
+    {
+      "id": "ret-smw",
+      "competitor": "SMW-Autoblok",
+      "competitorSystems": ["KNCS-N / KNCS-2G (Schnellwechsel-Backenfutter)", "BB-D / BH-D (3-Backenfutter)", "EM-A / Proofline (abgedichtete Futter)", "APS (Nullpunkt)"],
+      "hainbuchEquivalent": "TOPlus / SPANNTOP (Stangen/Futter), B-TOP3 / B-TEX (abgedichtete Backenfutter), InoFlex (Ausgleich), DOCKLOCK",
+      "technicalComparison": "SMW-Autoblok Proofline und KNCS-2G bieten gute Abdichtung und Backen-Schnellwechsel. Beim Wechsel auf HAINBUCH TOPlus reduziert sich jedoch die bewegte Backenmasse drastisch (mehr nutzbare Drehzahl), die Störkontur schrumpft erheblich, und das Ausdrehen weicher Backen für präzise Rundläufe entfällt komplett.",
+      "retrofitPath": [
+        "1. Spindelnase und Zugrohr-Schnittstelle prüfen (Achtung: bei SMW-Zylindern Zugrohrgewinde exakt ablesen).",
+        "2. Für Schmutz-/Gussbearbeitung vulkanisierte HAINBUCH-Spannköpfe + geschlossenen Plananschlag spezifizieren.",
+        "3. Optional centroteX S4 für schnellen Wechsel zwischen TOPlus und vorhandenem SMW-Backenfutter bei Großteilen."
+      ],
+      "honestCaveat": "Für sehr große Schwerdreh-Futterteile mit extremem Spannhub oder lange Wellen mit speziellen Lünetten-Paketen bietet SMW-Autoblok ein spezialisiertes Großfutter-Programm."
+    },
+    {
+      "id": "ret-kitagawa",
+      "competitor": "Kitagawa",
+      "competitorSystems": ["B-206 / B-208 / B-210 / BB-208 / BB-210 / BR (Standard-3-Backenfutter an Mazak, Okuma, DMG MORI NLX, Nakamura, Haas)"],
+      "hainbuchEquivalent": "TOPlus mini / premium Gr. 52 / Gr. 65 / Gr. 80 / Gr. 100 oder SPANNTOP nova Kombi + centroteX S/S4",
+      "technicalComparison": "Kitagawa B-200/BB-200 ist die weltweit häufigste Erstausrüstung auf japanischen und US-CNC-Drehmaschinen — zuverlässig für Basisanwendungen, aber ohne Schnellwechsel, mit hohem Fliehkraftverlust und langen Rüstzeiten beim Umspannen. Genau hier erzielt eine Umrüstung auf HAINBUCH TOPlus/SPANNTOP in der Praxis den größten Produktivitätssprung (typ. 50–80 % weniger Rüstzeit, deutlich bessere Rundlaufwerte und höhere Drehzahlen).",
+      "retrofitPath": [
+        "1. Serienmäßigen Kitagawa-Hohlspannzylinder (z. B. S1552 / S1875 / S2091) an der Maschine belassen — kein Zylindertausch nötig!",
+        "2. HAINBUCH TOPlus / SPANNTOP inklusive passendem Zugrohradapter für das Kitagawa-Zugrohrgewinde (typ. M60×2, M72×2, M75×2, M85×2 oder M90×2 — am Zugrohr messen!) montieren.",
+        "3. Induktive Endlagenschalter am Kitagawa-Zylinder auf den kompakteren HAINBUCH-Spannhub nachjustieren und TESTit-Spannkraft prüfen.",
+        "4. Optional: Das vorhandene Kitagawa B-208/B-210 über eine centroteX-Wechselplatte weiter als Zweitfutter für große Flansche behalten."
+      ],
+      "honestCaveat": "Keine — die Kombination aus vorhandenem Kitagawa-Zylinder + HAINBUCH TOPlus (oder centroteX S4) ist der absolute Goldstandard für Umrüstungen an Mazak, Okuma, DMG MORI NLX und Haas."
+    },
+    {
+      "id": "ret-forkardt",
+      "competitor": "Forkardt",
+      "competitorSystems": ["3KT / F+ / KTF (Keilstangenfutter)", "Spannzangen- & Sonderfutter"],
+      "hainbuchEquivalent": "TOPlus / SPANNTOP nova, B-TOP3 / B-TEX, InoFlex, MANDO / MAXXOS",
+      "technicalComparison": "Forkardt ist im klassischen Keilstangen- und Sonderfutter-Segment verbreitet. Bei der Modernisierung älterer oder neuer Drehmaschinen bietet HAINBUCH kürzere Lieferzeiten für Standard-Spannköpfe, einheitlichen Baukasten über alle Maschinen (Drehen + Fräsen) sowie den centroteX-Schnellwechsel.",
+      "retrofitPath": [
+        "1. Spindelanschluss (DIN 55026 / DIN 55028) und Zugrohrgewinde aufnehmen.",
+        "2. Einheitliche HAINBUCH-Baugröße (z. B. Gr. 65 oder Gr. 80) über den gesamten Maschinenpark standardisieren, damit Spannköpfe maschinenübergreifend getauscht werden können."
+      ],
+      "honestCaveat": "Bei hochspezifischen historischen Sonder-Spannvorrichtungen mit geschweißten Spezialkörpern vorab Machbarkeit und Stückzahl prüfen."
+    },
+    {
+      "id": "ret-lang-gressel",
+      "competitor": "Lang Technik / Gressel",
+      "competitorSystems": ["Lang Makro-Grip (5-Achs-Prägespanner) & Quick-Point", "Gressel Centric / C2.0 / Gredoc"],
+      "hainbuchEquivalent": "MANOK plus / HYDROK (Stationär-Spannkopf) + DOCKLOCK Nullpunkt + InoFlex VF (für unrunde/dünnwandige Frästeile)",
+      "technicalComparison": "Lang Makro-Grip ist führend beim Spannen unbearbeiteter, gesägter Rechteck-Rohlinge mit nur 3 mm Spanntiefe durch Vorprägen (Formschluss). Sobald jedoch runde, vorgefertigte, 4-Kant-/6-Kant-Stangenabschnitte oder Drehteile auf der 5-Achs-Maschine nachbearbeitet werden (ohne Prägeabdruck an Fertigflächen!), bietet HAINBUCH MANOK plus / HYDROK enorme Vorteile: null Beschädigung fertiger Außenflächen, extrem schlanke Störkontur, direkte Mitnutzung der Spannköpfe von der Drehmaschine und sofortige Adaption auf Innenspannung (MANDO adapt).",
+      "retrofitPath": [
+        "1. MANOK plus oder HYDROK über passenden Flansch direkt auf vorhandenen Quick-Point- (52/96 mm Stichmaß) oder DOCKLOCK-Nullpunktplatten einsetzen — perfektes Nebeneinander beider Welten!",
+        "2. Für manuelle Rüstung auf dem 5-Achs-Tisch Drehmomentschlüssel (10001468) nutzen."
+      ],
+      "honestCaveat": "Für rohe, gesägte Aluminium-/Stahl-Quader mit 3 mm Aufmaß und starkem Schruppen bleibt das Vorprägen (Makro-Grip) eine sehr starke Ergänzung; für Rund-, Präzisions- und Nachbearbeitungs-Drehteile ist MANOK/HYDROK klar überlegen."
+    },
+    {
+      "id": "ret-hainbuch-upgrade",
+      "competitor": "HAINBUCH Bestands-Modernisierung (Alt auf Neu)",
+      "competitorSystems": ["Ältere SPANNTOP-Futter ohne Modular/centroteX", "Reine Außenspann-Einrichtung ohne Adaption"],
+      "hainbuchEquivalent": "TOPlus premium / mini (Sechskant), centroteX S4, MANDO adapt T211, Backenmodul BZI/BZA, AC-Linie, TOPlus IQ",
+      "technicalComparison": "Ein Upgrade von klassischem SPANNTOP (Rundkegel) auf TOPlus (Sechskant-Pyramide) bringt bis zu 25 % höhere Haltekraft, noch höhere Steifigkeit beim Fräsen/Schruppen und bessere Schmutzunempfindlichkeit — bei nahezu identischer Handhabung.",
+      "retrofitPath": [
+        "1. Hinweis Kompatibilität: SPANNTOP nutzt runde SK-Spannköpfe, TOPlus nutzt Sechskant-Spannköpfe (nicht 1:1 untereinander steckbar!). Über Spannkopf-Adapter lassen sich jedoch teils Übergänge lösen oder man nutzt SPANNTOP nova weiter, wenn ein sehr großer Bestand an Rund-SK vorhanden ist.",
+        "2. Wenn vorhandene Rund-SK weiterverwendet werden sollen: Upgrade auf SPANNTOP nova Kombi + MANDO adapt + Backenmodul + centroteX S4 erschließt den kompletten Baukasten ohne Neukauf der Spannköpfe!",
+        "3. Bei Neuinvestition / Neumaschine ohne Altbestand: Direkt auf TOPlus (Sechskant) + centroteX S4 setzen."
+      ],
+      "honestCaveat": "Vor dem Umstieg von SPANNTOP auf TOPlus immer den Wert des vorhandenen Rund-Spannkopf-Bestands gegen die höhere Zerspanungsleistung von TOPlus abwägen."
+    }
+  ],
+  "roiAndDecisionGuide": {
+    "setupTimeFormula": "Jährliche Einsparung (EUR) = (Rüstzeit_alt_Min - Rüstzeit_neu_Min) / 60 × Rüstvorgänge_pro_Woche × 46 Arbeitswochen × Maschinenstundensatz_EUR",
+    "typicalExample": "Beispiel 3-Backenfutter (25 Min. Rüstzeit) → HAINBUCH TOPlus Gr. 65 (2 Min. Rüstzeit) bei 8 Wechseln/Woche und 95 €/h Maschinenstundensatz: (23/60) × 8 × 46 × 95 € ≈ 13.400 € Einsparung pro Jahr → typische Amortisation in 4–6 Monaten.",
+    "quickDecisionRules": [
+      "Ø 3–100 mm Stange/Futterteil + häufiger Wechsel + hohe Drehzahl → TOPlus (Neubeschaffung) oder SPANNTOP nova (wenn Rund-SK-Bestand vorhanden).",
+      "Ø > 100–160 mm oder dünnwandige/unrunde/kubische Teile → InoFlex 4-Backen-Ausgleichsfutter.",
+      "Bohrungsspannung mit realer Vorbohrungstoleranz (IT7–IT12) & hoher Zerspanleistung → MANDO T211/G211 oder MAXXOS (≤ 0,005 mm).",
+      "Gemischte Fertigung (Stange + große Flansche + Innenspannung) auf 1 Maschine → centroteX S4 + TOPlus + MANDO adapt + Backenfutter.",
+      "5-Achs-Nachbearbeitung von Drehteilen / runden/kubischen Teilen → MANOK plus (mechanisch) oder HYDROK (hydraulisch) auf DOCKLOCK."
+    ]
+  }
+}

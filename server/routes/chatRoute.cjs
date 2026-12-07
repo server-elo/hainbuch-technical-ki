@@ -16,6 +16,9 @@ const {
   buildKbContextHybrid,
   buildPdfRagContext,
   buildMetallRagContext,
+  buildMachinesRagContext,
+  buildMaintenanceRagContext,
+  buildCompetitorRagContext,
   retrieveShop,
   getHeroForProduct,
 } = require("../services/catalogService.cjs");
@@ -354,8 +357,11 @@ async function handleChat(req, res) {
     const kbContext = route.topKb > 0 ? buildKbContextHybrid(combinedQuery, queryVec, route.topKb) : "";
     const pdfContext = route.intent !== "clarify" ? buildPdfRagContext(combinedQuery, 3, queryVec) : "";
     const metallContext = route.intent !== "clarify" ? buildMetallRagContext(combinedQuery, 2, queryVec) : "";
+    const machinesContext = route.intent !== "clarify" ? buildMachinesRagContext(combinedQuery, 2, queryVec) : "";
+    const maintenanceContext = route.intent !== "clarify" ? buildMaintenanceRagContext(combinedQuery, 2, queryVec) : "";
+    const competitorContext = route.intent !== "clarify" ? buildCompetitorRagContext(combinedQuery, 2, queryVec) : "";
     const catalogHits = route.topCatalog > 0 ? retrieveCatalogHybrid(combinedQuery, queryVec, route.topCatalog) : [];
-    const shopHits = route.topShop > 0 ? retrieveShop(combinedQuery, route.topShop) : [];
+    const shopHits = route.topShop > 0 ? retrieveShop(combinedQuery, route.topShop, queryVec) : [];
 
     let shopContext = "";
     if (shopHits.length) {
@@ -384,11 +390,19 @@ async function handleChat(req, res) {
       : { block: "", candidates: catalogHits.slice(0, 3), primaryDia: null, mode: "millturn", thinWall: null, centrifugal: null, roi: null, engineeringChecks: [] };
 
     if (catalogHits.length || shopHits.length) {
+      const extras = [
+        pdfContext ? "PDFs" : "",
+        machinesContext ? "CNC-Maschinen" : "",
+        maintenanceContext ? "Wartung/DIN1550" : "",
+        competitorContext ? "Vergleich" : "",
+        metallContext ? "DIN/ISO" : "",
+      ].filter(Boolean);
+      const extraTag = extras.length ? ` + ${extras.join(" · ")}` : "";
       emit(res, {
         type: "info",
         label: isDe
-          ? `${hybridActive ? "Hybrid-RAG" : "BM25"}: ${catalogHits.length} Katalog- & ${shopHits.length} Shop-Treffer${pdfContext ? " + PDFs" : ""}${metallContext ? " + DIN/ISO" : ""} abgeglichen`
-          : `${hybridActive ? "Hybrid RAG" : "BM25"}: matched ${catalogHits.length} catalog & ${shopHits.length} shop items${pdfContext ? " + PDFs" : ""}${metallContext ? " + DIN/ISO" : ""}`,
+          ? `${hybridActive ? "Hybrid-RAG" : "BM25"}: ${catalogHits.length} Katalog- & ${shopHits.length} Shop-Treffer${extraTag} abgeglichen`
+          : `${hybridActive ? "Hybrid RAG" : "BM25"}: matched ${catalogHits.length} catalog & ${shopHits.length} shop items${extraTag}`,
       });
     }
     if (anchor.thinWall && anchor.thinWall.level !== "normal") {
@@ -448,6 +462,9 @@ async function handleChat(req, res) {
       catalogContext,
       shopContext,
       pdfContext,
+      machinesContext,
+      maintenanceContext,
+      competitorContext,
       metallContext,
       kbContext,
       goldContext,

@@ -31,6 +31,9 @@ const CATALOG_JSON = process.env.CATALOG_JSON || path.join(ROOT_DIR, "catalog", 
 const MAP_JSON = process.env.MAP_JSON || path.join(ROOT_DIR, "catalog", "map.json");
 const PDFS_FULL_JSON = process.env.PDFS_FULL_JSON || path.join(ROOT_DIR, "catalog", "pdfs_full.json");
 const METALL_TABELLEN_JSON = process.env.METALL_TABELLEN_JSON || path.join(ROOT_DIR, "catalog", "metall_tabellen.json");
+const CNC_MASCHINEN_JSON = process.env.CNC_MASCHINEN_JSON || path.join(ROOT_DIR, "catalog", "cnc_maschinen_spindeln.json");
+const WARTUNG_DIAGNOSE_JSON = process.env.WARTUNG_DIAGNOSE_JSON || path.join(ROOT_DIR, "catalog", "wartung_diagnose.json");
+const WETTBEWERB_JSON = process.env.WETTBEWERB_JSON || path.join(ROOT_DIR, "catalog", "wettbewerb_umruestung.json");
 const HERO_DIR = path.join(ROOT_DIR, "catalog");
 const DIST_DIR = path.join(ROOT_DIR, "dist");
 
@@ -70,6 +73,9 @@ module.exports = {
   MAP_JSON,
   PDFS_FULL_JSON,
   METALL_TABELLEN_JSON,
+  CNC_MASCHINEN_JSON,
+  WARTUNG_DIAGNOSE_JSON,
+  WETTBEWERB_JSON,
   HERO_DIR,
   DIST_DIR,
   GEMINI_API_KEY,
