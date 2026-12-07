@@ -21,6 +21,9 @@ const {
   buildKbContextHybrid,
   buildPdfRagContext,
   buildMetallRagContext,
+  buildMachinesRagContext,
+  buildMaintenanceRagContext,
+  buildCompetitorRagContext,
   retrieveShop,
   getCounts,
 } = require("./catalogService.cjs");
@@ -256,10 +259,13 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
 
     const queryVec = await embedQuery(desc.slice(0, 400), 650).catch(() => null);
     const catalogHits = retrieveCatalogHybrid(fullQuery, queryVec, 5);
-    const shopHits = retrieveShop(fullQuery, 5);
+    const shopHits = retrieveShop(fullQuery, 5, queryVec);
     const kbText = buildKbContextHybrid(fullQuery, queryVec, 3);
     const pdfText = buildPdfRagContext(fullQuery, 2, queryVec);
     const metallText = buildMetallRagContext(fullQuery, 2, queryVec);
+    const machinesText = buildMachinesRagContext(fullQuery, 2, queryVec);
+    const maintenanceText = buildMaintenanceRagContext(fullQuery, 2, queryVec);
+    const competitorText = buildCompetitorRagContext(fullQuery, 2, queryVec);
     const fitsText = precomputeFits(desc);
 
     const machineObj = machineText
@@ -284,14 +290,13 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
     if (shopHits.length) {
       sections.push(`VERIFIZIERTE SHOP-ARTIKEL:\n${formatShopSummary(shopHits).join("\n")}`);
     }
-    if (pdfText) {
-      sections.push(pdfText.trim().slice(0, 1200));
-    }
-    if (metallText) {
-      sections.push(metallText.trim().slice(0, 900));
-    }
+    if (pdfText) sections.push(pdfText.trim().slice(0, 1100));
+    if (machinesText) sections.push(machinesText.trim().slice(0, 700));
+    if (maintenanceText) sections.push(maintenanceText.trim().slice(0, 700));
+    if (competitorText) sections.push(competitorText.trim().slice(0, 600));
+    if (metallText) sections.push(metallText.trim().slice(0, 700));
     if (kbText) {
-      sections.push(`HAINBUCH-WISSENSBASIS (Auszug):\n${kbText.trim().slice(0, 1100)}`);
+      sections.push(`HAINBUCH-WISSENSBASIS (Auszug):\n${kbText.trim().slice(0, 900)}`);
     }
 
     if (!sections.length) {
@@ -310,8 +315,8 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
 
     return {
       toolResult:
-        `QUELLE: Interne HAINBUCH-Datenbank (${counts.kb} KB, ${counts.catalog} Katalog, ${counts.pdfs} PDFs, ${counts.metallTables} DIN/ISO-Tabellen, ${counts.shop} Shop) & deterministische Engineering-Engine. Verwende AUSSCHLIESSLICH diese Daten:\n\n` +
-        sections.join("\n\n").slice(0, 5600),
+        `QUELLE: Interne HAINBUCH-Datenbank (${counts.kb} KB, ${counts.catalog} Katalog, ${counts.pdfs} PDFs/${counts.pdfPages} S., ${counts.cncMachines} CNC-Maschinen, ${counts.maintenanceDocs} Wartung, ${counts.competitorDocs} Wettbewerb, ${counts.metallTables} DIN/ISO, ${counts.shop} Shop) & deterministische Engineering-Engine. Verwende AUSSCHLIESSLICH diese Daten:\n\n` +
+        sections.join("\n\n").slice(0, 6200),
       uiSummary: {
         label: `Engineering-Abgleich: ${catalogHits.length} Katalog · ${shopHits.length} Shop`,
         sources: uniqueSources,
@@ -331,21 +336,24 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
 
   const queryVec = await embedQuery(query, 650).catch(() => null);
   const catalogHits = retrieveCatalogHybrid(query, queryVec, 5);
-  const shopHits = retrieveShop(query, 5);
+  const shopHits = retrieveShop(query, 5, queryVec);
   const kbText = buildKbContextHybrid(query, queryVec, 4);
   const pdfText = buildPdfRagContext(query, 2, queryVec);
   const metallText = buildMetallRagContext(query, 2, queryVec);
+  const machinesText = buildMachinesRagContext(query, 2, queryVec);
+  const maintenanceText = buildMaintenanceRagContext(query, 2, queryVec);
+  const competitorText = buildCompetitorRagContext(query, 2, queryVec);
 
   const queryTokens = query
     .toLowerCase()
     .replace(/[^a-z0-9äöüß]+/g, " ")
     .split(/\s+/)
     .filter((t) => t.length >= 3);
-  const combinedHaystack = `${catalogHits.map((c) => c.name).join(" ")} ${shopHits.map((s) => s.title).join(" ")} ${kbText} ${pdfText} ${metallText}`.toLowerCase();
+  const combinedHaystack = `${catalogHits.map((c) => c.name).join(" ")} ${shopHits.map((s) => s.title).join(" ")} ${kbText} ${pdfText} ${machinesText} ${maintenanceText} ${competitorText} ${metallText}`.toLowerCase();
   const hasTokenOverlap =
     queryTokens.length === 0 || queryTokens.some((t) => combinedHaystack.includes(t));
 
-  if (!hasTokenOverlap || (!catalogHits.length && !shopHits.length && !kbText && !pdfText && !metallText)) {
+  if (!hasTokenOverlap || (!catalogHits.length && !shopHits.length && !kbText && !pdfText && !machinesText && !maintenanceText && !competitorText && !metallText)) {
     return {
       toolResult:
         "NOT_FOUND_IN_DATABASE: Zu diesem Suchbegriff wurden keine verifizierten Einträge in den hinterlegten HAINBUCH-Dateien gefunden. Sage dem Kunden professionell, dass diese Daten aktuell nicht in der Datenbank hinterlegt sind, und erfinde KEINE Spezifikationen oder Materialnummern.",
@@ -360,20 +368,19 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
   if (shopHits.length) {
     parts.push(`HAINBUCH-SHOP (VERIFIZIERTE MAT.-NR.):\n${formatShopSummary(shopHits).join("\n")}`);
   }
-  if (pdfText) {
-    parts.push(pdfText.trim().slice(0, 1200));
-  }
-  if (metallText) {
-    parts.push(metallText.trim().slice(0, 900));
-  }
+  if (pdfText) parts.push(pdfText.trim().slice(0, 1100));
+  if (machinesText) parts.push(machinesText.trim().slice(0, 700));
+  if (maintenanceText) parts.push(maintenanceText.trim().slice(0, 700));
+  if (competitorText) parts.push(competitorText.trim().slice(0, 600));
+  if (metallText) parts.push(metallText.trim().slice(0, 700));
   if (kbText) {
-    parts.push(`HAINBUCH-WISSENSBASIS:\n${kbText.trim().slice(0, 1400)}`);
+    parts.push(`HAINBUCH-WISSENSBASIS:\n${kbText.trim().slice(0, 1100)}`);
   }
 
   return {
     toolResult:
-      `QUELLE: Interne HAINBUCH-Datenbank (${counts.kb} KB, ${counts.catalog} Katalog, ${counts.pdfs} PDFs, ${counts.metallTables} DIN/ISO-Tabellen, ${counts.shop} Shop). Nutze AUSSCHLIESSLICH diese geprüften Daten:\n\n` +
-      parts.join("\n\n").slice(0, 5200),
+      `QUELLE: Interne HAINBUCH-Datenbank (${counts.kb} KB, ${counts.catalog} Katalog, ${counts.pdfs} PDFs/${counts.pdfPages} S., ${counts.cncMachines} CNC-Maschinen, ${counts.maintenanceDocs} Wartung, ${counts.competitorDocs} Wettbewerb, ${counts.metallTables} DIN/ISO, ${counts.shop} Shop). Nutze AUSSCHLIESSLICH diese geprüften Daten:\n\n` +
+      parts.join("\n\n").slice(0, 5800),
     uiSummary: {
       label: `Datenbank geprüft: ${catalogHits.length} Katalog · ${shopHits.length} Shop`,
       sources: catalogHits.slice(0, 3).map((c) => c.name),

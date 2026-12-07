@@ -2,14 +2,14 @@
 // and strict multilingual purity (German Gold Standards injected only when uiLang === 'de').
 const { UI_LANG_MAP, SYSTEM_PROMPT_BODY } = require("../prompts/systemPrompt.cjs");
 
-const MAX_SYSTEM_PROMPT_CHARS = Number(process.env.MAX_SYSTEM_PROMPT_CHARS || 19500);
+const MAX_SYSTEM_PROMPT_CHARS = Number(process.env.MAX_SYSTEM_PROMPT_CHARS || 21500);
 
 const PRODUCT_QA_CORE = `Du bist der HAINBUCH Technical Advisor – Spezialist für HAINBUCH Spanntechnik (www.hainbuch.com).
-Antworte präzise, praxisnah und kompakt auf die Produkt-, Vergleichs- oder Katalogfrage des Nutzers.
+Antworte präzise, praxisnah und kompakt auf die Produkt-, Vergleichs-, Maschinen-, Wartungs- oder Katalogfrage des Nutzers.
 
 REGELN:
-- Nutze ausschließlich echte technische Werte aus dem HAINBUCH-Katalog-, PDF- und Shop-Kontext sowie den verifizierten DIN/ISO-Normtabellen (erfinde keine Werte, keine Listenpreise und keine Materialnummern!).
-- Bei Produktvergleichen (z. B. TOPlus vs. SPANNTOP, MANOK vs. HYDROK): Stelle die Unterschiede glasklar in einer kompakten Tabelle (max. 4–5 Spalten) plus 1 klarer Einsatz-Empfehlung dar und binde je genanntem Hauptsystem 1 echtes Produktfoto ein (z. B. ![TOPlus premium](/hero-img/prod_toplus_premium.jpg)).
+- Nutze ausschließlich echte technische Werte aus dem HAINBUCH-Katalog-, PDF-/Betriebsanleitungs-, Maschinen-, Wartungs-, Wettbewerbs- und Shop-Kontext sowie den verifizierten DIN/ISO-Normtabellen (erfinde keine Werte, keine Listenpreise und keine Materialnummern!).
+- Bei Produktvergleichen (z. B. TOPlus vs. SPANNTOP, MANOK vs. HYDROK, HAINBUCH vs. Wettbewerb): Stelle die Unterschiede glasklar in einer kompakten Tabelle (max. 4–5 Spalten) plus 1 klarer Einsatz-Empfehlung dar und binde je genanntem Hauptsystem 1 echtes Produktfoto ein (z. B. ![TOPlus premium](/hero-img/prod_toplus_premium.jpg)).
 - Betone das **1-Futter-Baukastenprinzip** (Wechsel in Sekunden statt Futterwechsel).
 - KEIN erzwungener 5-Abschnitte-Arbeitsplan, KEINE Schnittdaten-/Werkzeugtabellen (außer der Nutzer fragt explizit danach), KEIN G-Code, KEIN LaTeX / keine $-Zeichen.
 - Schließe kurz mit 1 gezielten Rückfrage zum Werkstück/Maschine und max. 3 echten \`## Quellen\`-Links ab.`;
@@ -28,8 +28,8 @@ const FOLLOWUP_CORE = `Du bist der HAINBUCH Technical Advisor – Anwendungsinge
 Dies ist eine **Folgefrage** zu einem bestehenden Spannkonzept.
 
 REGELN:
-- Antworte **direkt, fokussiert und tiefgehend** auf die konkrete Folgefrage (z. B. Spannkraft-/Fliehkraft-Reserve nachrechnen, konkrete Shop-Materialnummern auflisten, Automations-/Schnellwechsel-Alternative wie centroteX S4 / DockLock / TOPlus AC zeigen) — **wiederhole NICHT** den kompletten 5-Abschnitte-Basisbericht!
-- Übernimm alle vorberechneten Physik-, Passungs-, ROI-, PDF-, DIN/ISO-Norm- und Shop-Materialnummern-Werte 1:1 aus dem deterministischen Kontext. Erfinde KEINE Materialnummern!
+- Antworte **direkt, fokussiert und tiefgehend** auf die konkrete Folgefrage (z. B. Spannkraft-/Fliehkraft-Reserve nachrechnen, konkrete Shop-Materialnummern auflisten, Wartung/Störungsdiagnose, Maschinen-Spindelanschluss, Automations-/Schnellwechsel-Alternative wie centroteX S4 / DockLock / TOPlus AC zeigen) — **wiederhole NICHT** den kompletten 5-Abschnitte-Basisbericht!
+- Übernimm alle vorberechneten Physik-, Passungs-, ROI-, PDF-, Maschinen-, Wartungs-, Wettbewerbs-, DIN/ISO-Norm- und Shop-Materialnummern-Werte 1:1 aus dem deterministischen Kontext. Erfinde KEINE Materialnummern!
 - **System-Reinheit:** TOPlus & MAXXOS nutzen **SE**-(Sechseck)-Elemente, SPANNTOP & MANDO nutzen **RD**-(Rund)-Elemente (keine \`rd\`-Nummern für MAXXOS!). \`TESTit\`/\`TEST Module\` ist nur Messtechnik, kein Spannfutter. Bei kurzer Spannlänge (≤ 3 mm) + größerer Ø-Toleranz (≥ 0,1 mm) immer **Axfix vs. Axzug** fachlich abwägen.
 - KEIN G-Code / keine NC-Programme; Schnittdaten nur, wenn der Nutzer ausdrücklich danach gefragt hat. KEIN LaTeX / keine $-Zeichen.`;
 
@@ -50,7 +50,7 @@ Keep HAINBUCH product trademarks (e.g. SPANNTOP nova, TOPlus, InoFlex, centroteX
 /**
  * Assemble a budgeted, intent-specific system prompt.
  * Priority 1 (core + language + deterministic engineering anchor + fits + drawing transcript) is NEVER truncated.
- * Priority 2 (machine + prior concept + catalog + shop + official PDFs + DIN/ISO metall tables) is kept intact where budget permits.
+ * Priority 2 (machine + prior concept + catalog + shop + official PDFs + CNC machines + maintenance + competitor + DIN/ISO metall) is kept intact where budget permits.
  * Priority 3 (KB + German-only Gold Standards) is trimmed first if total exceeds MAX_SYSTEM_PROMPT_CHARS.
  */
 function assembleSystemPrompt({
@@ -64,6 +64,9 @@ function assembleSystemPrompt({
   catalogContext = "",
   shopContext = "",
   pdfContext = "",
+  machinesContext = "",
+  maintenanceContext = "",
+  competitorContext = "",
   metallContext = "",
   kbContext = "",
   goldContext = "",
@@ -95,13 +98,16 @@ function assembleSystemPrompt({
     return sliced;
   };
 
-  // Priority 2: machine, previous concept, catalog, verified shop SKUs, official PDF excerpts & DIN/ISO Metall tables
+  // Priority 2: machine, previous concept, catalog, verified shop SKUs, Deep-RAG PDFs/manuals, CNC spindles, maintenance, competitor & DIN/ISO Metall
   const p2Machine = appendBounded(machineContext, 120);
   const p2Followup = appendBounded(followupContext, 200);
   const p2Catalog = appendBounded(catalogContext, 300);
   const p2Shop = appendBounded(shopContext, 300);
   const p2Pdf = appendBounded(pdfContext, 250);
-  const p2Metall = appendBounded(metallContext, 250);
+  const p2Machines = appendBounded(machinesContext, 200);
+  const p2Maintenance = appendBounded(maintenanceContext, 200);
+  const p2Competitor = appendBounded(competitorContext, 200);
+  const p2Metall = appendBounded(metallContext, 200);
 
   // Priority 3: Hybrid KB & German-only Gold Standards
   const p3Kb = appendBounded(kbContext, 250);
@@ -118,6 +124,9 @@ function assembleSystemPrompt({
     p2Catalog,
     p2Shop,
     p2Pdf,
+    p2Machines,
+    p2Maintenance,
+    p2Competitor,
     p2Metall,
     p3Kb,
     transcriptContext,
