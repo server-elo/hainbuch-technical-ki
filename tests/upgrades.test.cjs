@@ -257,3 +257,96 @@ describe("Workholding Engine & Origin Mutation Security", () => {
     assert.ok(dossier.roiSummary && dossier.roiSummary.includes("220 €") && !dossier.roiSummary.endsWith(":"), `ROI summary should pick real savings not €/h header: ${dossier.roiSummary}`);
   });
 });
+
+describe("Complete Alle-Daten Integration (96 PDFs, 28 DIN/ISO Metall Tables, 493 ONNX Vectors)", () => {
+  test("all 4 collections are loaded in RAM with real 384d multilingual ONNX vectors", () => {
+    const { getCounts } = require("../server/services/catalogService.cjs");
+    const { getEmbeddingStatus } = require("../server/services/embeddingService.cjs");
+    const counts = getCounts();
+    assert.ok(counts.kb >= 123, `Expected >= 123 KB entries, got ${counts.kb}`);
+    assert.ok(counts.catalog >= 246, `Expected >= 246 catalog datasheets, got ${counts.catalog}`);
+    assert.ok(counts.pdfs >= 96, `Expected >= 96 PDFs, got ${counts.pdfs}`);
+    assert.ok(counts.pdfPages >= 887, `Expected >= 887 PDF pages, got ${counts.pdfPages}`);
+    assert.ok(counts.metallTables >= 28, `Expected >= 28 Metall norm tables, got ${counts.metallTables}`);
+
+    const emb = getEmbeddingStatus();
+    assert.strictEqual(emb.enabled, true);
+    assert.strictEqual(emb.dim, 384);
+    assert.ok(/paraphrase-multilingual-MiniLM-L12-v2/i.test(emb.model), `Expected real multilingual ONNX model, got ${emb.model}`);
+    assert.strictEqual(emb.kbVectors, counts.kb);
+    assert.strictEqual(emb.catalogVectors, counts.catalog);
+    assert.strictEqual(emb.pdfVectors, counts.pdfs);
+    assert.strictEqual(emb.metallVectors, counts.metallTables);
+    assert.ok(emb.totalVectors >= 493, `Expected >= 493 total vectors, got ${emb.totalVectors}`);
+  });
+
+  test("buildPdfRagContext retrieves machine-specific EMAG/INDEX/Lehmann/T812 PDFs with official https hainbuch.com links", () => {
+    const { buildPdfRagContext } = require("../server/services/catalogService.cjs");
+    const emag = buildPdfRagContext("SPANNTOP nova Spannfutter für EMAG VSC 10001846", 3);
+    assert.ok(emag.includes("VERIFIZIERTE HAINBUCH PDF-"), "Expected PDF RAG header");
+    assert.ok(emag.includes("https://www.hainbuch.com/"), "Expected live official hainbuch.com URL");
+    assert.ok(/EMAG|10001846/i.test(emag), `Expected EMAG hit, got: ${emag}`);
+
+    const lehmann = buildPdfRagContext("pL Lehmann Rundtisch TOPlus mini Zugrohradapter 10001281", 3);
+    assert.ok(/Lehmann|10001281/i.test(lehmann), `Expected pL Lehmann hit, got: ${lehmann}`);
+
+    const t812 = buildPdfRagContext("MANDO T812 Radialspannung ohne Axialzug", 3);
+    assert.ok(/T812|MANDO/i.test(t812), `Expected MANDO T812 hit, got: ${t812}`);
+  });
+
+  test("buildMetallRagContext retrieves verified DIN/ISO tables for threads, spindle noses & materials", () => {
+    const { buildMetallRagContext } = require("../server/services/catalogService.cjs");
+    const thread = buildMetallRagContext("Kernlochdurchmesser für Gewinde M12 DIN 13", 2);
+    assert.ok(thread.includes("DIN / ISO METALL-"), "Expected Metall RAG header");
+    assert.ok(/M12|10[.,]2|Gewinde/i.test(thread), `Expected M12 thread table hit, got: ${thread}`);
+
+    const spindle = buildMetallRagContext("Spindelnase Kurzkegel KK6 A2-6 Abmessungen DIN 55026", 2);
+    assert.ok(/KK|A2-6|55026|Spindel/i.test(spindle), `Expected spindle nose table hit, got: ${spindle}`);
+
+    const steel = buildMetallRagContext("Schnittdaten Schnittgeschwindigkeit 42CrMo4 drehen", 2);
+    assert.ok(/42CrMo4|Schnitt/i.test(steel), `Expected 42CrMo4 cutting data hit, got: ${steel}`);
+  });
+
+  test("postVerifier accepts verified PDF Mat.-Nr., blocks hallucinated SKUs, and resolves cross-dir & new hero photos", () => {
+    const { postVerifyResponse, VERIFIED_MATNRS } = require("../server/services/postVerifier.cjs");
+    assert.ok(VERIFIED_MATNRS.size >= 6000, `Expected >= 6000 verified Mat.-Nr. across Shop+Catalog+PDFs, got ${VERIFIED_MATNRS.size}`);
+    for (const realMat of ["10015179", "10001846", "10001281", "10000599"]) {
+      assert.ok(VERIFIED_MATNRS.has(realMat), `Expected official PDF Mat.-Nr. ${realMat} in VERIFIED_MATNRS`);
+    }
+
+    const res = postVerifyResponse(
+      "Für EMAG VSC empfehlen wir SPANNTOP nova (Mat.-Nr. 10001846) und MANDO T812. Halluziniert: 10099999.\n![Spannturm](/hero-img/80034.jpg)\n\n## Quellen\n- https://www.hainbuch.com",
+      { uiLang: "de" }
+    );
+    assert.ok(res.text.includes("10001846"), "Verified PDF Mat.-Nr. must be preserved");
+    assert.ok(!res.text.includes("10099999"), "Hallucinated Mat.-Nr. must be neutralized");
+    assert.strictEqual(res.stats.hallucinatedMatNrsFixed, 1);
+    assert.ok(res.text.includes("![Spannturm](/shop-img/80034.jpg)"), "Cross-directory shop image must auto-resolve cleanly");
+  });
+
+  test("all 14 new product photos exist in both catalog/ and public/hero-img/", () => {
+    const newPhotos = [
+      "hero_produktkatalog.jpg",
+      "prod_ausdrehringe.jpg",
+      "prod_docklock_zubehoer.jpg",
+      "prod_emag_spanntop.jpg",
+      "prod_ersatzteile.jpg",
+      "prod_lehmann_mini.jpg",
+      "prod_mando_t812.jpg",
+      "prod_manok_cfk.jpg",
+      "prod_segmentbuechse_se.jpg",
+      "prod_spannbacken.jpg",
+      "prod_toplus_premium.jpg",
+      "prod_torok_cfk.jpg",
+      "prod_vischer_bolli.jpg",
+      "prod_vorschubzangen.jpg",
+    ];
+    for (const f of newPhotos) {
+      for (const dir of ["catalog", path.join("public", "hero-img")]) {
+        const full = path.join(__dirname, "..", dir, f);
+        assert.ok(fs.existsSync(full), `Missing new photo ${dir}/${f}`);
+        assert.ok(fs.statSync(full).size > 5000, `Photo ${dir}/${f} appears too small/corrupt`);
+      }
+    }
+  });
+});

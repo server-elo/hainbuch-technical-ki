@@ -8,6 +8,8 @@ const {
   SHOP_JSON,
   CATALOG_JSON,
   MAP_JSON,
+  PDFS_FULL_JSON,
+  METALL_TABELLEN_JSON,
 } = require("../config.cjs");
 const {
   searchSemantic,
@@ -129,6 +131,21 @@ const DOMAIN_SYNONYMS = [
   [/exzenter|exzentrisch|nockenwelle|kurbelwelle/i, ["exzenterfutter", "inoflex"]],
   [/magnet|störkontur|stoerkontur|5[\s-]*seiten/i, ["magnetmodul", "manok"]],
   [/mess|spannkraftmess|prüf|pruef/i, ["testit", "toplus iq"]],
+  [/pflegeset|wartung|fettpresse|spezialfett|schmier/i, ["pflege", "wartungsset", "fett"]],
+  [/ausdrehring|selbstausdreh|weich.*spannkopf/i, ["ausdrehring", "spannkopf", "toplus", "spanntop"]],
+  [/spindelflansch|zugrohr|din\s*55026|a2-?5|a2-?6|a2-?8|kurzkegel/i, ["spindelflansch", "zugrohradapter", "centrotex"]],
+  [/vario\s*part|werkstückanschlag|anschlagpaket|endmaß/i, ["vario part", "vario", "anschlag"]],
+  [/maxxos\s*t212|sechskant.*dorn|se.*büchse/i, ["maxxos t212", "maxxos", "segmentspannbüchse"]],
+  [/mando\s*t812|radialspann.*ohne\s*axialzug|abgreif.*dorn/i, ["mando t812", "mando adapt", "segmentspannbüchse"]],
+  [/b[\s-]*tex|schnellwechsel.*backen/i, ["b-tex", "b-top", "backenfutter"]],
+  [/wechselvorrichtung|rs[\s-]*schlüssel|montagehilfe/i, ["wechselvorrichtung", "monteq", "spannkopf"]],
+  [/mehrfachspann|spannturm|spannpyramide|mehrfach[\s-]*spannung/i, ["mehrfachspannplatten", "spannturm", "hydrok", "manok", "docklock"]],
+  [/abstreifer|dichtring|dichtsatz|ersatzteil|verschleißteil|zugbolzen/i, ["abstreifer", "pflege", "wartungsset"]],
+  [/vorschubzange|spannzange/i, ["vorschubzange", "mehrspindler", "spanntop"]],
+  [/emag|vsc\s*\d|vl\s*\d/i, ["emag", "spanntop nova", "maschinenspezifisch"]],
+  [/index\s*(?:g|c|abc|r|ms)\d|traub\s*tn/i, ["index", "traub", "toplus mini", "spanntop"]],
+  [/lehmann|rundtisch|teilachse\s*(?:507|510|520|530|91)/i, ["lehmann", "toplus mini", "spanntop mini"]],
+  [/cfk|carbon|leichtbau/i, ["manok plus cfk", "torok cfk", "sonderlösung"]],
 ];
 
 function expandQueryTerms(query) {
@@ -521,12 +538,16 @@ const CANONICAL_HERO = {
   "b-tex": "prod_btex.png",
   "b-top3": "hero_150.jpg",
   "b-top": "hero_146.jpg",
+  "manok plus cfk": "prod_manok_cfk.jpg",
   "manok plus": "hero_246.jpg",
   "manok": "hero_242.jpg",
+  "hydrok cfk": "hero_254.jpg",
   "hydrok": "hero_254.jpg",
+  "torok cfk": "prod_torok_cfk.jpg",
   "torok": "hero_124.jpg",
   "exzenterfutter": "prod_exzenter.png",
   "microspanndorn": "prod_microspanndorn.png",
+  "mando t812": "prod_mando_t812.jpg",
   "mando t211": "hero_178.jpg",
   "mando t212": "hero_178.jpg",
   "mando g211": "hero_212.jpg",
@@ -535,6 +556,18 @@ const CANONICAL_HERO = {
   "maxxos t212": "prod_maxxos_t212.png",
   "maxxos t211": "hero_216.jpg",
   "maxxos": "prod_maxxos_t212.png",
+  "pl lehmann": "prod_lehmann_mini.jpg",
+  "für pl lehmann": "prod_lehmann_mini.jpg",
+  "lehmann rund": "prod_lehmann_mini.jpg",
+  "lehmann": "prod_lehmann_mini.jpg",
+  "emag spanntop": "prod_emag_spanntop.jpg",
+  "für emag": "prod_emag_spanntop.jpg",
+  "für index": "prod_emag_spanntop.jpg",
+  "für traub": "prod_emag_spanntop.jpg",
+  "maschinenspezifische spannfutter": "prod_emag_spanntop.jpg",
+  "emag": "prod_emag_spanntop.jpg",
+  "index": "prod_emag_spanntop.jpg",
+  "traub": "prod_emag_spanntop.jpg",
   "spanntop nova": "hero_94.jpg",
   "spanntop nova kombi axzug": "hero_94.jpg",
   "spanntop nova kombi axfix": "hero_94.jpg",
@@ -544,10 +577,12 @@ const CANONICAL_HERO = {
   "toplus iq": "prod_toplus_iq.png",
   "toplus ac": "prod_ac_line.png",
   "toplus mini": "hero_28.jpg",
-  "toplus premium": "hero_48.jpg",
+  "toplus premium": "prod_toplus_premium.jpg",
   "toplus kombi": "hero_60.jpg",
   "toplus nova": "hero_60.jpg",
   "toplus": "hero_60.jpg",
+  "docklock zubehör": "prod_docklock_zubehoer.jpg",
+  "nullpunktspannsystem zubehör": "prod_docklock_zubehoer.jpg",
   "docklock": "prod_docklock_ac.png",
   "centrotex s4": "prod_centrotex_s4.png",
   "centrotex ac": "prod_ac_line.png",
@@ -562,24 +597,37 @@ const CANONICAL_HERO = {
   "hs dock": "prod_ms_hs_dock.jpg",
   "magnetmodul": "prod_magnetmodul.png",
   "backenmodul": "prod_backenmodul.png",
+  "spannbacken": "prod_spannbacken.jpg",
+  "aufsatzbacken": "prod_spannbacken.jpg",
   "stirnmitnehmer": "prod_stirnmitnehmer.png",
   "morsekegel": "prod_morsekegel.png",
   "spannkopf-adapter": "prod_spannkopf_adapter.png",
   "spannkopf-wechselvorrichtung": "80179.jpg",
   "wechselvorrichtung": "80179.jpg",
-  "ausdrehring": "prod_spannkopf.png",
+  "ausdrehring": "prod_ausdrehringe.jpg",
   "spannkopf": "prod_spannkopf.png",
+  "spannköpfe": "prod_spannkopf.png",
+  "kopfbohrung": "prod_spannkopf.png",
+  "segmentspannbüchsen se": "prod_segmentbuechse_se.jpg",
+  "segmentspannbüchse se": "prod_segmentbuechse_se.jpg",
   "segmentspannbüchse": "prod_segmentbuechse.png",
+  "vario part": "prod_vario.png",
   "vario": "prod_vario.png",
   "mehrspindler": "prod_mehrspindler.png",
-  "vorschubzange": "prod_mehrspindler.png",
+  "vorschubzange": "prod_vorschubzangen.jpg",
   "spanntürme": "80034.jpg",
   "spannturm": "80034.jpg",
+  "spannpyramide": "80034.jpg",
   "mehrfachspannplatte": "80034.jpg",
   "spindelflansch": "prod_centrotex_s.png",
   "zugrohradapter": "prod_centrotex_s.png",
+  "vischer": "prod_vischer_bolli.jpg",
+  "bolli": "prod_vischer_bolli.jpg",
   "pflege": "prod_pflegeset.png",
-  "abstreifer": "prod_pflegeset.png",
+  "wartungsset": "prod_pflegeset.png",
+  "abstreifer": "prod_ersatzteile.jpg",
+  "dichtring": "prod_ersatzteile.jpg",
+  "ersatzteil": "prod_ersatzteile.jpg",
   "testit": "hero_338.jpg",
   "test module": "hero_338.jpg",
 };
@@ -594,11 +642,364 @@ function getHeroForProduct(name) {
   return HERO[name] || null;
 }
 
+// ── Official HAINBUCH PDF & Hauptkatalog Full-Text Index (RAM + BM25 + 384d ONNX) ──
+let PDF_DOCS = [];
+let PDF_BM25 = { indexed: [], idf: new Map(), avgLen: 1 };
+let PDF_META = { totalPdfs: 0, totalPages: 0, totalMaterialNumbers: 0 };
+try {
+  if (fs.existsSync(PDFS_FULL_JSON)) {
+    const rawPdfs = JSON.parse(fs.readFileSync(PDFS_FULL_JSON, "utf8"));
+    const list = Array.isArray(rawPdfs) ? rawPdfs : (rawPdfs && Array.isArray(rawPdfs.pdfs) ? rawPdfs.pdfs : []);
+    PDF_DOCS = list.map((d) => {
+      const pagesText = (d.pages || []).map((p) => p.text || "").join("\n\n");
+      return {
+        ...d,
+        _pagesText: pagesText,
+        _searchText: `${d.title || ""} ${d.extractedHeading || ""} ${d.filename || ""} ${d.category || ""} ${(d.matnr || []).join(" ")} ${pagesText}`.toLowerCase(),
+        _titleLow: `${d.title || ""} ${d.extractedHeading || ""} ${d.filename || ""}`.toLowerCase(),
+      };
+    });
+    PDF_BM25 = buildBm25Index(PDF_DOCS, (d) => [
+      { text: `${d.title || ""} ${d.extractedHeading || ""}`, weight: 3.5 },
+      { text: `${d.category || ""} ${d.summary || ""}`, weight: 2.0 },
+      { text: (d.matnr || []).join(" "), weight: 4.0 },
+      { text: d._pagesText.slice(0, 12000), weight: 1.0 },
+    ]);
+    PDF_META = {
+      totalPdfs: PDF_DOCS.length,
+      totalPages: rawPdfs.totalPages || PDF_DOCS.reduce((s, d) => s + (d.pageCount || 0), 0),
+      totalMaterialNumbers: rawPdfs.totalMaterialNumbers || PDF_DOCS.reduce((s, d) => s + (d.matnr ? d.matnr.length : 0), 0),
+    };
+    console.log(`PDF-JSON-Index geladen: ${PDF_DOCS.length} PDFs (${PDF_META.totalPages} Seiten, ${PDF_META.totalMaterialNumbers} Mat.-Nr., BM25 aktiv)`);
+  }
+} catch (e) {
+  console.warn("PDF-JSON-Index nicht geladen:", e.message);
+}
+
+function searchPdfDocs({ query = "", category = "all", limit = 100 } = {}) {
+  const q = String(query || "").trim().toLowerCase();
+  const terms = q.split(/\s+/).filter(Boolean);
+  const catFilter = String(category || "all").trim();
+  const safeLimit = Math.min(200, Math.max(1, Number(limit) || 100));
+
+  const categoryCounts = { all: 0 };
+  const matched = [];
+
+  for (const doc of PDF_DOCS) {
+    let score = 1;
+    let matchSnippet = doc.summary || "";
+    if (terms.length > 0) {
+      let allHit = true;
+      score = 0;
+      for (const term of terms) {
+        if (!doc._searchText.includes(term)) {
+          allHit = false;
+          break;
+        }
+        if (doc._titleLow.includes(term)) score += 10;
+        else if ((doc.matnr || []).some((m) => String(m).includes(term))) score += 15;
+        else score += 3;
+      }
+      if (!allHit) continue;
+      for (const p of doc.pages || []) {
+        const idx = (p.text || "").toLowerCase().indexOf(terms[0]);
+        if (idx !== -1) {
+          const start = Math.max(0, idx - 60);
+          const end = Math.min((p.text || "").length, idx + 220);
+          matchSnippet = `S. ${p.page}: ${(start > 0 ? "…" : "")}${(p.text || "").slice(start, end).replace(/\n+/g, " ").trim()}${end < (p.text || "").length ? "…" : ""}`;
+          break;
+        }
+      }
+    }
+
+    categoryCounts.all++;
+    categoryCounts[doc.category] = (categoryCounts[doc.category] || 0) + 1;
+    if (catFilter !== "all" && doc.category !== catFilter) continue;
+
+    matched.push({
+      score,
+      item: {
+        id: doc.id,
+        filename: doc.filename,
+        title: doc.title,
+        extractedHeading: doc.extractedHeading,
+        category: doc.category,
+        sourceUrl: doc.sourceUrl,
+        pdfUrl: doc.sourceUrl || doc.pdfUrl,
+        image: doc.image,
+        sizeBytes: doc.sizeBytes,
+        pageCount: doc.pageCount,
+        matnrCount: (doc.matnr || []).length,
+        matnr: (doc.matnr || []).slice(0, 12),
+        specs: doc.specs || {},
+        summary: matchSnippet,
+      },
+    });
+  }
+
+  matched.sort((a, b) => b.score - a.score || a.item.title.localeCompare(b.item.title, "de", { numeric: true }));
+
+  return {
+    items: matched.slice(0, safeLimit).map((m) => m.item),
+    total: matched.length,
+    totalPdfs: PDF_META.totalPdfs,
+    totalPages: PDF_META.totalPages,
+    totalMaterialNumbers: PDF_META.totalMaterialNumbers,
+    categoryCounts,
+  };
+}
+
+function getPdfDocById(idOrFilename) {
+  const needle = String(idOrFilename || "").trim().toLowerCase();
+  if (!needle) return null;
+  const doc = PDF_DOCS.find(
+    (d) =>
+      d.id.toLowerCase() === needle ||
+      d.filename.toLowerCase() === needle ||
+      d.filename.replace(/\.pdf$/i, "").toLowerCase() === needle
+  );
+  if (!doc) return null;
+  const { _searchText, _titleLow, _pagesText, ...clean } = doc;
+  return clean;
+}
+
+// ── DIN / ISO Metall- & Werkstatt-Normtabellen (RAM + BM25 + 384d ONNX) ──
+let METALL_TABELLEN = { title: "", version: "1.0.0", sections: [] };
+let METALL_BM25 = { indexed: [], idf: new Map(), avgLen: 1 };
+let METALL_META = { totalTables: 0, totalRows: 0 };
+try {
+  if (fs.existsSync(METALL_TABELLEN_JSON)) {
+    const rawMetall = JSON.parse(fs.readFileSync(METALL_TABELLEN_JSON, "utf8"));
+    if (rawMetall && Array.isArray(rawMetall.sections)) {
+      METALL_TABELLEN = rawMetall;
+      METALL_BM25 = buildBm25Index(rawMetall.sections, (sec) => [
+        { text: `${sec.title || ""} ${sec.norm || ""}`, weight: 3.0 },
+        { text: `${sec.category || ""} ${sec.summary || ""}`, weight: 1.6 },
+        { text: (sec.rows || []).map((r) => Object.values(r).join(" ")).join(" "), weight: 1.0 },
+      ]);
+      const totalRows = rawMetall.sections.reduce((s, sec) => s + (Array.isArray(sec.rows) ? sec.rows.length : 0), 0);
+      METALL_META = { totalTables: rawMetall.sections.length, totalRows };
+      console.log(`Metall-Normtabellen geladen: ${rawMetall.sections.length} Tabellen (${totalRows} Einträge, BM25 aktiv)`);
+    }
+  }
+} catch (e) {
+  console.warn("Metall-Normtabellen nicht geladen:", e.message);
+}
+
+function searchMetallTabellen({ query = "", category = "all" } = {}) {
+  const q = String(query || "").trim().toLowerCase();
+  const terms = q.split(/\s+/).filter(Boolean);
+  const catFilter = String(category || "all").trim();
+
+  const categoryCounts = { all: 0 };
+  const matchedSections = [];
+
+  for (const sec of METALL_TABELLEN.sections || []) {
+    const headerBlob = `${sec.title || ""} ${sec.category || ""} ${sec.norm || ""} ${sec.summary || ""}`.toLowerCase();
+    const allRows = Array.isArray(sec.rows) ? sec.rows : [];
+    let filteredRows = allRows;
+
+    if (terms.length > 0) {
+      const headerMatchesAll = terms.every((t) => headerBlob.includes(t));
+      const rowMatches = allRows.filter((row) => {
+        const rowBlob = `${headerBlob} ${Object.values(row).join(" ").toLowerCase()}`;
+        return terms.every((t) => rowBlob.includes(t));
+      });
+      if (rowMatches.length > 0) {
+        filteredRows = rowMatches;
+      } else if (!headerMatchesAll) {
+        continue;
+      }
+    }
+
+    categoryCounts.all++;
+    categoryCounts[sec.category] = (categoryCounts[sec.category] || 0) + 1;
+    if (catFilter !== "all" && sec.category !== catFilter) continue;
+
+    matchedSections.push({
+      ...sec,
+      totalRows: allRows.length,
+      rows: filteredRows,
+    });
+  }
+
+  return {
+    title: METALL_TABELLEN.title,
+    description: METALL_TABELLEN.description,
+    version: METALL_TABELLEN.version,
+    totalSections: (METALL_TABELLEN.sections || []).length,
+    totalRows: METALL_META.totalRows,
+    categoryCounts,
+    sections: matchedSections,
+  };
+}
+
+/**
+ * Hybrid BM25 + 384d Multilingual ONNX + Exact Mat.-Nr. retrieval across all 96 HAINBUCH PDFs (887 pages).
+ * Citations link directly to the verified official https://www.hainbuch.com/... sourceUrl.
+ */
+function buildPdfRagContext(question, top = 3, queryVec = null) {
+  if (!PDF_DOCS.length) return "";
+  const q = String(question || "").trim();
+  if (!q) return "";
+  const qLow = q.toLowerCase();
+  const matHits = q.match(/\b[1-6]0\d{6}\b/g) || [];
+  const rawTokens = tokenize(q).filter((t) => t.length >= 3);
+  const specialCodes = (qLow.match(/\b(?:kk\d{1,2}|ap\d{3}|a2-\d{1,2}|d01|t211|t212|t812|g211|iq|ac|cfk|emag|index|traub|lehmann|gildemeister|schütte|schuette|tornos|wickman|docklock|monteq|testit|microdorn|hydrok|manok|torok|inoflex|centrotex|mandotex|centrex|b-top3?|b-tex|hainbox|vario|vischer|bolli|marbach|miete|patente|mehrspindler|pflegeset|hauptkatalog|hsw|spindelanschluss|spannkopf|segmentspannbüchse)\b/g) || []);
+  const terms = Array.from(new Set([...matHits, ...specialCodes, ...rawTokens])).slice(0, 10);
+
+  const bm25Map = new Map();
+  if (terms.length) {
+    const bm25Hits = scoreBm25(PDF_BM25, terms).slice(0, 15);
+    const maxBm = bm25Hits[0]?.score || 1;
+    for (const h of bm25Hits) {
+      bm25Map.set(h.idx, (h.score / maxBm) * 14);
+    }
+  }
+
+  const vecScores = new Map();
+  if (queryVec) {
+    for (const h of searchSemantic("pdfs", queryVec, 10, 0.24)) {
+      vecScores.set(h.idx, h.score);
+    }
+  }
+  if (!terms.length && !vecScores.size) return "";
+
+  const scored = [];
+  for (let docIdx = 0; docIdx < PDF_DOCS.length; docIdx++) {
+    const doc = PDF_DOCS[docIdx];
+    let score = bm25Map.get(docIdx) || 0;
+    let bestPage = null;
+    let bestPageHits = 0;
+
+    for (const m of matHits) {
+      if ((doc.matnr || []).includes(m)) score += 35;
+    }
+    for (const t of terms) {
+      if (doc._titleLow.includes(t)) score += 6;
+      else if (doc._searchText.includes(t)) score += 2;
+    }
+    const sem = vecScores.get(docIdx) || 0;
+    if (sem > 0) score += sem * 16;
+    if (score < 6) continue;
+
+    for (const p of doc.pages || []) {
+      const pLow = (p.text || "").toLowerCase();
+      let hits = 0;
+      for (const t of terms) {
+        if (pLow.includes(t)) hits += matHits.includes(t) ? 5 : 1;
+      }
+      if (hits > bestPageHits) {
+        bestPageHits = hits;
+        bestPage = p;
+      }
+    }
+    if (!bestPage && sem >= 0.28 && doc.pages && doc.pages.length > 0) {
+      bestPage = doc.pages[0];
+    }
+    if (bestPage) {
+      const pText = String(bestPage.text || "");
+      const anchorTerm = matHits.find((m) => pText.includes(m)) || terms.find((t) => pText.toLowerCase().includes(t));
+      const idx = anchorTerm ? pText.toLowerCase().indexOf(anchorTerm.toLowerCase()) : 0;
+      const start = Math.max(0, idx - 80);
+      const snippet = pText.slice(start, start + 340).replace(/\s+/g, " ").trim();
+      const docUrl = doc.sourceUrl || doc.pdfUrl || "https://www.hainbuch.com/service/downloads/";
+      scored.push({
+        score: score + bestPageHits * 2,
+        line: `- [PDF: ${doc.title}, S. ${bestPage.page}](${docUrl}): ${start > 0 ? "…" : ""}${snippet}`,
+      });
+    }
+  }
+  scored.sort((a, b) => b.score - a.score);
+  const picked = scored.slice(0, top);
+  if (!picked.length) return "";
+  return `\n\nVERIFIZIERTE HAINBUCH PDF- & HAUPTKATALOG-AUSZÜGE (aus ${PDF_META.totalPdfs} offiziellen HAINBUCH-Dokumenten / ${PDF_META.totalPages} Seiten / ${PDF_META.totalMaterialNumbers} Mat.-Nr.):\n${picked.map((x) => x.line).join("\n")}`;
+}
+
+/**
+ * Hybrid BM25 + 384d Multilingual ONNX + DIN/ISO term retrieval across 28 structured Metal & CNC norm tables.
+ */
+function buildMetallRagContext(question, top = 2, queryVec = null) {
+  const sections = METALL_TABELLEN.sections || [];
+  if (!sections.length) return "";
+  const qLow = String(question || "").toLowerCase().trim();
+  if (!qLow) return "";
+
+  const techTerms = Array.from(
+    new Set([
+      ...(qLow.match(/\b(?:m\d{1,3}(?:\s*x\s*\d(?:[.,]\d{1,2})?)?|g\s*\d\/\d"?|\d\/\d"-\d{2}\s*(?:npt|unc|unf)|din\s*\d{2,5}|iso\s*\d{3,5}|kk\d{1,2}|a2-\d{1,2}|ap\d{3}|hsk-[ae]\s*\d{2,3}|sk\s*\d{2}|vdi\s*\d{2}|bmt\s*\d{2}|capto\s*c\d|mk\s*[0-6]|42crmo4|16mncr5|100cr6|c45|s235jr|1\.4301|1\.4404|ti6al4v|inconel|almgsi|cuzn|gjl|gjs|\d{2}\s*hrc|ra\s*\d(?:[.,]\d)?|cbn|pkd|vhm|hss|8\.8|10\.9|12\.9)\b/gi) || []),
+      ...tokenize(qLow).filter((t) =>
+        /^(gewinde|kernloch|kernlochdurchmesser|senkung|freistich|sicherungsring|passfeder|spindelnase|kurzkegel|schnittdaten|schnittgeschwindigkeit|kienzle|härte|rockwell|vickers|brinell|rauheit|oberfläche|allgemeintoleranz|passung|formtoleranz|lagetoleranz|rundlauf|rattern|polygon|fliehkraft|drehzahl|vorschub|auskragung|werkstoff|titan|edelstahl|aluminium|messing|grauguss|hartdrehen|stahlsorten|wärmebehandlung|einsatzhärten|vergüten|nitrieren|wälzlager|kugellager|verzahnung|modul|reibzugabe|bohren|reiben|kühlschmierstoff|emulsion|messmittel|messschieber|bügelmessschraube|hydraulik|pneumatik|schneidstoff|beschichtung|morsekegel|kegelverhältnis|anzugsmoment|drehmoment|festigkeitsklasse|schrauben|schraube)$/.test(t)
+      ),
+    ])
+  ).slice(0, 8);
+
+  const vecScores = new Map();
+  if (queryVec) {
+    for (const h of searchSemantic("metall", queryVec, 5, 0.28)) {
+      vecScores.set(h.idx, h.score);
+    }
+  }
+  const hasStrongSem = [...vecScores.values()].some((s) => s >= 0.36);
+  if (!techTerms.length && !hasStrongSem) return "";
+
+  const bm25Map = new Map();
+  if (techTerms.length) {
+    const bm25Hits = scoreBm25(METALL_BM25, techTerms).slice(0, 10);
+    const maxBm = bm25Hits[0]?.score || 1;
+    for (const h of bm25Hits) {
+      bm25Map.set(h.idx, (h.score / maxBm) * 8);
+    }
+  }
+
+  const hits = [];
+  for (let secIdx = 0; secIdx < sections.length; secIdx++) {
+    const sec = sections[secIdx];
+    const headerBlob = `${sec.title} ${sec.norm} ${sec.category} ${sec.summary}`.toLowerCase();
+    const matchedRows = [];
+    let secScore = bm25Map.get(secIdx) || 0;
+
+    for (const t of techTerms) {
+      if (headerBlob.includes(t)) secScore += 4;
+    }
+    const sem = vecScores.get(secIdx) || 0;
+    if (sem > 0) secScore += sem * 14;
+
+    for (const row of sec.rows || []) {
+      const rowBlob = Object.values(row).join(" ").toLowerCase();
+      let rowScore = 0;
+      for (const t of techTerms) {
+        if (rowBlob.includes(t)) rowScore += 5;
+      }
+      if (rowScore > 0) matchedRows.push({ row, rowScore });
+    }
+
+    if (matchedRows.length === 0 && secScore < 5) continue;
+    matchedRows.sort((a, b) => b.rowScore - a.rowScore);
+    const rowsToShow = (matchedRows.length ? matchedRows.slice(0, 4).map((x) => x.row) : sec.rows.slice(0, 3))
+      .map((r) => Object.entries(r).map(([k, v]) => `${k}: ${v}`).join(" | "));
+    hits.push({
+      score: secScore + (matchedRows[0]?.rowScore || 0) + Math.min(matchedRows.length, 3),
+      text: `- ${sec.title} (${sec.norm}):\n  ${rowsToShow.join("\n  ")}`,
+    });
+  }
+
+  hits.sort((a, b) => b.score - a.score);
+  const picked = hits.slice(0, top);
+  if (!picked.length) return "";
+  return `\n\nDIN / ISO METALL- & WERKSTATT-NORMDATEN (verifiziertes Referenz-JSON aus ${METALL_META.totalTables} Normtabellen):\n${picked.map((x) => x.text).join("\n")}`;
+}
+
 function getCounts() {
   return {
     kb: KB.length,
     catalog: CATALOG.length,
     shop: SHOP.length,
+    pdfs: PDF_DOCS.length,
+    pdfPages: PDF_META.totalPages,
+    pdfMatnrs: PDF_META.totalMaterialNumbers,
+    metallTables: METALL_META.totalTables,
+    metallRows: METALL_META.totalRows,
     images: Object.keys(IMAGES).length,
     heroMap: Object.keys(HERO).length,
   };
@@ -610,6 +1011,10 @@ module.exports = {
   CATALOG,
   SHOP,
   HERO,
+  PDF_DOCS,
+  PDF_META,
+  METALL_TABELLEN,
+  METALL_META,
   tokenize,
   buildBm25Index,
   scoreBm25,
@@ -622,6 +1027,11 @@ module.exports = {
   retrieveKbHybrid,
   buildKbContext,
   buildKbContextHybrid,
+  buildPdfRagContext,
+  buildMetallRagContext,
+  searchPdfDocs,
+  getPdfDocById,
+  searchMetallTabellen,
   retrieveShop,
   getHeroForProduct,
   getCounts,

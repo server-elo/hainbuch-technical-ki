@@ -14,6 +14,8 @@ const {
 } = require("../services/llmService.cjs");
 const {
   buildKbContextHybrid,
+  buildPdfRagContext,
+  buildMetallRagContext,
   retrieveShop,
   getHeroForProduct,
 } = require("../services/catalogService.cjs");
@@ -350,6 +352,8 @@ async function handleChat(req, res) {
     const hybridActive = Boolean(queryVec);
 
     const kbContext = route.topKb > 0 ? buildKbContextHybrid(combinedQuery, queryVec, route.topKb) : "";
+    const pdfContext = route.intent !== "clarify" ? buildPdfRagContext(combinedQuery, 3, queryVec) : "";
+    const metallContext = route.intent !== "clarify" ? buildMetallRagContext(combinedQuery, 2, queryVec) : "";
     const catalogHits = route.topCatalog > 0 ? retrieveCatalogHybrid(combinedQuery, queryVec, route.topCatalog) : [];
     const shopHits = route.topShop > 0 ? retrieveShop(combinedQuery, route.topShop) : [];
 
@@ -383,8 +387,8 @@ async function handleChat(req, res) {
       emit(res, {
         type: "info",
         label: isDe
-          ? `${hybridActive ? "Hybrid-RAG" : "BM25"}: ${catalogHits.length} Katalog- & ${shopHits.length} Shop-Treffer abgeglichen`
-          : `${hybridActive ? "Hybrid RAG" : "BM25"}: matched ${catalogHits.length} catalog & ${shopHits.length} shop items`,
+          ? `${hybridActive ? "Hybrid-RAG" : "BM25"}: ${catalogHits.length} Katalog- & ${shopHits.length} Shop-Treffer${pdfContext ? " + PDFs" : ""}${metallContext ? " + DIN/ISO" : ""} abgeglichen`
+          : `${hybridActive ? "Hybrid RAG" : "BM25"}: matched ${catalogHits.length} catalog & ${shopHits.length} shop items${pdfContext ? " + PDFs" : ""}${metallContext ? " + DIN/ISO" : ""}`,
       });
     }
     if (anchor.thinWall && anchor.thinWall.level !== "normal") {
@@ -443,6 +447,8 @@ async function handleChat(req, res) {
       followupContext,
       catalogContext,
       shopContext,
+      pdfContext,
+      metallContext,
       kbContext,
       goldContext,
     });
@@ -474,7 +480,7 @@ async function handleChat(req, res) {
           temperature: 0,
           messages: [
             { role: "system", content: qaSysPrompt },
-            { role: "user", content: `NUTZERFRAGE:\n${questionText}\n\nVORBEBERECHNETE PASSUNGEN:\n${fitsContext || "—"}\n\nKATALOG-KONTEXT:\n${catalogContext || "—"}\n\nSHOP-KONTEXT:\n${shopContext || "—"}\n\nZEICHNUNGS-TRANSKRIPT (verbindlich, wörtlich abgelesen):\n${activeTranscript || "—"}\n\nENTWURF ZU PRÜFEN:\n${finalAnswer}` },
+            { role: "user", content: `NUTZERFRAGE:\n${questionText}\n\nVORBEBERECHNETE PASSUNGEN:\n${fitsContext || "—"}\n\nKATALOG-KONTEXT:\n${catalogContext || "—"}\n\nSHOP-KONTEXT:\n${shopContext || "—"}\n\nPDF- & NORM-KONTEXT:\n${pdfContext || "—"}\n${metallContext || ""}\n\nZEICHNUNGS-TRANSKRIPT (verbindlich, wörtlich abgelesen):\n${activeTranscript || "—"}\n\nENTWURF ZU PRÜFEN:\n${finalAnswer}` },
           ],
         }, llmSignal(), "qa");
         const fixed = qj.choices?.[0]?.message?.content;
@@ -482,8 +488,8 @@ async function handleChat(req, res) {
       } catch {}
     }
 
-    // Stage 5: Fast (< 5 ms) Deterministic Post-Verifier (Mat.-Nr., Disk Images, ISO 286, G-Code)
-    const verified = postVerifyResponse(finalAnswer, { uiLang });
+    // Stage 5: Fast (< 5 ms) Deterministic Post-Verifier (Mat.-Nr., Disk Images, Guaranteed Photos, ISO 286, G-Code)
+    const verified = postVerifyResponse(finalAnswer, { uiLang, catalogHits, shopHits });
     const cleaned = verified.text;
 
     const fitSolutions = route.intent !== "clarify"
@@ -507,8 +513,8 @@ async function handleChat(req, res) {
         id: "matnr",
         label: isDe ? "Mat.-Nr. geprüft" : "Part Nos. verified",
         value: isDe
-          ? `${verified.stats.verifiedMatNrs.length} Shop-Artikel bestätigt`
-          : `${verified.stats.verifiedMatNrs.length} shop SKUs verified`,
+          ? `${verified.stats.verifiedMatNrs.length} HAINBUCH-Artikel bestätigt`
+          : `${verified.stats.verifiedMatNrs.length} HAINBUCH SKUs verified`,
         status: "ok",
       });
     }

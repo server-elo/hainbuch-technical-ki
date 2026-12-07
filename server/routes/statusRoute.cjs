@@ -14,6 +14,7 @@ async function handleStatus(req, res) {
   const url = (req.url || "").split("?")[0];
   const llmOnline = url === "/health" ? true : await checkLlm();
   const counts = getCounts();
+  const embStatus = getEmbeddingStatus();
   const msClientId = (process.env.MICROSOFT_CLIENT_ID !== undefined
     ? process.env.MICROSOFT_CLIENT_ID
     : MICROSOFT_CLIENT_ID).trim();
@@ -27,7 +28,12 @@ async function handleStatus(req, res) {
     mode: "hainbuch-gemini-only",
     kb: counts.kb,
     catalog: counts.catalog,
-    hybridRag: getEmbeddingStatus().enabled,
+    shop: counts.shop,
+    pdfs: counts.pdfs,
+    pdfPages: counts.pdfPages,
+    metallTables: counts.metallTables,
+    vectors: embStatus.totalVectors,
+    hybridRag: embStatus.enabled,
     history: !!(histDb && histDb.ok()),
     authMode: histAuth ? histAuth.mode() : "none",
     requireLogin: process.env.REQUIRE_LOGIN_FOR_CHAT !== "0",

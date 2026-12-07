@@ -3763,40 +3763,72 @@
     "excerpt": "HAINBUCH B-teX 250 centroteX M: 3-Backen-Kraftspannfutter für große Futterteile (Außen- und Innenspannung über Krallen- oder weiche Aufsatzbacken, Spannbereich bis Ø 250 mm, Durchlass Ø 82 mm). Schnellwechsel über CENTREX / centroteX M ohne Ausrichten (Wiederholgenauigkeit ≤ 0,005 mm). Bestellnummern spindel- und backenabhängig im HAINBUCH Online-Shop (shop.hainbuch.com)."
   },
   {
-    "name": "MAXXOS T212 Größe XXS–F (Sechskant-Spanndorn)",
+    "name": "MAXXOS T212 Größe XXS–K (Sechskant-Spanndorn)",
     "page": 901,
     "fields": {
-      "spannbereich_mm": "8 – 100",
-      "baugroessen": "XXS (8–13 mm), XS, A (18–24 mm), B, C, D, E, F (50–100 mm)",
+      "spannbereich_mm": "8 – 200",
+      "baugroessen": "XXS, XS, A, B, C, D, E, F, G, H, K",
       "rundlauf_mm": "≤ 0,010",
-      "bauart": "Sechseckige Pyramide (SE), ohne Zugbolzen (ideal für Sacklöcher & Schwerzerspanung)"
+      "bauart": "Sechseckige Pyramide (SE), ohne Zugbolzen (ideal für Sacklöcher & Schwerzerspanung)",
+      "drehmoment_vorteil": "bis zu +155 % übertragbares Drehmoment & +57 % Biegesteifigkeit vs. runder Spanndorn",
+      "pdf_quelle": "catalog/pdfs/maxxos_t212.pdf"
     },
     "matnr": [],
-    "excerpt": "HAINBUCH MAXXOS T212: Hochsteifer Sechskant-Spanndorn (SE-Pyramide) für Schwerzerspanung, Sacklochbohrungen und kurze Spannlängen ohne störenden Zugbolzen. Spannbereich Ø 8 – 100 mm (Größen XXS bis F), Rundlauf ≤ 0,010 mm, formschlüssige Drehmomentübertragung. Passende Segmentspannbüchsen SE und Größen im HAINBUCH Online-Shop (shop.hainbuch.com)."
+    "excerpt": "Offizielles HAINBUCH Angebotsblatt MAXXOS T212: Sechskant-Spanndorn ohne Zugbolzen für kurze Sacklochbohrungen. Baugrößen XXS, XS, A, B, C, D, E, F, G, H, K (Spannbereich Ø 8–200 mm). Bis zu 155 % mehr übertragbare Drehmomente und bis zu 57 % höhere Biegesteifigkeit im Vergleich zum runden Spanndorn. Spannelement: SB Segmentspannbüchse."
   },
   {
     "name": "Microspanndorn Größe 1–8 (Kleinstbohrungen Ø 5,6–15,59 mm)",
     "page": 902,
     "fields": {
       "spannbereich_mm": "5,6 – 15,59",
-      "baugroessen": "8 Baugrößen (kurze Version Drehen/Fräsen, lange Version Schleifen)",
+      "baugroessen": "Gr. 1 (Ø 5,6–6,29), Gr. 2 (6,3–7,19), Gr. 3 (7,2–8,19), Gr. 4 (8,2–9,29), Gr. 5 (9,3–10,49), Gr. 6 (10,5–11,89), Gr. 7 (11,9–13,59), Gr. 8 (13,6–15,59 mm)",
       "rundlauf_mm": "≤ 0,015",
-      "schnittstelle": "CENTREX-Schnittstelle mit Kraftausgleichsmodul (Spannkraftreduzierung)"
+      "schnittstelle": "CENTREX-Schnittstelle mit Kraftausgleichsmodul (Spannkraftreduzierung)",
+      "spannkraft_kn": "20 – 43 kN radial (je nach Größe & Ausf.)",
+      "drehzahl_max": "6000 1/min",
+      "loesehub_mm": "2,2 mm axial",
+      "pdf_quelle": "catalog/pdfs/microspanndorn.pdf"
     },
-    "matnr": [],
-    "excerpt": "HAINBUCH Microspanndorn: Präzisions-Innenspanndorn für kleinste Bohrungen von Ø 5,6 bis 15,59 mm in 8 Baugrößen (kurz für Drehen/Fräsen, lang für Schleifen). Rundlauf ≤ 0,015 mm, schlanke Störkontur, integrierte Spannkraftreduzierung im Kraftausgleichsmodul und CENTREX-Schnittstelle."
+    "matnr": [
+      "10014772",
+      "10014771",
+      "10014781",
+      "10014782",
+      "10014770",
+      "10014783",
+      "10014784",
+      "10014785",
+      "10014773",
+      "10014774",
+      "10014775",
+      "10014776",
+      "10014777",
+      "10021466",
+      "10021525",
+      "10021530",
+      "10021540",
+      "10021541",
+      "10021542",
+      "10021543",
+      "10021544",
+      "10021545"
+    ],
+    "excerpt": "Offizielles HAINBUCH Microspanndorn PDF: Schlanker Spezialist für Kleinstbohrungen Ø 5,6–15,59 mm (Gr. 1–8), kurze Version fürs Drehen/Fräsen, lange Version fürs Schleifen. Radialspannkraft 20–43 kN, n_max 6.000 1/min, CENTREX Schnittstelle ohne Ausrichten, integrierte Spannkraftreduzierung. Verifizierte Mat.-Nr.: Kraftausgleichsmodul 10021466, Spindelflansche 10014770–10014785, Spannmuttern Gr. 1–8 (10021525–10021545)."
   },
   {
-    "name": "TOPlus IQ Größe 42–100 (Intelligentes Sensor-Spannfutter)",
+    "name": "TOPlus IQ Größe 26–100 (Intelligentes Sensor-Spannfutter)",
     "page": 903,
     "fields": {
       "spannbereich_mm": "4 – 100",
       "messgenauigkeit_mm": "≤ ± 0,010 (Inline-Durchmesserprüfung)",
-      "sensorik": "Spannkraft, Werkstück-Ø, Anlagekontrolle, Temperatur, Condition Monitoring",
-      "bauart": "Sechseck-Kraftspannfutter (SE) mit integrierter Mess-Intelligenz"
+      "sensorik": "Permanente Spannkraft-, Durchmesser-, Werkstückanlage-, Temperatur- & Drehzahlüberwachung",
+      "bauart": "Sechseck-Kraftspannfutter (SE) mit integrierter Mess-Intelligenz",
+      "baugroessen": "TOPlus IQ: 26, 40, 52, 65, 80, 100 (SPANNTOP IQ: 32–100; TOROK IQ: 52, 65)",
+      "messgenauigkeit": "Ø ≤ ± 0,01 mm | Werkstückanlage ≥ 0,01 mm | Temperatur ± 1 °C | Drehzahl ± 1 %",
+      "pdf_quelle": "catalog/pdfs/iq_spannmittel.pdf"
     },
     "matnr": [],
-    "excerpt": "HAINBUCH TOPlus IQ: Intelligentes Sechseck-Kraftspannfutter mit integrierter Sensorik direkt an der Spannstelle. Misst Spannkraft, Werkstückdurchmesser (± 0,01 mm), Plananlage und Temperatur in Echtzeit und überträgt Prozessdaten an die Maschinensteuerung (Industrie 4.0 / mannlose Fertigung)."
+    "excerpt": "Offizielles HAINBUCH IQ-Spannmittel PDF: TOPlus IQ (Gr. 26–100), SPANNTOP IQ (Gr. 32–100) und TOROK IQ (Gr. 52, 65) mit berührungsloser Daten- und Energieübertragung. Misst direkt am Werkstück: Durchmesser (± 0,01 mm), Werkstückanlage (Fremdkörper ≥ 0,01 mm), Temperatur (± 1 °C), Drehzahl (± 1 %) und permanente Spannkraft für 100 % Gutteilkontrolle und Condition Monitoring."
   },
   {
     "name": "MANDO IQ (Intelligenter Sensor-Spanndorn)",
@@ -3804,10 +3836,13 @@
     "fields": {
       "spannbereich_mm": "20 – 100",
       "sensorik": "Spannkraft, Bohrungsdurchmesser, Werkstückanlage, Echtzeit-Überwachung",
-      "bauart": "Sensor-Innenspanndorn für automatisierte Fertigung"
+      "bauart": "Sensor-Innenspanndorn für automatisierte Fertigung",
+      "baugroessen": "MANDO IQ: 0, 1, 2, 3 | MAXXOS IQ: A, B, C, D, E, F",
+      "messgenauigkeit": "Ø ≤ ± 0,01 mm | Werkstückanlage ≥ 0,01 mm | Temperatur ± 1 °C | Drehzahl ± 1 %",
+      "pdf_quelle": "catalog/pdfs/iq_spannmittel.pdf"
     },
     "matnr": [],
-    "excerpt": "HAINBUCH MANDO IQ: Intelligenter Innenspanndorn mit integrierter Sensorik zur kontinuierlichen Überwachung von Spannkraft, Bohrungsdurchmesser und Werkstückanlage direkt während der Bearbeitung."
+    "excerpt": "Offizielles HAINBUCH IQ-Spannmittel PDF: Intelligenter Spanndorn MANDO IQ (Gr. 0–3) & MAXXOS IQ (Gr. A–F) mit integrierter Sensorik im Werkstückanschlag und Dornkörper. Überwacht Innendurchmesser (± 0,01 mm), Werkstückanlage (≥ 0,01 mm), Temperatur (± 1 °C), Drehzahl (± 1 %) und Spannkraft direkt in der CNC-Steuerung."
   },
   {
     "name": "TOPlus AC (Automatisiertes Kraftspannfutter / AC-Linie)",
@@ -3815,7 +3850,9 @@
     "fields": {
       "spannbereich_mm": "4 – 100",
       "wechselart": "Vollautomatischer Roboter-Wechsel von Spannkopf & Werkstückanschlag",
-      "bauart": "AC [automated change] Kraftspannfutter für mannlose Zellen"
+      "bauart": "AC [automated change] Kraftspannfutter für mannlose Zellen",
+      "steuerung": "Programmierbarer Spanndruck (Proportionalventil), rotierend & stationär",
+      "pdf_quelle": "catalog/pdfs/ac_linie_katalog.pdf"
     },
     "matnr": [],
     "excerpt": "HAINBUCH TOPlus AC (AC-Linie): Automatisiertes Sechseck-Kraftspannfutter für den vollautomatischen Roboter-Wechsel von Spannkopf und Werkstückanschlag direkt in der Maschine – ideal für Losgröße 1 bis Großserie im 24/7-Betrieb."
@@ -3824,9 +3861,10 @@
     "name": "centroteX AC (Automatisiertes Spindel-Schnellwechselsystem)",
     "page": 906,
     "fields": {
-      "wiederholgenauigkeit_mm": "≤ 0,003 (ohne Ausrichten)",
+      "wiederholgenauigkeit_mm": "≤ 0,003",
       "wechselzeit": "ca. 2 min (vollautomatisch per Roboter)",
-      "bauart": "Automatisierte Spindel-Schnellwechselschnittstelle (Futter ↔ Dorn ↔ Backen)"
+      "bauart": "Automatisierte Spindel-Schnellwechselschnittstelle (Futter ↔ Dorn ↔ Backen)",
+      "pdf_quelle": "catalog/pdfs/ac_linie_katalog.pdf"
     },
     "matnr": [],
     "excerpt": "HAINBUCH centroteX AC: Vollautomatisches Spindel-Schnellwechselsystem zum robotergestützten Wechsel kompletter vorgerüsteter Spannfutter, Spanndorne oder Backenfutter innerhalb von ca. 2 Minuten bei ≤ 0,003 mm Wiederholgenauigkeit."
@@ -3835,9 +3873,11 @@
     "name": "centroteX S4 (Mechanisches Schnellwechselsystem)",
     "page": 907,
     "fields": {
-      "wiederholgenauigkeit_mm": "≤ 0,002 – 0,003 (ohne Ausrichten)",
-      "wechselzeit": "< 1 min (manuell, werkzeugarm)",
-      "bauart": "Mechanisches Spindel-Schnellwechselsystem (Maschinen- & Spannmitteladapter)"
+      "wiederholgenauigkeit_mm": "≤ 0,003 (ohne Ausrichten)",
+      "wechselzeit": "< 2 Min.",
+      "bauart": "Mechanisches Spindel-Schnellwechselsystem (Maschinen- & Spannmitteladapter)",
+      "passend_fuer": "TOPlus mini, SPANNTOP mini, SPANNTOP nova, MAXXOS T211/T212, MANDO T211/T212, B-Top",
+      "pdf_quelle": "catalog/pdfs/centrotex_s4.pdf"
     },
     "matnr": [],
     "excerpt": "HAINBUCH centroteX S4: Weiterentwickeltes mechanisches Schnellwechselsystem für Spindeln. Ermöglicht den kompletten Wechsel zwischen Spannfutter, Spanndorn und Backenfutter in unter 1 Minute bei ≤ 0,002–0,003 mm Wiederholgenauigkeit ohne Ausrichten."
@@ -3869,10 +3909,24 @@
     "page": 910,
     "fields": {
       "einsatz": "Automatisiertes Greifen, Magazinieren & Wechseln von Spannmitteln",
-      "kompatibilitaet": "centroteX AC, TOPlus AC, DockLock AC, Monteq"
+      "kompatibilitaet": "centroteX AC, TOPlus AC, DockLock AC, Monteq",
+      "komponenten": "Monteq S (10015378), Monteq M (10000647), Monteq Halter S/M (10023959 / 10023732), Rollwagen 750 kg (10023270), Halbe Europalette (10021383), Spannmittelhalterung (10021384), Rüstmobil (10021382)",
+      "pdf_quelle": "catalog/pdfs/handling_line_katalog.pdf"
     },
-    "matnr": [],
-    "excerpt": "HAINBUCH Handling Line: Modulare Greifer-, Magazin- und Wechselkomponenten für den sicheren automatisierten Wechsel von Spannköpfen, Anschlägen und kompletten Spannmitteln per Industrieroboter oder Portallader."
+    "matnr": [
+      "10015378",
+      "10000647",
+      "10023959",
+      "10023732",
+      "10023270",
+      "10021383",
+      "10021384",
+      "10023268",
+      "10023269",
+      "10023678",
+      "10021382"
+    ],
+    "excerpt": "Offizieller HAINBUCH Spannmittel-Logistik / Handling-Line Katalog: Monteq S (Mat.-Nr. 10015378), Monteq M (10000647), Monteq Halter S (10023959) & M (10023732), Rollwagen 750 kg (10023270), Halbe Europalette 600×800×170 mm (10021383), centroteX Spannmittelhalterung (10021384), Aufsatzrahmen Alu/Kunststoff (10023268 / 10023269), Komplettset (10023678) und Rüstmobil (10021382)."
   },
   {
     "name": "Vischer & Bolli Automation (V&B Nullpunkt- & Automationsspannung)",
@@ -3890,10 +3944,52 @@
     "fields": {
       "spindelnasen": "ISO 702-1 / DIN 55026 (A2-4, A2-5, A2-6, A2-8, A2-11), Kurzkegel DIN 55027/55029, Zylindrisch DIN 6353 (Ø 140 / 170 / 220)",
       "zugrohrgewinde": "Zugrohradapter M40 bis M90 (z. B. M52×1,5, M60×2, M68×2, M72×2, M80×2)",
-      "passend_fuer": "SPANNTOP, TOPlus, B-Top, B-teX, InoFlex, MANDO, MAXXOS, centroteX"
+      "passend_fuer": "SPANNTOP, TOPlus, B-Top, B-teX, InoFlex, MANDO, MAXXOS, centroteX",
+      "pdf_quelle": "catalog/pdfs/spindelanschlussdaten.pdf"
     },
-    "matnr": [],
-    "excerpt": "HAINBUCH Spindelflansche & Zugrohradapter: Passgenaue Zwischenflansche für alle gängigen CNC-Spindelköpfe (DIN 55026 / ISO A2-4 bis A2-11, DIN 6353 zylindrisch, DMG MORI, Mazak, Index, Okuma, Emco, Citizen, Nakamura) sowie passende Zugrohradapter zur spielfreien Anbindung an den Spannzylinder. Auswahl nach konkreter Maschine im HAINBUCH-Shop."
+    "matnr": [
+      "10000752",
+      "10000753",
+      "10000754",
+      "10000797",
+      "10000798",
+      "10000799",
+      "10000800",
+      "10000801",
+      "10000755",
+      "10000756",
+      "10000757",
+      "10000758",
+      "10000759",
+      "10000760",
+      "10000761",
+      "10000762",
+      "10000786",
+      "10000802",
+      "10000803",
+      "10000804",
+      "10000805",
+      "10000806",
+      "10000807",
+      "10000764",
+      "10000765",
+      "10000766",
+      "10000767",
+      "10000784",
+      "10000785",
+      "10000782",
+      "10000768",
+      "10000769",
+      "10000770",
+      "10000771",
+      "10000811",
+      "10000812",
+      "10000813",
+      "10000814",
+      "10000834",
+      "10000831"
+    ],
+    "excerpt": "Offizielle HAINBUCH Spindelanschlussdaten (D01): Passgenaue Zwischenflansche und Zugrohradapter für KK4, KK5, KK6, KK8, KK11 (ISO A2-4 bis A2-11 / DIN 55026) und zylindrische Spindelnasen DIN 6353 (Ø 140/170/220). Enthält verifizierte Original-Materialnummern (u. a. 10000752–10000801 für TOPlus mini KK4/KK5/KK6 sowie alle weiteren Baugrößen)."
   },
   {
     "name": "Ausdrehringe für weiche Spannköpfe RD & SE (Gr. 26–160)",
@@ -3909,11 +4005,15 @@
     "name": "Pflege- & Wartungsset / Spezialfett / Fettpresse",
     "page": 914,
     "fields": {
-      "inhalt": "Original HAINBUCH Spezialfett (z. B. OKS), Fettpresse, Reinigungstücher, Wartungsanleitung",
-      "nutzen": "Erhält volle Spannkraft & Rundlaufgenauigkeit, verhindert Reibungsverluste & Passungsrost"
+      "inhalt": "1x Reinigungsspray, 1x Kriechöl, 1x Fettpresse, 1x Mikrofasertuch, 2x Schleifpad, 2x Paar Sicherheitshandschuhe",
+      "nutzen": "Erhält volle Spannkraft & Rundlaufgenauigkeit, verhindert Reibungsverluste & Passungsrost",
+      "artikel_nr": "10015179",
+      "pdf_quelle": "catalog/pdfs/pflege_set.pdf"
     },
-    "matnr": [],
-    "excerpt": "HAINBUCH Pflege- & Wartungsset: Original Schmier- und Wartungszubehör (Spezialfett, Fettpresse, Reinigungsset) für regelmäßige Wartung von SPANNTOP, TOPlus, MANDO, MAXXOS, MANOK und HYDROK. Empfohlen in Kombination mit regelmäßiger TESTit-Spannkraftprüfung."
+    "matnr": [
+      "10015179"
+    ],
+    "excerpt": "Offizielles HAINBUCH Angebotsblatt Pflege-Set (Artikel-Nr. 10015179): Komplettset zur langfristigen Funktionserhaltung und Konservierung aller Spannmittel. Inhalt: 1x Reinigungsspray (Entfetten), 1x Kriechöl, 1x Fettpresse (hohe Spann- und Haltekraft), 1x Mikrofasertuch, 2x Schleifpad (Flugrost), 2x Paar Sicherheitshandschuhe."
   },
   {
     "name": "vario part Werkstück-Anschlagsystem (1-mm-Endmaßraster)",
@@ -3934,7 +4034,20 @@
       "baugroessen": "XXS, XS, A, B, C, D, E, F (Sechskant-Pyramide SE)",
       "ausfuehrung": "Glatt, geriffelt oder SAD zum Selbstabdrehen, schmutzdicht vulkanisiert"
     },
-    "matnr": [],
+    "matnr": [
+      "10008218",
+      "10008219",
+      "10008220",
+      "10008221",
+      "10008222",
+      "10008223",
+      "10008224",
+      "10008225",
+      "10008226",
+      "10008227",
+      "10008228",
+      "10008229"
+    ],
     "excerpt": "HAINBUCH Segmentspannbüchsen SE für MAXXOS T212: Vulkanisierte sechseckige Spannelemente für formschlüssige Drehmomentübertragung und maximale Steifigkeit auf dem MAXXOS T212 Spanndorn (Ø 8–100 mm). Erhältlich glatt, geriffelt oder zum Selbstabdrehen (SAD)."
   },
   {
@@ -3944,7 +4057,74 @@
       "komponenten": "Einzugs-/Spannbolzen, Zentrierbuchsen, Schutzkappen, Wechseladapter, Flanschringe",
       "wiederholgenauigkeit_mm": "≤ 0,003 – 0,005"
     },
-    "matnr": [],
+    "matnr": [
+      "10020635",
+      "10020636",
+      "10020637",
+      "10020638",
+      "10020639",
+      "10020640",
+      "10020641",
+      "10020642",
+      "10020653",
+      "10020654",
+      "10020655",
+      "10020656",
+      "10020657",
+      "10020658",
+      "10020659",
+      "10020660",
+      "10020698",
+      "10020699",
+      "10020700",
+      "10020701",
+      "10020702",
+      "10020703",
+      "10020704",
+      "10020707",
+      "10020708",
+      "10020714",
+      "10020715",
+      "10020716",
+      "10020717",
+      "10020718",
+      "10020720",
+      "10020721",
+      "10020722",
+      "10020725",
+      "10020726",
+      "10020727",
+      "10020728",
+      "10020729",
+      "10020730",
+      "10020731",
+      "10020734",
+      "10020735",
+      "10020736",
+      "10020737",
+      "10020738",
+      "10020739",
+      "10020742",
+      "10020743",
+      "10020744",
+      "10020745",
+      "10020746",
+      "10020747",
+      "10020748",
+      "10020749",
+      "10020750",
+      "10020751",
+      "10020752",
+      "10020753",
+      "10020754",
+      "10020756",
+      "10020757",
+      "10020759",
+      "10020760",
+      "10020761",
+      "10020762",
+      "10020763"
+    ],
     "excerpt": "Original HAINBUCH Einzelteile & Zubehör für Nullpunkt- und Schnellwechselsysteme (DockLock Spannbolzen & Grundplatten, centroteX Maschinen-/Spannmitteladapter, mandoteX Dorn-Wechseladapter). Konkrete Artikelnummern je Baugröße im HAINBUCH Online-Shop."
   },
   {
@@ -3988,5 +4168,321 @@
     },
     "matnr": [],
     "excerpt": "HAINBUCH Vorschubzangen und Präzisions-Spannzangen für Mehrspindel-Drehautomaten mit einstellbarer Vorschubkraft und minimaler Riefenbildung am Stangenmaterial. Hohe Standzeiten durch verschleißfeste Werkstoffe und schnellen Wechsel von vorne."
+  },
+  {
+    "name": "SPANNTOP nova Maschinenspezifische Spannfutter für EMAG (VSC / VL)",
+    "page": 922,
+    "fields": {
+      "maschinentypen": "EMAG VSC 200 / VL (Gr. 80, KK5) & VSC 250 / VL 5 (Gr. 100, KK6)",
+      "spindelnase": "DIN 55026 KK5 / KK6, Anschlussgewinde außen M20 × 2,5",
+      "spannbereich_mm": "4 – 100",
+      "pdf_quelle": "catalog/pdfs/EMAG-Datenblatt.pdf"
+    },
+    "matnr": [
+      "10001846",
+      "10001847"
+    ],
+    "excerpt": "Offizielles HAINBUCH EMAG-Datenblatt: Maschinenspezifische SPANNTOP nova Kombi Axzug Spannfutter direkt für EMAG Pick-up Drehmaschinen. Baugröße 80 für EMAG VSC 200 / VL (KK5, M20×2,5, Mat.-Nr. 10001846) und Baugröße 100 für EMAG VSC 250 / VL 5 (KK6, M20×2,5, Mat.-Nr. 10001847), lagerhaltig."
+  },
+  {
+    "name": "TOPlus mini & SPANNTOP nova Maschinenspezifische Spannfutter für INDEX",
+    "page": 923,
+    "fields": {
+      "maschinentypen": "INDEX G160, G220, C65, C100, C200, A100, ABC65, R200",
+      "baugroessen": "Gr. 42, 65, 100 (Axfix, Axzug & Modular)",
+      "spindelnase": "AP140 / KK5 / KK6, Anschlussgewinde innen M52×1,5 / M76×1,5",
+      "pdf_quelle": "catalog/pdfs/INDEX-Datenblatt.pdf"
+    },
+    "matnr": [
+      "10000599",
+      "10001845",
+      "10001859",
+      "10001857",
+      "10001860",
+      "10001843",
+      "10001841",
+      "10001712",
+      "10001690",
+      "10001693",
+      "10001696",
+      "10001669",
+      "10001688",
+      "10001689",
+      "10001691",
+      "10001694",
+      "10001685",
+      "10006986",
+      "10008171",
+      "10013417",
+      "10013415",
+      "10013416",
+      "10001419",
+      "10006991",
+      "10001868",
+      "10008179"
+    ],
+    "excerpt": "Offizielles HAINBUCH INDEX-Datenblatt: Direkt passende TOPlus mini (Gr. 65 Axfix für G160-D65 / C65 / C200-D65 / ABC65 / R200-D65 / G220-D65, Mat.-Nr. 10000599) sowie SPANNTOP nova Kombi Axzug / Axfix / Modular (Gr. 42–100, u. a. Mat.-Nr. 10001845, 10001859, 10001857, 10001860, 10001843) für INDEX Drehzentren."
+  },
+  {
+    "name": "TOPlus mini & SPANNTOP Maschinenspezifische Spannfutter für TRAUB",
+    "page": 924,
+    "fields": {
+      "maschinentypen": "TRAUB TNL32 GSP, TNX 65/42, TNK36 GS, TNC 42, TNC 65",
+      "baugroessen": "Gr. 36, 40, 42, 65 (Axfix & Modular)",
+      "spindelnase": "KK4 / KK5 / KK6 (DIN ISO 702-1 / DIN 55026)",
+      "pdf_quelle": "catalog/pdfs/TRAUB-Datenblatt.pdf"
+    },
+    "matnr": [
+      "10000600",
+      "10001839",
+      "10001717",
+      "10001709",
+      "10001710",
+      "10001683",
+      "10001394",
+      "10006985",
+      "10006685"
+    ],
+    "excerpt": "Offizielles HAINBUCH TRAUB-Datenblatt: Direkt passende TOPlus mini Gr. 40 Axfix für TRAUB TNL32 GSP (KK4, M42×1,5-LH, Mat.-Nr. 10000600), SPANNTOP nova Gr. 65 Modular für TNX 65/42 (KK6, Mat.-Nr. 10001839) sowie SPANNTOP Kombi Axfix für TNK36 GS, TNC 42 und TNC 65 (Mat.-Nr. 10001717, 10001709 u. a.)."
+  },
+  {
+    "name": "TOPlus mini & SPANNTOP mini Spannfutter für pL Lehmann Rundtische",
+    "page": 925,
+    "fields": {
+      "maschinentypen": "pL Lehmann Teilachsen 507, 510, 520, 530, 91x",
+      "baugroessen": "TOPlus mini Gr. 26/40/52/65 & SPANNTOP mini Gr. 32/52/65 (Axzug & Axfix)",
+      "spindelnase": "HSK-A63, KK5, KK8 — inkl. Zugrohradapter zur Direktmontage",
+      "pdf_quelle": "catalog/pdfs/Lehmann-Datenblatt.pdf"
+    },
+    "matnr": [
+      "10001281",
+      "10018251",
+      "10001285",
+      "10018230",
+      "10018252",
+      "10001282",
+      "10001283",
+      "10001287",
+      "10018708",
+      "10001286",
+      "10001284",
+      "10001288",
+      "10001289",
+      "10001293",
+      "10001291",
+      "10001290",
+      "10001295",
+      "10001294",
+      "10001292",
+      "10001296",
+      "10001301",
+      "10001300",
+      "10001302",
+      "10001298",
+      "10001297",
+      "10001299"
+    ],
+    "excerpt": "Offizielles HAINBUCH pL Lehmann-Datenblatt: Direkt auf pL Lehmann 4-/5-Achs-Rundtische (Teilachsen 507, 510, 520, 530, 91x) abgestimmte TOPlus mini und SPANNTOP mini Spannfutter inkl. Zugrohradapter (HSK-A63, KK5, KK8). 26 verifizierte Original-Materialnummern (u. a. 10001281–10001295, 10018230, 10018251, 10018708)."
+  },
+  {
+    "name": "MANDO T812 & MANDO Adapt T812 (Radialspannung ohne Axialzug)",
+    "page": 926,
+    "fields": {
+      "baugroessen": "MANDO T812: XXS–4 (Ø 8–100 mm) | MANDO Adapt T812: XS–4 (Ø 13–100 mm)",
+      "spannbereich_mm": "8 – 100",
+      "besonderheit": "Reine Radialspannung ohne Axzug — ideal beim Abgreifen von der Hauptspindel",
+      "pdf_quelle": "catalog/pdfs/Angebotsblatt-Spanndorne-MANDO-T812.pdf"
+    },
+    "matnr": [],
+    "excerpt": "Offizielle HAINBUCH Angebotsblätter MANDO T812 & MANDO Adapt T812: Spanndorn und Adaptionsspanndorn (1–2 Min. Umbau) mit runder Spanngeometrie, vulkanisierten Segmentspannbüchsen und reiner Radialspannung ohne Axialzug gegen den Anschlag — ideal beim fliegenden Abgreifen von der Haupt- zur Gegenspindel."
+  },
+  {
+    "name": "Exzenterfutter Größe 65 (Technische Daten & Bestellübersicht)",
+    "page": 927,
+    "fields": {
+      "baugroessen": "Größe 65 (KK5 / KK6 / KK8, DIN ISO 702-1)",
+      "spannbereich_mm": "3 – 65",
+      "exzentrizitaet_max_mm": "15",
+      "spannkraft_kn": "105 kN radial (Betätigungskraft 45 kN)",
+      "drehzahl_max": "6000 1/min",
+      "rundlauf_mm": "≤ 0,020",
+      "pdf_quelle": "catalog/pdfs/Technische-Daten-Exzenterfutter.pdf"
+    },
+    "matnr": [
+      "10002123",
+      "10002124",
+      "10002125"
+    ],
+    "excerpt": "Offizielles HAINBUCH Datenblatt Exzenterfutter Gr. 65: Stufenlos einstellbare Exzentrizität bis 15 mm für Kurbelwellen, Nocken und exzentrische Zapfen. Spannbereich Ø 3–65 mm, Radialspannkraft max. 105 kN, Drehzahl max. 6.000 1/min, Außen-Ø 205 mm. Verifizierte Materialnummern: KK5 (10002123), KK6 (10002124), KK8 (10002125)."
+  },
+  {
+    "name": "TOPlus premium Spindelanschlussdaten (Gr. 26–100, KK4–KK8)",
+    "page": 928,
+    "fields": {
+      "baugroessen": "Größe 26, 40, 52, 65, 80, 100 (Axzug)",
+      "spannbereich_mm": "3 – 100",
+      "rundlauf_mm": "≤ 0,005 (mit premium Spannköpfen, sonst ≤ 0,010)",
+      "haltekraft": "+25 % höhere Haltekraft vs. SPANNTOP",
+      "pdf_quelle": "catalog/pdfs/Spindelanschlussdaten_fuer_TOPlus_premium.pdf"
+    },
+    "matnr": [
+      "10000751",
+      "10000870",
+      "10000896",
+      "10000930",
+      "10000964",
+      "10017043",
+      "10017044",
+      "10017045",
+      "10017046",
+      "10017048",
+      "10017049",
+      "10017050",
+      "10017051",
+      "10017053",
+      "10017416",
+      "10017418",
+      "10017419",
+      "10017420",
+      "10017421",
+      "10017422",
+      "10017423",
+      "10017424",
+      "10017425",
+      "10017426",
+      "10017427",
+      "10017428",
+      "10017430",
+      "10017432",
+      "10017433",
+      "10017434",
+      "10017435",
+      "10017436",
+      "10017437",
+      "10017438",
+      "10017439",
+      "10017440",
+      "10017441",
+      "10017442",
+      "10017443",
+      "10017444",
+      "10017445",
+      "10017446",
+      "10017447",
+      "10017448",
+      "10017450",
+      "10017451",
+      "10017452",
+      "10017453",
+      "10017454",
+      "10017455",
+      "10017456",
+      "10017457",
+      "10017458",
+      "10017459",
+      "10017460",
+      "10017461",
+      "10017462",
+      "10017463",
+      "10017464",
+      "10017465",
+      "10017466",
+      "10017467",
+      "10017468",
+      "10017469",
+      "10017470",
+      "10017471",
+      "10017472",
+      "10017473",
+      "10018433"
+    ],
+    "excerpt": "Offizielle HAINBUCH Spindelanschlussdaten & Angebotsblatt TOPlus premium Axzug: Höchste Präzision (≤ 5 μm mit premium Spannköpfen), +25 % höhere Haltekraft, geringste Störkontur. 55 verifizierte Original-Materialnummern für KK4, KK5, KK6, KK8 und zylindrische Spindelnasen (u. a. 10017416, 10017418, 10017419)."
+  },
+  {
+    "name": "InoFlex VD & InoFlex VT-S 4-Backenfutter (Technische Daten Gr. 165–315)",
+    "page": 929,
+    "fields": {
+      "baugroessen": "165, 215, 260, 315 (VD Hand & VT-S Kraft)",
+      "spannkraft_kn": "VD: 70–125 kN | VT-S: 52–150 kN",
+      "drehzahl_max": "VD: 2200–3500 1/min | VT-S: 3000–5000 1/min",
+      "durchlass_mm": "VT-S: Ø 46 / 52 / 72 / 91 mm",
+      "rundlauf_mm": "≤ 0,020",
+      "pdf_quelle": "catalog/pdfs/Technische-Daten-4-Backenfutter-InoFlex-VT-S.pdf"
+    },
+    "matnr": [
+      "10001155",
+      "10001156",
+      "10001157",
+      "10001158",
+      "10015194",
+      "10015199",
+      "10015201",
+      "10015202"
+    ],
+    "excerpt": "Offizielle HAINBUCH Technische Daten InoFlex VD (handbetätigt, Mat.-Nr. 10001155–10001158, 70–125 kN, Ausgleichshub 2,5–4 mm) und InoFlex VT-S (kraftbetätigt, Mat.-Nr. 10015194, 10015199, 10015201, 10015202, 52–150 kN, Durchlass Ø 46–91 mm, n_max bis 5.000 1/min) für zentrisch-ausgleichende 4-Backenspannung runder, kubischer und unförmiger Teile."
+  },
+  {
+    "name": "Spannköpfe RD & SE – Spannflächen-Ausführungen & zulässige HSW-Kopfbohrungen",
+    "page": 930,
+    "fields": {
+      "spannflaechen": "Glatt (Fertigteil, abdruckfrei), Quer-/Längsrillen (Standard), F-Riffelung (fein), Z-Riffelung (grob, Rohteil)",
+      "hsw_ausdrehen": "Weiche Spannköpfe (HSW) für Sonderkonturen & Stufen mit definierten max. Ausdreh-Ø und Mindesteinspanntiefen",
+      "pdf_quelle": "catalog/pdfs/Ausfuehrungsart-der-Spannflaeche-SE.pdf"
+    },
+    "matnr": [],
+    "excerpt": "Offizielle HAINBUCH Technische Datenblätter Spannköpfe RD & SE: Übersicht der Spannflächen-Ausführungen (Glatt für abdruckfreie Fertigteilspannung, Quer- und Längsrillen, F-Riffelung fein, Z-Riffelung grob für maximale Haltekraft bei Rohteilen) sowie Tabellen der max. zulässigen Kopfbohrungen und Ausdrehtiefen bei Neufertigungen und weichen HSW-Spannköpfen."
+  },
+  {
+    "name": "Segmentspannbüchsen RD & SE Ausführungen (MANDO T211/T212/T812, MAXXOS & SAD)",
+    "page": 931,
+    "fields": {
+      "baugroessen": "RD MANDO T211/G211 (Gr. 0–7, Ø 20–200 mm) | T212/T812 (XXS–7, Ø 8–190 mm) | SE MAXXOS (Gr. A–F, Ø 18–100 mm)",
+      "haerte": "Standard gehärtet 60 HRC | SAD (zum Selbstabdrehen) 50 HRC (RD) bzw. 60/40 HRC (SE)",
+      "spannbereich_mm": "8 – 200",
+      "pdf_quelle": "catalog/pdfs/Segmentspannbuechsen-RD-Ausfuehrungen.pdf"
+    },
+    "matnr": [
+      "10008191",
+      "10008192",
+      "10008193",
+      "10008194",
+      "10008195",
+      "10008196",
+      "10008197",
+      "10008198",
+      "10008199",
+      "10008200",
+      "10008201",
+      "10008204",
+      "10008205",
+      "10008206",
+      "10008202",
+      "10008203",
+      "10008207",
+      "10008208",
+      "10008209",
+      "10008210",
+      "10008211",
+      "10008212",
+      "10008213",
+      "10008214",
+      "10008216",
+      "10009234",
+      "10009235",
+      "10009236",
+      "10009237",
+      "10009227",
+      "10009228",
+      "10009229",
+      "10009230",
+      "10009231",
+      "10009232",
+      "10009233",
+      "10008259",
+      "10008258",
+      "10008231",
+      "10008232"
+    ],
+    "excerpt": "Offizielle HAINBUCH Datenblätter Segmentspannbüchsen RD & SE: Komplette Variantenübersicht für MANDO T211/G211 (Ø 20–200 mm), MANDO T212/T812 (Ø 8–190 mm), MAXXOS SE (Ø 18–100 mm) sowie weiche SAD-Ausführungen zum Selbstabdrehen (50 HRC / 40 HRC) inkl. Spezial-Riffelungen Z (grob) und F (fein) und verifizierten Original-Materialnummern."
   }
 ]

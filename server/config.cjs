@@ -29,6 +29,8 @@ const SHOP_DIR = process.env.SHOP_DIR || path.join(ROOT_DIR, "catalog", "shop");
 const SHOP_JSON = process.env.SHOP_JSON || path.join(ROOT_DIR, "catalog", "shop_accessories.json");
 const CATALOG_JSON = process.env.CATALOG_JSON || path.join(ROOT_DIR, "catalog", "products_de.json");
 const MAP_JSON = process.env.MAP_JSON || path.join(ROOT_DIR, "catalog", "map.json");
+const PDFS_FULL_JSON = process.env.PDFS_FULL_JSON || path.join(ROOT_DIR, "catalog", "pdfs_full.json");
+const METALL_TABELLEN_JSON = process.env.METALL_TABELLEN_JSON || path.join(ROOT_DIR, "catalog", "metall_tabellen.json");
 const HERO_DIR = path.join(ROOT_DIR, "catalog");
 const DIST_DIR = path.join(ROOT_DIR, "dist");
 
@@ -66,6 +68,8 @@ module.exports = {
   SHOP_JSON,
   CATALOG_JSON,
   MAP_JSON,
+  PDFS_FULL_JSON,
+  METALL_TABELLEN_JSON,
   HERO_DIR,
   DIST_DIR,
   GEMINI_API_KEY,
