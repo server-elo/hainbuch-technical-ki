@@ -889,7 +889,9 @@
       "erhöhen die Maschinenverfügbarkeit und Prozessfähigkeit",
       "bedarfs- und zustandsorientierte Wartungsintervalle",
       "Überwachung definierter Spannkräfte",
-      "Dokumentation der Messergebnisse"
+      "Dokumentation der Messergebnisse",
+      "Verfügbare Baureihen: TOPlus IQ (Gr. 26–100), SPANNTOP IQ (Gr. 32–100), MAXXOS IQ (Gr. A–F), MANDO IQ (Gr. 0–3), TOROK IQ (Gr. 52, 65)",
+      "Messgenauigkeit laut IQ-Katalog: Durchmesser ≤ ± 0,01 mm, Werkstückanlage-Fremdkörper ≥ 0,01 mm, Temperatur ± 1 °C, Drehzahl ± 1 %"
     ],
     "vorteile": [],
     "varianten": [],
@@ -1020,7 +1022,8 @@
       "Spannmittel sind durch saubere Lagerung geschützt",
       "Spannmittel sind immer griffbereit",
       "flexibler Einsatz auf verschiedenen Maschinen",
-      "ermöglicht das Rüsten auch ohne Hallenkran"
+      "ermöglicht das Rüsten auch ohne Hallenkran",
+      "Verifizierte Materialnummern laut Spannmittel-Logistik-Katalog: Monteq S (10015378), Monteq M (10000647), Monteq Halter S/M (10023959 / 10023732), Rollwagen 750 kg (10023270), Halbe Europalette (10021383), Spannmittelhalterung (10021384), Rüstmobil (10021382)"
     ],
     "vorteile": [
       "sichere Handhabung von schweren Spannmitteln und bestmöglicher Wechselgenauigkeit",
@@ -1154,7 +1157,9 @@
       "Rundlaufgenauigkeit ≤ 0,01 mm / 0,007 mm möglich",
       "Rundlaufgenauigkeit ≤ 0,002 mm auf Anfrage möglich",
       "schmutzunempfindlich durch sechseckige Pyramidenform",
-      "prozesssichere Fertigung"
+      "prozesssichere Fertigung",
+      "Offizielle Baugrößen laut Angebotsblatt: XXS, XS, A, B, C, D, E, F, G, H, K (Spannbereich Ø 8–200 mm)",
+      "Bis zu 155 % mehr übertragbare Drehmomente und bis zu 57 % höhere Biegesteifigkeit im Vergleich zum runden Spanndorn"
     ],
     "vorteile": [
       "Spannen ohne Zugbolzen, daher ideal für kurze Sacklochbohrungen",
@@ -2325,7 +2330,9 @@
       "[5,59 –15 mm]",
       "optimal zum Schleifen und Verzahnen dank geringer Störkontur",
       "geeignet zum automatischen Beladen dank großem Öffnungshub",
-      "schnelles Rüsten dank selbstausrichtender CENTREX Schnittstelle"
+      "schnelles Rüsten dank selbstausrichtender CENTREX Schnittstelle",
+      "Baugrößen 1 bis 8 (Ø 5,6–15,59 mm), Radialspannkraft 20–43 kN, max. Drehzahl 6.000 1/min, axialer Lösehub 2,2 mm",
+      "Verifizierte Materialnummern: Kraftausgleichsmodul 10021466, Spindelflansche 10014770–10014785, Spannmuttern Gr. 1–8 (10021525–10021545)"
     ],
     "vorteile": [],
     "varianten": [],
@@ -4892,7 +4899,8 @@
       "Fettpresse zum Schmieren und Einfetten für eine hohe Spann- und Haltekraft",
       "Mikrofasertuch zum Reinigen und Entfernen von Spänen",
       "Schleifpad zum Entfernen von hartnäckigem Schmutz und Flugrost",
-      "Handschuhe zum Arbeitsschutz"
+      "Handschuhe zum Arbeitsschutz",
+      "Offizielle HAINBUCH Artikel-Nummer: 10015179 (Pflege-Set komplett)"
     ],
     "vorteile": [],
     "varianten": [],
@@ -5234,5 +5242,181 @@
     "children": [],
     "type": "product",
     "display_name": "Vorschubzangen & Spannzangen für Mehrspindler"
+  },
+  {
+    "url": "https://www.hainbuch.com/produkte/spannfutter/kraftspannfutter/maschinenspezifische-spannfutter/",
+    "path": "/produkte/spannfutter/kraftspannfutter/maschinenspezifische-spannfutter/emag/",
+    "category_path": [
+      "spannfutter",
+      "kraftspannfutter"
+    ],
+    "slug": "emag-spannfutter",
+    "name": "SPANNTOP nova Spannfutter für EMAG",
+    "claim": "Direkt abgestimmt auf EMAG VSC 200 / VL & VSC 250 / VL 5 Pick-up Drehmaschinen",
+    "meta_title": "HAINBUCH Maschinenspezifische Spannfutter für EMAG",
+    "meta_description": "SPANNTOP nova Kombi Axzug Gr. 80 (10001846) und Gr. 100 (10001847) für EMAG VSC / VL.",
+    "features": [
+      "SPANNTOP nova Gr. 80 Kombi Axzug für EMAG VSC 200 / VL (KK5, M20×2,5, Mat.-Nr. 10001846, lagerhaltig)",
+      "SPANNTOP nova Gr. 100 Kombi Axzug für EMAG VSC 250 / VL 5 (KK6, M20×2,5, Mat.-Nr. 10001847, lagerhaltig)",
+      "Maschinenspindelnorm DIN 55026, direkter Anbau ohne Sonderflansch"
+    ],
+    "vorteile": [
+      "Sofort lagerhaltig für EMAG Pick-up Spindeln",
+      "Voller HAINBUCH Baukasten (MANDO Adapt, Backenmodul)"
+    ],
+    "varianten": [
+      "Gr. 80 (EMAG VSC 200 / VL)",
+      "Gr. 100 (EMAG VSC 250 / VL 5)"
+    ],
+    "pdfs": [
+      "https://www.hainbuch.com/fileadmin/Mediendatenbank/Deutsch/Produkte/Spannfutter/Kraftspannfutter/Maschinenspezifische-Spannfutter/EMAG-Datenblatt.pdf"
+    ],
+    "is_leaf": true,
+    "children": [],
+    "type": "product",
+    "display_name": "SPANNTOP nova Spannfutter für EMAG"
+  },
+  {
+    "url": "https://www.hainbuch.com/produkte/spannfutter/kraftspannfutter/maschinenspezifische-spannfutter/",
+    "path": "/produkte/spannfutter/kraftspannfutter/maschinenspezifische-spannfutter/index/",
+    "category_path": [
+      "spannfutter",
+      "kraftspannfutter"
+    ],
+    "slug": "index-spannfutter",
+    "name": "TOPlus mini & SPANNTOP nova Spannfutter für INDEX",
+    "claim": "Maschinenspezifische Kraftspannfutter für INDEX G160, G220, C65, C100, C200, A100, ABC65 & R200",
+    "meta_title": "HAINBUCH Maschinenspezifische Spannfutter für INDEX",
+    "meta_description": "26 Original-Spannfutter (TOPlus mini & SPANNTOP nova) direkt für INDEX Drehzentren.",
+    "features": [
+      "TOPlus mini Gr. 65 Axfix für INDEX G160-D65 / C65 / C200-D65 / ABC65 / R200-D65 / G220-D65 (AP140, M76×1,5, Mat.-Nr. 10000599)",
+      "SPANNTOP nova Gr. 42 Kombi Axzug / Axfix für INDEX C100-D42 / A100-D42 (KK5, M52×1,5, Mat.-Nr. 10001845 / 10001859)",
+      "SPANNTOP nova Gr. 65 Kombi Axzug / Axfix / Modular für INDEX G160 / C200 / G220 / ABC65 / R200 (Mat.-Nr. 10001857, 10001860, 10001843)"
+    ],
+    "vorteile": [
+      "Exakt abgestimmt auf INDEX Spindelköpfe und Zugrohre",
+      "26 verifizierte Original-Materialnummern direkt ab Lager"
+    ],
+    "varianten": [
+      "TOPlus mini Gr. 65",
+      "SPANNTOP nova Gr. 42",
+      "SPANNTOP nova Gr. 65",
+      "SPANNTOP nova Gr. 100"
+    ],
+    "pdfs": [
+      "https://www.hainbuch.com/fileadmin/Mediendatenbank/Deutsch/Produkte/Spannfutter/Kraftspannfutter/Maschinenspezifische-Spannfutter/INDEX-Datenblatt.pdf"
+    ],
+    "is_leaf": true,
+    "children": [],
+    "type": "product",
+    "display_name": "TOPlus mini & SPANNTOP nova Spannfutter für INDEX"
+  },
+  {
+    "url": "https://www.hainbuch.com/produkte/spannfutter/kraftspannfutter/maschinenspezifische-spannfutter/",
+    "path": "/produkte/spannfutter/kraftspannfutter/maschinenspezifische-spannfutter/traub/",
+    "category_path": [
+      "spannfutter",
+      "kraftspannfutter"
+    ],
+    "slug": "traub-spannfutter",
+    "name": "TOPlus mini & SPANNTOP Spannfutter für TRAUB",
+    "claim": "Maschinenspezifische Kraftspannfutter für TRAUB TNL32, TNX 65/42, TNK36 & TNC 42/65",
+    "meta_title": "HAINBUCH Maschinenspezifische Spannfutter für TRAUB",
+    "meta_description": "TOPlus mini und SPANNTOP Spannfutter direkt für TRAUB Drehautomaten (9 verifizierte Mat.-Nr.).",
+    "features": [
+      "TOPlus mini Gr. 40 Axfix für TRAUB TNL32 GSP (KK4, M42×1,5-LH, Ø 33 mm Durchlass, Mat.-Nr. 10000600)",
+      "SPANNTOP nova Gr. 65 Modular für TRAUB TNX 65/42 (KK6, M75×1,5, Ø 67 mm Durchlass, Mat.-Nr. 10001839)",
+      "SPANNTOP Kombi Axfix für TRAUB TNK36 GS (10001717), TNC 42 (10001709) und TNC 65"
+    ],
+    "vorteile": [
+      "Passgenauer Spindelanschluss nach DIN ISO 702-1 / DIN 55026",
+      "Maximaler Stangendurchlass auf TRAUB Lang- und Kurzdrehern"
+    ],
+    "varianten": [
+      "TRAUB TNL32 GSP",
+      "TRAUB TNX 65/42",
+      "TRAUB TNK36 GS",
+      "TRAUB TNC 42 / 65"
+    ],
+    "pdfs": [
+      "https://www.hainbuch.com/fileadmin/Mediendatenbank/Deutsch/Produkte/Spannfutter/Kraftspannfutter/Maschinenspezifische-Spannfutter/TRAUB-Datenblatt.pdf"
+    ],
+    "is_leaf": true,
+    "children": [],
+    "type": "product",
+    "display_name": "TOPlus mini & SPANNTOP Spannfutter für TRAUB"
+  },
+  {
+    "url": "https://www.hainbuch.com/produkte/spannfutter/kraftspannfutter/maschinenspezifische-spannfutter/",
+    "path": "/produkte/spannfutter/kraftspannfutter/maschinenspezifische-spannfutter/pl-lehmann/",
+    "category_path": [
+      "spannfutter",
+      "kraftspannfutter"
+    ],
+    "slug": "pl-lehmann-rundtisch-spannfutter",
+    "name": "TOPlus mini & SPANNTOP mini für pL Lehmann Rundtische",
+    "claim": "Kompakte 4-/5-Achs-Rundtisch-Spannfutter inkl. Zugrohradapter für pL Lehmann Teilachsen",
+    "meta_title": "HAINBUCH Spannfutter für pL Lehmann Rundtische",
+    "meta_description": "TOPlus mini (Gr. 26–65) und SPANNTOP mini (Gr. 32–65) inkl. Zugrohradapter für pL Lehmann Teilachsen 507, 510, 520, 530 und 91x.",
+    "features": [
+      "Direktmontage auf pL Lehmann Teilachsen 507, 510, 520, 530 und 91x inkl. Zugrohradapter",
+      "Spindelaufnahmen HSK-A63, KK5 und KK8",
+      "TOPlus mini Gr. 26/40/52/65 (Mat.-Nr. 10001281–10001288, 10018230, 10018251, 10018708) & SPANNTOP mini Gr. 32/52/65 (Mat.-Nr. 10001289–10001295)"
+    ],
+    "vorteile": [
+      "Minimale Störkontur für 5-Seiten-Bearbeitung auf Rundtischen",
+      "Komplettlösung inkl. abgestimmtem Zugrohradapter"
+    ],
+    "varianten": [
+      "Teilachse 507 (HSK-A63)",
+      "Teilachse 510 (HSK-A63)",
+      "Teilachse 520 (KK5)",
+      "Teilachse 530 (KK8)",
+      "Teilachse 91x (KK5)"
+    ],
+    "pdfs": [
+      "https://www.hainbuch.com/fileadmin/Mediendatenbank/Deutsch/Produkte/Spannfutter/Kraftspannfutter/Maschinenspezifische-Spannfutter/Lehmann-Datenblatt.pdf"
+    ],
+    "is_leaf": true,
+    "children": [],
+    "type": "product",
+    "display_name": "TOPlus mini & SPANNTOP mini für pL Lehmann Rundtische"
+  },
+  {
+    "url": "https://www.hainbuch.com/produkte/spannelemente/spannkoepfe/",
+    "path": "/produkte/spannelemente/spannkoepfe/hsw-kopfbohrungen-spannflaechen/",
+    "category_path": [
+      "spannelemente"
+    ],
+    "slug": "hsw-kopfbohrungen-spannflaechen",
+    "name": "Spannköpfe RD & SE – Spannflächen & zulässige HSW-Kopfbohrungen",
+    "claim": "Glatt, Quer-/Längsrillen, F-/Z-Riffelung sowie Ausdreh-Grenzwerte für weiche HSW-Spannköpfe",
+    "meta_title": "HAINBUCH Spannflächen-Ausführungen & zulässige HSW-Kopfbohrungen",
+    "meta_description": "Technische Auswahlhilfe für Spannkopf-Profile (Glatt, F-Riffelung, Z-Riffelung) und max. zulässige Ausdreh-Ø bei weichen HSW-Spannköpfen.",
+    "features": [
+      "Glatt: abdruckfreies Spannen fertig bearbeiteter Konturen",
+      "Quer- und Längsrillen: Standard für universelle Dreh- und Fräsbearbeitung",
+      "F-Riffelung (fein) & Z-Riffelung (grob): kraftvolles Einkerben für höchste Haltekraft bei Rohteilen und Schwerzerspanung",
+      "HSW-Spannköpfe (weich zum Selbstausdrehen): mit definierten maximal zulässigen Ausdreh-Durchmessern und Mindesteinspanntiefen je Baugröße (RD & SE)"
+    ],
+    "vorteile": [
+      "Verhindert Spannabdrücke bei Fertigteilen und Werkstückschlupf bei Rohteilen",
+      "Sichere Auslegung beim Selbstausdrehen weicher HSW-Spannköpfe"
+    ],
+    "varianten": [
+      "Glatt",
+      "Quer-/Längsrillen",
+      "F-Riffelung",
+      "Z-Riffelung",
+      "HSW weich"
+    ],
+    "pdfs": [
+      "https://www.hainbuch.com/fileadmin/Mediendatenbank/Deutsch/Produkte/Spannelemente/Spannkoepfe/Ausfuehrungsart-der-Spannflaeche-SE.pdf",
+      "https://www.hainbuch.com/fileadmin/Mediendatenbank/Deutsch/Produkte/Spannelemente/Spannkoepfe/Zulaessige_Kopfbohrungen_bei_Neufertigungen_und_bei_HSW-Spannkoepfen.pdf"
+    ],
+    "is_leaf": true,
+    "children": [],
+    "type": "product",
+    "display_name": "Spannköpfe RD & SE – Spannflächen & zulässige HSW-Kopfbohrungen"
   }
 ]

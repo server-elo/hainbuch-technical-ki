@@ -165,7 +165,7 @@ describe("AI Layers Offline Evaluation Suite", () => {
     assert.ok(!res.text.includes("10099999"), "Hallucinated SKU must be neutralized");
     assert.strictEqual(res.stats.hallucinatedMatNrsFixed, 1);
     assert.strictEqual(res.stats.verifiedMatNrs.length, 1);
-    assert.ok(res.text.includes("/hero-img/hero_48.jpg"), `Broken image should be repaired to hero_48.jpg, got:\n${res.text}`);
+    assert.ok(res.text.includes("/hero-img/prod_toplus_premium.jpg"), `Broken image should be repaired to prod_toplus_premium.jpg, got:\n${res.text}`);
     assert.strictEqual(res.stats.brokenImagesFixed, 1);
     assert.strictEqual(res.stats.gcodeStripped, true);
     assert.ok(!/G71|G96|M30|N10 G00/i.test(res.text), "Both fenced and inline G-Code must be stripped");

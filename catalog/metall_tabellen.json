@@ -1,0 +1,2689 @@
+{
+  "title": "Metall- & CNC-Normtabellen (DIN / ISO Referenzdaten)",
+  "version": "2.0.0",
+  "generatedAt": "2026-12-06T22:17:15.288Z",
+  "description": "Strukturierte technische Norm- und Werkstattdaten für Zerspanung, CNC-Fertigung und Spanntechnik (DIN / ISO).",
+  "sections": [
+    {
+      "id": "gewinde-regel",
+      "category": "Gewinde & Kernlöcher",
+      "title": "Metrische ISO-Regelgewinde (DIN 13-1)",
+      "norm": "DIN 13-1 / DIN EN 20273",
+      "summary": "Steigung P, Kernlochbohrer (Vorbohrdurchmesser), Durchgangsloch mittel, Schlüsselweite SW und Richt-Anzugsmomente für Festigkeitsklassen 8.8, 10.9 und 12.9.",
+      "columns": [
+        "Gewinde",
+        "Steigung P [mm]",
+        "Kernloch [mm]",
+        "Durchgang mittel [mm]",
+        "SW [mm]",
+        "MA 8.8 [Nm]",
+        "MA 10.9 [Nm]",
+        "MA 12.9 [Nm]"
+      ],
+      "rows": [
+        {
+          "Gewinde": "M3",
+          "Steigung P [mm]": "0,5",
+          "Kernloch [mm]": "2,5",
+          "Durchgang mittel [mm]": "3,4",
+          "SW [mm]": "5,5",
+          "MA 8.8 [Nm]": "1,3",
+          "MA 10.9 [Nm]": "1,9",
+          "MA 12.9 [Nm]": "2,3"
+        },
+        {
+          "Gewinde": "M4",
+          "Steigung P [mm]": "0,7",
+          "Kernloch [mm]": "3,3",
+          "Durchgang mittel [mm]": "4,5",
+          "SW [mm]": "7",
+          "MA 8.8 [Nm]": "3,0",
+          "MA 10.9 [Nm]": "4,4",
+          "MA 12.9 [Nm]": "5,1"
+        },
+        {
+          "Gewinde": "M5",
+          "Steigung P [mm]": "0,8",
+          "Kernloch [mm]": "4,2",
+          "Durchgang mittel [mm]": "5,5",
+          "SW [mm]": "8",
+          "MA 8.8 [Nm]": "5,9",
+          "MA 10.9 [Nm]": "8,7",
+          "MA 12.9 [Nm]": "10,0"
+        },
+        {
+          "Gewinde": "M6",
+          "Steigung P [mm]": "1,0",
+          "Kernloch [mm]": "5,0",
+          "Durchgang mittel [mm]": "6,6",
+          "SW [mm]": "10",
+          "MA 8.8 [Nm]": "10,0",
+          "MA 10.9 [Nm]": "15,0",
+          "MA 12.9 [Nm]": "17,5"
+        },
+        {
+          "Gewinde": "M8",
+          "Steigung P [mm]": "1,25",
+          "Kernloch [mm]": "6,8",
+          "Durchgang mittel [mm]": "9,0",
+          "SW [mm]": "13",
+          "MA 8.8 [Nm]": "25",
+          "MA 10.9 [Nm]": "36",
+          "MA 12.9 [Nm]": "43"
+        },
+        {
+          "Gewinde": "M10",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "8,5",
+          "Durchgang mittel [mm]": "11,0",
+          "SW [mm]": "16 (17)",
+          "MA 8.8 [Nm]": "49",
+          "MA 10.9 [Nm]": "72",
+          "MA 12.9 [Nm]": "84"
+        },
+        {
+          "Gewinde": "M12",
+          "Steigung P [mm]": "1,75",
+          "Kernloch [mm]": "10,2",
+          "Durchgang mittel [mm]": "13,5",
+          "SW [mm]": "18 (19)",
+          "MA 8.8 [Nm]": "85",
+          "MA 10.9 [Nm]": "125",
+          "MA 12.9 [Nm]": "145"
+        },
+        {
+          "Gewinde": "M14",
+          "Steigung P [mm]": "2,0",
+          "Kernloch [mm]": "12,0",
+          "Durchgang mittel [mm]": "15,5",
+          "SW [mm]": "21 (22)",
+          "MA 8.8 [Nm]": "135",
+          "MA 10.9 [Nm]": "200",
+          "MA 12.9 [Nm]": "235"
+        },
+        {
+          "Gewinde": "M16",
+          "Steigung P [mm]": "2,0",
+          "Kernloch [mm]": "14,0",
+          "Durchgang mittel [mm]": "17,5",
+          "SW [mm]": "24",
+          "MA 8.8 [Nm]": "210",
+          "MA 10.9 [Nm]": "310",
+          "MA 12.9 [Nm]": "365"
+        },
+        {
+          "Gewinde": "M18",
+          "Steigung P [mm]": "2,5",
+          "Kernloch [mm]": "15,5",
+          "Durchgang mittel [mm]": "20,0",
+          "SW [mm]": "27",
+          "MA 8.8 [Nm]": "300",
+          "MA 10.9 [Nm]": "430",
+          "MA 12.9 [Nm]": "500"
+        },
+        {
+          "Gewinde": "M20",
+          "Steigung P [mm]": "2,5",
+          "Kernloch [mm]": "17,5",
+          "Durchgang mittel [mm]": "22,0",
+          "SW [mm]": "30",
+          "MA 8.8 [Nm]": "425",
+          "MA 10.9 [Nm]": "610",
+          "MA 12.9 [Nm]": "710"
+        },
+        {
+          "Gewinde": "M22",
+          "Steigung P [mm]": "2,5",
+          "Kernloch [mm]": "19,5",
+          "Durchgang mittel [mm]": "24,0",
+          "SW [mm]": "34",
+          "MA 8.8 [Nm]": "580",
+          "MA 10.9 [Nm]": "830",
+          "MA 12.9 [Nm]": "970"
+        },
+        {
+          "Gewinde": "M24",
+          "Steigung P [mm]": "3,0",
+          "Kernloch [mm]": "21,0",
+          "Durchgang mittel [mm]": "26,0",
+          "SW [mm]": "36",
+          "MA 8.8 [Nm]": "730",
+          "MA 10.9 [Nm]": "1050",
+          "MA 12.9 [Nm]": "1220"
+        },
+        {
+          "Gewinde": "M27",
+          "Steigung P [mm]": "3,0",
+          "Kernloch [mm]": "24,0",
+          "Durchgang mittel [mm]": "30,0",
+          "SW [mm]": "41",
+          "MA 8.8 [Nm]": "1100",
+          "MA 10.9 [Nm]": "1550",
+          "MA 12.9 [Nm]": "1800"
+        },
+        {
+          "Gewinde": "M30",
+          "Steigung P [mm]": "3,5",
+          "Kernloch [mm]": "26,5",
+          "Durchgang mittel [mm]": "33,0",
+          "SW [mm]": "46",
+          "MA 8.8 [Nm]": "1450",
+          "MA 10.9 [Nm]": "2100",
+          "MA 12.9 [Nm]": "2450"
+        },
+        {
+          "Gewinde": "M36",
+          "Steigung P [mm]": "4,0",
+          "Kernloch [mm]": "32,0",
+          "Durchgang mittel [mm]": "39,0",
+          "SW [mm]": "55",
+          "MA 8.8 [Nm]": "2530",
+          "MA 10.9 [Nm]": "3650",
+          "MA 12.9 [Nm]": "4280"
+        }
+      ]
+    },
+    {
+      "id": "gewinde-fein-zugrohr",
+      "category": "Gewinde & Kernlöcher",
+      "title": "Metrische ISO-Feingewinde & typische Zugrohrgewinde (DIN 13-2)",
+      "norm": "DIN 13-2 / DIN 13-6",
+      "summary": "Feingewinde für Präzisionsbauteile sowie typische Zugrohr-Anschlussgewinde (S / T) an CNC-Drehmaschinen und HAINBUCH-Spannfuttern.",
+      "columns": [
+        "Gewinde",
+        "Steigung P [mm]",
+        "Kernloch [mm]",
+        "Flanken-Ø d2 [mm]",
+        "Typische Anwendung"
+      ],
+      "rows": [
+        {
+          "Gewinde": "M8 x 1",
+          "Steigung P [mm]": "1,0",
+          "Kernloch [mm]": "7,0",
+          "Flanken-Ø d2 [mm]": "7,350",
+          "Typische Anwendung": "Feinjustierung, Pneumatik, Anschläge"
+        },
+        {
+          "Gewinde": "M10 x 1",
+          "Steigung P [mm]": "1,0",
+          "Kernloch [mm]": "9,0",
+          "Flanken-Ø d2 [mm]": "9,350",
+          "Typische Anwendung": "Hydraulikverschraubung, Anschlagstangen"
+        },
+        {
+          "Gewinde": "M12 x 1,25",
+          "Steigung P [mm]": "1,25",
+          "Kernloch [mm]": "10,8",
+          "Flanken-Ø d2 [mm]": "11,188",
+          "Typische Anwendung": "Fahrzeugbau, Wellenmuttern"
+        },
+        {
+          "Gewinde": "M16 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "14,5",
+          "Flanken-Ø d2 [mm]": "15,026",
+          "Typische Anwendung": "Spindelzubehör, Zugstangen klein"
+        },
+        {
+          "Gewinde": "M20 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "18,5",
+          "Flanken-Ø d2 [mm]": "19,026",
+          "Typische Anwendung": "Hydraulik, Zugbolzen"
+        },
+        {
+          "Gewinde": "M52 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "50,5",
+          "Flanken-Ø d2 [mm]": "51,026",
+          "Typische Anwendung": "Zugrohr SPANNTOP BG 32 / 42 (KK4)"
+        },
+        {
+          "Gewinde": "M62 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "60,5",
+          "Flanken-Ø d2 [mm]": "61,026",
+          "Typische Anwendung": "Zugrohr SPANNTOP mini BG 42 / 52 (AP140)"
+        },
+        {
+          "Gewinde": "M72 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "70,5",
+          "Flanken-Ø d2 [mm]": "71,026",
+          "Typische Anwendung": "Zugrohr SPANNTOP / TOPlus BG 42–65 (KK5)"
+        },
+        {
+          "Gewinde": "M76 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "74,5",
+          "Flanken-Ø d2 [mm]": "75,026",
+          "Typische Anwendung": "Zugrohr Kombi Axfix BG 42 / 52, mini BG 65"
+        },
+        {
+          "Gewinde": "M85 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "83,5",
+          "Flanken-Ø d2 [mm]": "84,026",
+          "Typische Anwendung": "Zugrohr Kombi Axzug BG 42 / 52 (KK6)"
+        },
+        {
+          "Gewinde": "M90 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "88,5",
+          "Flanken-Ø d2 [mm]": "89,026",
+          "Typische Anwendung": "Zugrohr Kombi Axfix BG 65, mini BG 52 (KK6)"
+        },
+        {
+          "Gewinde": "M102 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "100,5",
+          "Flanken-Ø d2 [mm]": "101,026",
+          "Typische Anwendung": "Zugrohr BG 80 (KK5–KK8)"
+        },
+        {
+          "Gewinde": "M105 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "103,5",
+          "Flanken-Ø d2 [mm]": "104,026",
+          "Typische Anwendung": "Zugrohr SPANNTOP / TOPlus BG 65 (KK6 / KK8)"
+        },
+        {
+          "Gewinde": "M125 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "123,5",
+          "Flanken-Ø d2 [mm]": "124,026",
+          "Typische Anwendung": "Zugrohr BG 80 / 100 (KK8 / KK11)"
+        },
+        {
+          "Gewinde": "M135 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "133,5",
+          "Flanken-Ø d2 [mm]": "134,026",
+          "Typische Anwendung": "Zugrohr SPANNTOP / TOPlus BG 100 Kombi Axzug"
+        },
+        {
+          "Gewinde": "M142 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "140,5",
+          "Flanken-Ø d2 [mm]": "141,026",
+          "Typische Anwendung": "Zugrohr SPANNTOP nova BG 125"
+        },
+        {
+          "Gewinde": "M150 x 1,5",
+          "Steigung P [mm]": "1,5",
+          "Kernloch [mm]": "148,5",
+          "Flanken-Ø d2 [mm]": "149,026",
+          "Typische Anwendung": "Zugrohr BG 100 Modular / KK11"
+        }
+      ]
+    },
+    {
+      "id": "iso-2768-allgemeintoleranzen",
+      "category": "Toleranzen & Passungen",
+      "title": "Allgemeintoleranzen für Längen-, Winkel- & Formmaße (DIN ISO 2768)",
+      "norm": "DIN ISO 2768-1 & DIN ISO 2768-2",
+      "summary": "Grenzabmaße für Maße ohne direkte Toleranzangabe (f = fein, m = mittel, c = grob, v = sehr grob) sowie Form- und Lageklassen H / K / L.",
+      "columns": [
+        "Nennmaßbereich [mm]",
+        "f (fein) [mm]",
+        "m (mittel) [mm]",
+        "c (grob) [mm]",
+        "v (sehr grob) [mm]",
+        "Rundlauf / Symmetrie H / K / L [mm]"
+      ],
+      "rows": [
+        {
+          "Nennmaßbereich [mm]": "0,5 bis 3",
+          "f (fein) [mm]": "±0,05",
+          "m (mittel) [mm]": "±0,1",
+          "c (grob) [mm]": "±0,2",
+          "v (sehr grob) [mm]": "—",
+          "Rundlauf / Symmetrie H / K / L [mm]": "Rundlauf allg.: H 0,1 | K 0,2 | L 0,5"
+        },
+        {
+          "Nennmaßbereich [mm]": "über 3 bis 6",
+          "f (fein) [mm]": "±0,05",
+          "m (mittel) [mm]": "±0,1",
+          "c (grob) [mm]": "±0,3",
+          "v (sehr grob) [mm]": "±0,5",
+          "Rundlauf / Symmetrie H / K / L [mm]": "Ebenheit ≤10: H 0,02 | K 0,05 | L 0,1"
+        },
+        {
+          "Nennmaßbereich [mm]": "über 6 bis 30",
+          "f (fein) [mm]": "±0,1",
+          "m (mittel) [mm]": "±0,2",
+          "c (grob) [mm]": "±0,5",
+          "v (sehr grob) [mm]": "±1,0",
+          "Rundlauf / Symmetrie H / K / L [mm]": "Ebenheit 10–30: H 0,05 | K 0,1 | L 0,2"
+        },
+        {
+          "Nennmaßbereich [mm]": "über 30 bis 120",
+          "f (fein) [mm]": "±0,15",
+          "m (mittel) [mm]": "±0,3",
+          "c (grob) [mm]": "±0,8",
+          "v (sehr grob) [mm]": "±1,5",
+          "Rundlauf / Symmetrie H / K / L [mm]": "Rechtwinkligkeit ≤100: H 0,2 | K 0,4 | L 0,6"
+        },
+        {
+          "Nennmaßbereich [mm]": "über 120 bis 400",
+          "f (fein) [mm]": "±0,2",
+          "m (mittel) [mm]": "±0,5",
+          "c (grob) [mm]": "±1,2",
+          "v (sehr grob) [mm]": "±2,5",
+          "Rundlauf / Symmetrie H / K / L [mm]": "Rechtwinkligkeit 100–300: H 0,3 | K 0,6 | L 1,0"
+        },
+        {
+          "Nennmaßbereich [mm]": "über 400 bis 1000",
+          "f (fein) [mm]": "±0,3",
+          "m (mittel) [mm]": "±0,8",
+          "c (grob) [mm]": "±2,0",
+          "v (sehr grob) [mm]": "±4,0",
+          "Rundlauf / Symmetrie H / K / L [mm]": "Symmetrie 300–1000: H 0,8 | K 1,0 | L 1,5"
+        },
+        {
+          "Nennmaßbereich [mm]": "über 1000 bis 2000",
+          "f (fein) [mm]": "±0,5",
+          "m (mittel) [mm]": "±1,2",
+          "c (grob) [mm]": "±3,0",
+          "v (sehr grob) [mm]": "±6,0",
+          "Rundlauf / Symmetrie H / K / L [mm]": "Ebenheit 1000–3000: H 0,4 | K 0,8 | L 1,6"
+        }
+      ]
+    },
+    {
+      "id": "iso-286-passungen",
+      "category": "Toleranzen & Passungen",
+      "title": "ISO 286 Vorzugspassungen (System Einheitsbohrung H7)",
+      "norm": "DIN EN ISO 286-1 / 286-2",
+      "summary": "Häufigste Spiel-, Übergangs- und Presspassungen im Maschinenbau sowie ihre direkte Bedeutung für präzise Werkstückspannung (Rundlauf / Spannkraft).",
+      "columns": [
+        "Passung",
+        "Art",
+        "Charakteristik",
+        "Typische Anwendung",
+        "Hinweis für Spanntechnik"
+      ],
+      "rows": [
+        {
+          "Passung": "H7 / f7",
+          "Art": "Spielpassung",
+          "Charakteristik": "Leichter Laufsitz mit fühlbarem Spiel",
+          "Typische Anwendung": "Gleitlager, Führungsbuchsen, Kolbenstangen",
+          "Hinweis für Spanntechnik": "Fertigteilspannung mit glattem Spannkopf"
+        },
+        {
+          "Passung": "H7 / g6",
+          "Art": "Spielpassung",
+          "Charakteristik": "Enger Gleitsitz, von Hand verschiebbar",
+          "Typische Anwendung": "Präzisionsführungen, Wechselvorrichtungen, Zahnräder",
+          "Hinweis für Spanntechnik": "Rundlauf ≤0,010 mm anstreben (SPANNTOP / TOPlus)"
+        },
+        {
+          "Passung": "H7 / h6",
+          "Art": "Spielpassung",
+          "Charakteristik": "Schiebesitz ohne merkliches Spiel",
+          "Typische Anwendung": "Zentrierbunde, Vorrichtungsbuchsen, Spanndorn-Referenzen",
+          "Hinweis für Spanntechnik": "MANDO / MAXXOS Spanndorn mit ≤0,005–0,010 mm Rundlauf"
+        },
+        {
+          "Passung": "H7 / js6",
+          "Art": "Übergangspassung",
+          "Charakteristik": "Leichter Haftsitz, leicht montierbar",
+          "Typische Anwendung": "Wälzlager-Innenringe, präzise Kupplungen",
+          "Hinweis für Spanntechnik": "Verzugsfreie 6-Flächen-Spannung (TOPlus) empfehlenswert"
+        },
+        {
+          "Passung": "H7 / k6",
+          "Art": "Übergangspassung",
+          "Charakteristik": "Haftsitz, Montage mit leichtem Druck",
+          "Typische Anwendung": "Riemenscheiben, Wälzlager, Naben mit Passfeder",
+          "Hinweis für Spanntechnik": "Anti-Polygon-Check bei dünnwandigen Ringen durchführen"
+        },
+        {
+          "Passung": "H7 / m6",
+          "Art": "Übergangspassung",
+          "Charakteristik": "Festsitz, nur mit Presse demontierbar",
+          "Typische Anwendung": "Zahnräder, hochbelastete Lagerstellen",
+          "Hinweis für Spanntechnik": "Axialzug (Axzug) gegen Plananlage für Planlauf ≤0,005 mm"
+        },
+        {
+          "Passung": "H7 / n6",
+          "Art": "Übergangspassung",
+          "Charakteristik": "Strenger Festsitz",
+          "Typische Anwendung": "Kupplungsnaben, hochgenaue Flansche",
+          "Hinweis für Spanntechnik": "Schlichtbearbeitung mit reduzierter Spannkraft"
+        },
+        {
+          "Passung": "H7 / p6",
+          "Art": "Presspassung",
+          "Charakteristik": "Leichter Presssitz",
+          "Typische Anwendung": "Lagerbuchsen, feste Zahnräder, Einpressringe",
+          "Hinweis für Spanntechnik": "Vor- & Fertigbearbeitung ggf. mit Spannkraftabsenkung"
+        },
+        {
+          "Passung": "H7 / r6",
+          "Art": "Presspassung",
+          "Charakteristik": "Mittlerer Presssitz (Fügen mit Presse)",
+          "Typische Anwendung": "Kraftschlüssige Wellen-Naben-Verbindungen",
+          "Hinweis für Spanntechnik": "Oberflächenrauheit Ra ≤0,8 µm, thermische Stabilität beachten"
+        },
+        {
+          "Passung": "H7 / s6",
+          "Art": "Presspassung",
+          "Charakteristik": "Starker Press-/Schrumpfsitz",
+          "Typische Anwendung": "Dauerhafte Hochlast-Schrumpfverbindungen",
+          "Hinweis für Spanntechnik": "Schleifaufmaß & genaue Rundheit (IT5/IT6) vorhalten"
+        }
+      ]
+    },
+    {
+      "id": "spindelnasen-din55026",
+      "category": "Spindelnasen & Maschinen",
+      "title": "Drehmaschinen-Spindelnasen: Kurzkegel (DIN 55026 / ISO 702-1 Typ A) & Zylinderflansch",
+      "norm": "DIN 55026 / ISO 702-1 / DIN 55021",
+      "summary": "Exakte Anschlussmaße für Kurzkegel KK4 bis KK15 (A2-4 bis A2-15) sowie Zylinderflansch-Aufnahmen AP110 bis AP220.",
+      "columns": [
+        "Bezeichnung",
+        "Norm-Typ",
+        "Kegel-Ø / Zentrier-Ø [mm]",
+        "Lochkreis Ø V [mm]",
+        "Befestigungsgewinde",
+        "Passende HAINBUCH-Baugrößen"
+      ],
+      "rows": [
+        {
+          "Bezeichnung": "KK4 (A2-4)",
+          "Norm-Typ": "Kurzkegel 1:4",
+          "Kegel-Ø / Zentrier-Ø [mm]": "63,513",
+          "Lochkreis Ø V [mm]": "82,6",
+          "Befestigungsgewinde": "6 x M10 (3 x M10 Modular)",
+          "Passende HAINBUCH-Baugrößen": "BG 32, BG 42, BG 52, BG 65"
+        },
+        {
+          "Bezeichnung": "KK5 (A2-5)",
+          "Norm-Typ": "Kurzkegel 1:4",
+          "Kegel-Ø / Zentrier-Ø [mm]": "82,563",
+          "Lochkreis Ø V [mm]": "104,8",
+          "Befestigungsgewinde": "6 x M10",
+          "Passende HAINBUCH-Baugrößen": "BG 32, BG 42, BG 52, BG 65, BG 80, BG 100"
+        },
+        {
+          "Bezeichnung": "KK6 (A2-6)",
+          "Norm-Typ": "Kurzkegel 1:4",
+          "Kegel-Ø / Zentrier-Ø [mm]": "106,375",
+          "Lochkreis Ø V [mm]": "133,4",
+          "Befestigungsgewinde": "6 x M12",
+          "Passende HAINBUCH-Baugrößen": "BG 32–160 (Standard mittel)"
+        },
+        {
+          "Bezeichnung": "KK8 (A2-8)",
+          "Norm-Typ": "Kurzkegel 1:4",
+          "Kegel-Ø / Zentrier-Ø [mm]": "139,719",
+          "Lochkreis Ø V [mm]": "171,4",
+          "Befestigungsgewinde": "6 x M16",
+          "Passende HAINBUCH-Baugrößen": "BG 52–160 (Standard groß)"
+        },
+        {
+          "Bezeichnung": "KK11 (A2-11)",
+          "Norm-Typ": "Kurzkegel 1:4",
+          "Kegel-Ø / Zentrier-Ø [mm]": "196,869",
+          "Lochkreis Ø V [mm]": "235,0",
+          "Befestigungsgewinde": "6 x M20",
+          "Passende HAINBUCH-Baugrößen": "BG 100, BG 125, BG 160"
+        },
+        {
+          "Bezeichnung": "KK15 (A2-15)",
+          "Norm-Typ": "Kurzkegel 1:4",
+          "Kegel-Ø / Zentrier-Ø [mm]": "285,775",
+          "Lochkreis Ø V [mm]": "330,2",
+          "Befestigungsgewinde": "6 x M24",
+          "Passende HAINBUCH-Baugrößen": "Großfutter / Sonderflansch"
+        },
+        {
+          "Bezeichnung": "AP110 (Z110)",
+          "Norm-Typ": "Zylinderaufnahme",
+          "Kegel-Ø / Zentrier-Ø [mm]": "110,0 h5",
+          "Lochkreis Ø V [mm]": "95,0",
+          "Befestigungsgewinde": "6 x M8",
+          "Passende HAINBUCH-Baugrößen": "BG 42, BG 52, BG 65"
+        },
+        {
+          "Bezeichnung": "AP120 (Z120)",
+          "Norm-Typ": "Zylinderaufnahme",
+          "Kegel-Ø / Zentrier-Ø [mm]": "120,0 h5",
+          "Lochkreis Ø V [mm]": "104,8",
+          "Befestigungsgewinde": "6 x M10",
+          "Passende HAINBUCH-Baugrößen": "BG 42, BG 52, BG 65"
+        },
+        {
+          "Bezeichnung": "AP140 (Z140)",
+          "Norm-Typ": "Zylinderaufnahme",
+          "Kegel-Ø / Zentrier-Ø [mm]": "140,0 h5",
+          "Lochkreis Ø V [mm]": "104,8",
+          "Befestigungsgewinde": "6 x M10",
+          "Passende HAINBUCH-Baugrößen": "BG 32, BG 42, BG 52, BG 65, BG 80, BG 100"
+        },
+        {
+          "Bezeichnung": "AP170 (Z170)",
+          "Norm-Typ": "Zylinderaufnahme",
+          "Kegel-Ø / Zentrier-Ø [mm]": "170,0 h5",
+          "Lochkreis Ø V [mm]": "133,4",
+          "Befestigungsgewinde": "6 x M12",
+          "Passende HAINBUCH-Baugrößen": "BG 42, BG 65, BG 80, BG 100, BG 125, BG 160"
+        },
+        {
+          "Bezeichnung": "AP220 (Z220)",
+          "Norm-Typ": "Zylinderaufnahme",
+          "Kegel-Ø / Zentrier-Ø [mm]": "220,0 h5",
+          "Lochkreis Ø V [mm]": "171,4",
+          "Befestigungsgewinde": "6 x M16",
+          "Passende HAINBUCH-Baugrößen": "BG 65, BG 80, BG 100, BG 125, BG 160"
+        }
+      ]
+    },
+    {
+      "id": "werkstoffe-schnittdaten",
+      "category": "Werkstoffe & Schnittdaten",
+      "title": "CNC-Werkstoffe, Festigkeit, kc1.1 & Schnittdaten-Richtwerte (VHM)",
+      "norm": "ISO 513 (P / M / K / N / S / H) / Kienzle",
+      "summary": "Typische Werkstatt-Richtwerte für Drehen & Fräsen mit beschichtetem Vollhartmetall (VHM), spezifische Schnittkraft kc1.1 und Hinweise zur Werkstückspannung.",
+      "columns": [
+        "Werkstoff",
+        "Werkstoff-Nr.",
+        "ISO",
+        "Rm [MPa]",
+        "kc1.1 [N/mm²]",
+        "vc Drehen [m/min]",
+        "vc Fräsen [m/min]",
+        "Spann-Hinweis"
+      ],
+      "rows": [
+        {
+          "Werkstoff": "S235JR (St37)",
+          "Werkstoff-Nr.": "1.0038",
+          "ISO": "P",
+          "Rm [MPa]": "360–510",
+          "kc1.1 [N/mm²]": "1780",
+          "vc Drehen [m/min]": "220–320",
+          "vc Fräsen [m/min]": "180–260",
+          "Spann-Hinweis": "Langspanend, gute Spanabfuhr & geschlossenes Futter nutzen"
+        },
+        {
+          "Werkstoff": "C45 (Vergütungsstahl)",
+          "Werkstoff-Nr.": "1.0503",
+          "ISO": "P",
+          "Rm [MPa]": "650–800",
+          "kc1.1 [N/mm²]": "2000",
+          "vc Drehen [m/min]": "180–260",
+          "vc Fräsen [m/min]": "150–220",
+          "Spann-Hinweis": "Standard-Referenzstahl, hohe Haltekraft mit TOPlus / SPANNTOP"
+        },
+        {
+          "Werkstoff": "16MnCr5 (Einsatzstahl)",
+          "Werkstoff-Nr.": "1.7131",
+          "ISO": "P",
+          "Rm [MPa]": "600–850",
+          "kc1.1 [N/mm²]": "2100",
+          "vc Drehen [m/min]": "170–240",
+          "vc Fräsen [m/min]": "140–200",
+          "Spann-Hinweis": "Rohteilspannung mit Querrille/Zacken, Fertigteil glatt"
+        },
+        {
+          "Werkstoff": "42CrMo4 (vergütet)",
+          "Werkstoff-Nr.": "1.7225",
+          "ISO": "P",
+          "Rm [MPa]": "900–1100",
+          "kc1.1 [N/mm²]": "2350",
+          "vc Drehen [m/min]": "140–210",
+          "vc Fräsen [m/min]": "110–170",
+          "Spann-Hinweis": "Hohe Schnittkräfte — Sicherheitsfaktor S ≥ 2,5 & Axialzug nutzen"
+        },
+        {
+          "Werkstoff": "X5CrNi18-10 (V2A / 304)",
+          "Werkstoff-Nr.": "1.4301",
+          "ISO": "M",
+          "Rm [MPa]": "500–700",
+          "kc1.1 [N/mm²]": "2150",
+          "vc Drehen [m/min]": "120–180",
+          "vc Fräsen [m/min]": "90–140",
+          "Spann-Hinweis": "Neigt zu Kaltverfestigung & Vibration — steife Vollflächenspannung"
+        },
+        {
+          "Werkstoff": "X2CrNiMo17-12-2 (V4A / 316L)",
+          "Werkstoff-Nr.": "1.4404",
+          "ISO": "M",
+          "Rm [MPa]": "500–700",
+          "kc1.1 [N/mm²]": "2250",
+          "vc Drehen [m/min]": "100–160",
+          "vc Fräsen [m/min]": "80–125",
+          "Spann-Hinweis": "Hohe Wärmeentwicklung — konstante Spannkraft & kurze Auskragung"
+        },
+        {
+          "Werkstoff": "EN-GJL-250 (Grauguss GG25)",
+          "Werkstoff-Nr.": "0.6025",
+          "ISO": "K",
+          "Rm [MPa]": "250",
+          "kc1.1 [N/mm²]": "1150",
+          "vc Drehen [m/min]": "200–320",
+          "vc Fräsen [m/min]": "160–240",
+          "Spann-Hinweis": "Abrasiver Gussstaub — vulkanisierte Spannköpfe (schmutzdicht!)"
+        },
+        {
+          "Werkstoff": "EN-GJS-500-7 (Sphäroguss)",
+          "Werkstoff-Nr.": "0.7050",
+          "ISO": "K",
+          "Rm [MPa]": "500",
+          "kc1.1 [N/mm²]": "1450",
+          "vc Drehen [m/min]": "160–240",
+          "vc Fräsen [m/min]": "130–190",
+          "Spann-Hinweis": "Guss-Rohteiltoleranzen beachten (ggf. B-Top / InoFlex 4-Backen)"
+        },
+        {
+          "Werkstoff": "AlMgSi1 (EN AW-6082)",
+          "Werkstoff-Nr.": "3.2315",
+          "ISO": "N",
+          "Rm [MPa]": "290–340",
+          "kc1.1 [N/mm²]": "700",
+          "vc Drehen [m/min]": "400–900",
+          "vc Fräsen [m/min]": "350–800",
+          "Spann-Hinweis": "Hohe Drehzahlen -> Fliehkraftreserve! Dünnwand-Verzug prüfen"
+        },
+        {
+          "Werkstoff": "AlCuMgPb (EN AW-2007)",
+          "Werkstoff-Nr.": "3.1645",
+          "ISO": "N",
+          "Rm [MPa]": "340–400",
+          "kc1.1 [N/mm²]": "680",
+          "vc Drehen [m/min]": "450–1000",
+          "vc Fräsen [m/min]": "400–850",
+          "Spann-Hinweis": "Kurzspanend, hohe Drehzahlen -> leichte CFK-/TOPlus-Futter ideal"
+        },
+        {
+          "Werkstoff": "CuZn39Pb3 (Messing MS58)",
+          "Werkstoff-Nr.": "2.0401",
+          "ISO": "N",
+          "Rm [MPa]": "380–500",
+          "kc1.1 [N/mm²]": "780",
+          "vc Drehen [m/min]": "300–550",
+          "vc Fräsen [m/min]": "250–450",
+          "Spann-Hinweis": "Keine Druckmarken auf Sichtflächen -> glatter Spannkopf / Kunststoff"
+        },
+        {
+          "Werkstoff": "Ti6Al4V (Titan Grade 5)",
+          "Werkstoff-Nr.": "3.7165",
+          "ISO": "S",
+          "Rm [MPa]": "950–1150",
+          "kc1.1 [N/mm²]": "1950",
+          "vc Drehen [m/min]": "45–75",
+          "vc Fräsen [m/min]": "40–65",
+          "Spann-Hinweis": "Extrem schwingungsanfällig — maximale Steifigkeit (TOPlus / MAXXOS)"
+        },
+        {
+          "Werkstoff": "Inconel 718 (Ni-Basis)",
+          "Werkstoff-Nr.": "2.4668",
+          "ISO": "S",
+          "Rm [MPa]": "1240–1400",
+          "kc1.1 [N/mm²]": "3100",
+          "vc Drehen [m/min]": "25–45",
+          "vc Fräsen [m/min]": "20–35",
+          "Spann-Hinweis": "Sehr hohe Schnittkraft — maximale Haltekraft & Axialanschlag"
+        },
+        {
+          "Werkstoff": "100Cr6 gehärtet (58–62 HRC)",
+          "Werkstoff-Nr.": "1.3505",
+          "ISO": "H",
+          "Rm [MPa]": "2000+",
+          "kc1.1 [N/mm²]": "3400",
+          "vc Drehen [m/min]": "110–180 (CBN)",
+          "vc Fräsen [m/min]": "80–140",
+          "Spann-Hinweis": "Hartdrehen erfordert Rundlauf ≤0,005 mm (TOPlus premium / MANDO)"
+        }
+      ]
+    },
+    {
+      "id": "form-lagetoleranzen",
+      "category": "Form, Lage & Oberfläche",
+      "title": "Form- & Lagetoleranzen (DIN EN ISO 1101)",
+      "norm": "DIN EN ISO 1101",
+      "summary": "Übersicht aller 14 Form-, Richtungs-, Orts- und Lauftoleranzen mit Bezugspflicht und konkreter Bedeutung für das Spannkonzept.",
+      "columns": [
+        "Symbol",
+        "Eigenschaft",
+        "Gruppe",
+        "Bezug nötig?",
+        "Bedeutung für Werkstückspannung"
+      ],
+      "rows": [
+        {
+          "Symbol": "⏤",
+          "Eigenschaft": "Geradheit",
+          "Gruppe": "Form",
+          "Bezug nötig?": "Nein",
+          "Bedeutung für Werkstückspannung": "Keine Biegebelastung durch unebene Spannflächen"
+        },
+        {
+          "Symbol": "⏥",
+          "Eigenschaft": "Ebenheit",
+          "Gruppe": "Form",
+          "Bezug nötig?": "Nein",
+          "Bedeutung für Werkstückspannung": "Präzise geschliffene Plananlage / Axialzug (Axzug)"
+        },
+        {
+          "Symbol": "○",
+          "Eigenschaft": "Rundheit",
+          "Gruppe": "Form",
+          "Bezug nötig?": "Nein",
+          "Bedeutung für Werkstückspannung": "Anti-Polygon-Effekt vermeiden! 6-Flächen-Spannung statt 3-Backen"
+        },
+        {
+          "Symbol": "⌭",
+          "Eigenschaft": "Zylinderform",
+          "Gruppe": "Form",
+          "Bezug nötig?": "Nein",
+          "Bedeutung für Werkstückspannung": "Gleichmäßige Flächenpressung über die gesamte Spannlänge"
+        },
+        {
+          "Symbol": "∥",
+          "Eigenschaft": "Parallelität",
+          "Gruppe": "Richtung",
+          "Bezug nötig?": "Ja",
+          "Bedeutung für Werkstückspannung": "Saubere Werkstück-Plananlage (vario Anschlag / Axzug)"
+        },
+        {
+          "Symbol": "⊥",
+          "Eigenschaft": "Rechtwinkligkeit",
+          "Gruppe": "Richtung",
+          "Bezug nötig?": "Ja",
+          "Bedeutung für Werkstückspannung": "Spannfutter-Axzug zieht Werkstück definiert gegen den Anschlag"
+        },
+        {
+          "Symbol": "∠",
+          "Eigenschaft": "Neigung",
+          "Gruppe": "Richtung",
+          "Bezug nötig?": "Ja",
+          "Bedeutung für Werkstückspannung": "Definierte Nullpunkt-Referenz (DOCKLOCK / MANOK)"
+        },
+        {
+          "Symbol": "⌖",
+          "Eigenschaft": "Position",
+          "Gruppe": "Ort",
+          "Bezug nötig?": "Ja",
+          "Bedeutung für Werkstückspannung": "Wiederholgenauigkeit ≤0,005 mm beim Umspannen entscheidend"
+        },
+        {
+          "Symbol": "◎",
+          "Eigenschaft": "Konzentrizität / Koaxialität",
+          "Gruppe": "Ort",
+          "Bezug nötig?": "Ja",
+          "Bedeutung für Werkstückspannung": "Futter-Rundlauf ≤0,010 mm (SPANNTOP / TOPlus / MANDO)"
+        },
+        {
+          "Symbol": "⌯",
+          "Eigenschaft": "Symmetrie",
+          "Gruppe": "Ort",
+          "Bezug nötig?": "Ja",
+          "Bedeutung für Werkstückspannung": "Zentrisch spannende Vorrichtungen (MANOK / InoFlex)"
+        },
+        {
+          "Symbol": "↗",
+          "Eigenschaft": "Rundlauf (einfach)",
+          "Gruppe": "Lauf",
+          "Bezug nötig?": "Ja",
+          "Bedeutung für Werkstückspannung": "Spannmittel-Rundlauf direkt entscheidend: TOPlus ≤0,010 mm, MANDO ≤0,005 mm"
+        },
+        {
+          "Symbol": "⌰",
+          "Eigenschaft": "Gesamtlauf (Rund- & Planlauf)",
+          "Gruppe": "Lauf",
+          "Bezug nötig?": "Ja",
+          "Bedeutung für Werkstückspannung": "Höchste Anforderung: TOPlus premium / MANDO T212 + Plananlage"
+        }
+      ]
+    },
+    {
+      "id": "oberflaechenrauheit",
+      "category": "Form, Lage & Oberfläche",
+      "title": "Oberflächenrauheit Ra / Rz & Fertigungsverfahren (DIN EN ISO 21920)",
+      "norm": "DIN EN ISO 21920 / ISO 4287",
+      "summary": "Umrechnungsrichtwerte zwischen Mittenrauwert Ra und gemittelter Rautiefe Rz sowie Zuordnung zu CNC-Bearbeitungsverfahren.",
+      "columns": [
+        "Ra [µm]",
+        "Rz Richtwert [µm]",
+        "Typisches Verfahren",
+        "Typische Funktion / Anwendung"
+      ],
+      "rows": [
+        {
+          "Ra [µm]": "25",
+          "Rz Richtwert [µm]": "100",
+          "Typisches Verfahren": "Sägen, Schmieden, Gießen, grobes Schruppen",
+          "Typische Funktion / Anwendung": "Freie, unbearbeitete Flächen ohne Funktionsanforderung"
+        },
+        {
+          "Ra [µm]": "12,5",
+          "Rz Richtwert [µm]": "63",
+          "Typisches Verfahren": "Schruppdrehen, Schruppfräsen",
+          "Typische Funktion / Anwendung": "Untergeordnete Flächen, Vorbearbeitung"
+        },
+        {
+          "Ra [µm]": "6,3",
+          "Rz Richtwert [µm]": "25",
+          "Typisches Verfahren": "Normal-Drehen, Fräsen, Bohren",
+          "Typische Funktion / Anwendung": "Auflageflächen, Flansche, Standard-Bauteile"
+        },
+        {
+          "Ra [µm]": "3,2",
+          "Rz Richtwert [µm]": "16",
+          "Typisches Verfahren": "Schlichtdrehen, Schlichtfräsen",
+          "Typische Funktion / Anwendung": "Maschinenbauteile, Passflächen IT8–IT9"
+        },
+        {
+          "Ra [µm]": "1,6",
+          "Rz Richtwert [µm]": "6,3–10",
+          "Typisches Verfahren": "Feindrehen, Feinbohren, Reiben",
+          "Typische Funktion / Anwendung": "Standard-Passungsflächen (z. B. H7), ruhende Dichtflächen"
+        },
+        {
+          "Ra [µm]": "0,8",
+          "Rz Richtwert [µm]": "4,0–6,3",
+          "Typisches Verfahren": "Feinstdrehen, Hartdrehen, Rundschleifen",
+          "Typische Funktion / Anwendung": "Wälzlagersitze, O-Ring-Dichtflächen, hochbelastete Passungen"
+        },
+        {
+          "Ra [µm]": "0,4",
+          "Rz Richtwert [µm]": "1,6–2,5",
+          "Typisches Verfahren": "Feinschleifen, Hartdrehen (CBN), Rollieren",
+          "Typische Funktion / Anwendung": "Wellendichtringe, Hydraulikkolben, Präzisionslagersitze"
+        },
+        {
+          "Ra [µm]": "0,1–0,2",
+          "Rz Richtwert [µm]": "0,6–1,2",
+          "Typisches Verfahren": "Honen, Läppen, Superfinishen",
+          "Typische Funktion / Anwendung": "Messflächen, Hydraulikzylinder, Hochdruck-Dichtsitze"
+        }
+      ]
+    },
+    {
+      "id": "passfedern-din6885",
+      "category": "Maschinenelemente",
+      "title": "Passfedern & Passfedernuten (DIN 6885-A)",
+      "norm": "DIN 6885-1 Form A",
+      "summary": "Genormte Breite b, Höhe h, Wellennuttiefe t1 und Nabennuttiefe t2 nach Wellendurchmesser.",
+      "columns": [
+        "Wellen-Ø d1 [mm]",
+        "Breite b [mm]",
+        "Höhe h [mm]",
+        "Wellennut t1 [mm]",
+        "Nabennut t2 [mm]"
+      ],
+      "rows": [
+        {
+          "Wellen-Ø d1 [mm]": "über 8 bis 10",
+          "Breite b [mm]": "3",
+          "Höhe h [mm]": "3",
+          "Wellennut t1 [mm]": "1,8",
+          "Nabennut t2 [mm]": "1,4"
+        },
+        {
+          "Wellen-Ø d1 [mm]": "über 10 bis 12",
+          "Breite b [mm]": "4",
+          "Höhe h [mm]": "4",
+          "Wellennut t1 [mm]": "2,5",
+          "Nabennut t2 [mm]": "1,8"
+        },
+        {
+          "Wellen-Ø d1 [mm]": "über 12 bis 17",
+          "Breite b [mm]": "5",
+          "Höhe h [mm]": "5",
+          "Wellennut t1 [mm]": "3,0",
+          "Nabennut t2 [mm]": "2,3"
+        },
+        {
+          "Wellen-Ø d1 [mm]": "über 17 bis 22",
+          "Breite b [mm]": "6",
+          "Höhe h [mm]": "6",
+          "Wellennut t1 [mm]": "3,5",
+          "Nabennut t2 [mm]": "2,8"
+        },
+        {
+          "Wellen-Ø d1 [mm]": "über 22 bis 30",
+          "Breite b [mm]": "8",
+          "Höhe h [mm]": "7",
+          "Wellennut t1 [mm]": "4,0",
+          "Nabennut t2 [mm]": "3,3"
+        },
+        {
+          "Wellen-Ø d1 [mm]": "über 30 bis 38",
+          "Breite b [mm]": "10",
+          "Höhe h [mm]": "8",
+          "Wellennut t1 [mm]": "5,0",
+          "Nabennut t2 [mm]": "3,3"
+        },
+        {
+          "Wellen-Ø d1 [mm]": "über 38 bis 44",
+          "Breite b [mm]": "12",
+          "Höhe h [mm]": "8",
+          "Wellennut t1 [mm]": "5,0",
+          "Nabennut t2 [mm]": "3,3"
+        },
+        {
+          "Wellen-Ø d1 [mm]": "über 44 bis 50",
+          "Breite b [mm]": "14",
+          "Höhe h [mm]": "9",
+          "Wellennut t1 [mm]": "5,5",
+          "Nabennut t2 [mm]": "3,8"
+        },
+        {
+          "Wellen-Ø d1 [mm]": "über 50 bis 58",
+          "Breite b [mm]": "16",
+          "Höhe h [mm]": "10",
+          "Wellennut t1 [mm]": "6,0",
+          "Nabennut t2 [mm]": "4,3"
+        },
+        {
+          "Wellen-Ø d1 [mm]": "über 58 bis 65",
+          "Breite b [mm]": "18",
+          "Höhe h [mm]": "11",
+          "Wellennut t1 [mm]": "7,0",
+          "Nabennut t2 [mm]": "4,4"
+        },
+        {
+          "Wellen-Ø d1 [mm]": "über 65 bis 75",
+          "Breite b [mm]": "20",
+          "Höhe h [mm]": "12",
+          "Wellennut t1 [mm]": "7,5",
+          "Nabennut t2 [mm]": "4,9"
+        },
+        {
+          "Wellen-Ø d1 [mm]": "über 75 bis 85",
+          "Breite b [mm]": "22",
+          "Höhe h [mm]": "14",
+          "Wellennut t1 [mm]": "9,0",
+          "Nabennut t2 [mm]": "5,4"
+        },
+        {
+          "Wellen-Ø d1 [mm]": "über 85 bis 95",
+          "Breite b [mm]": "25",
+          "Höhe h [mm]": "14",
+          "Wellennut t1 [mm]": "9,0",
+          "Nabennut t2 [mm]": "5,4"
+        },
+        {
+          "Wellen-Ø d1 [mm]": "über 95 bis 110",
+          "Breite b [mm]": "28",
+          "Höhe h [mm]": "16",
+          "Wellennut t1 [mm]": "10,0",
+          "Nabennut t2 [mm]": "6,4"
+        }
+      ]
+    },
+    {
+      "id": "fachkunde-formeln",
+      "category": "Fachkunde & Formeln",
+      "title": "Zerspanungs- & Spanntechnik-Formeln (Fachkunde CNC)",
+      "norm": "DIN 6580 / Kienzle / Spanntechnik",
+      "summary": "Alle zentralen Berechnungsformeln für Drehzahl, Vorschub, Zeitspanvolumen, Schnittkraft, Schnittleistung, Fliehkraftverlust und Oberflächenrauheit.",
+      "columns": [
+        "Größe",
+        "Formel",
+        "Einheit",
+        "Praxis-Erläuterung"
+      ],
+      "rows": [
+        {
+          "Größe": "Drehzahl n",
+          "Formel": "n = (vc · 1000) / (π · d)",
+          "Einheit": "min⁻¹ (U/min)",
+          "Praxis-Erläuterung": "d = Werkstück-Ø (Drehen) bzw. Werkzeug-Ø (Fräsen/Bohren) in mm"
+        },
+        {
+          "Größe": "Schnittgeschwindigkeit vc",
+          "Formel": "vc = (π · d · n) / 1000",
+          "Einheit": "m/min",
+          "Praxis-Erläuterung": "Relativgeschwindigkeit zwischen Schneide und Werkstück"
+        },
+        {
+          "Größe": "Vorschubgeschwindigkeit vf",
+          "Formel": "vf = n · f (Drehen) | vf = n · z · fz (Fräsen)",
+          "Einheit": "mm/min",
+          "Praxis-Erläuterung": "z = Schneidenzahl, fz = Zahnvorschub in mm"
+        },
+        {
+          "Größe": "Zeitspanvolumen Q (Drehen)",
+          "Formel": "Q = ap · f · vc",
+          "Einheit": "cm³/min",
+          "Praxis-Erläuterung": "ap = Schnitttiefe [mm], f = Vorschub [mm/U], vc [m/min]"
+        },
+        {
+          "Größe": "Zeitspanvolumen Q (Fräsen)",
+          "Formel": "Q = (ap · ae · vf) / 1000",
+          "Einheit": "cm³/min",
+          "Praxis-Erläuterung": "ae = Eingriffsbreite [mm], ap = Schnitttiefe [mm], vf [mm/min]"
+        },
+        {
+          "Größe": "Schnittkraft Fc (Kienzle)",
+          "Formel": "Fc = b · h^(1 - mc) · kc1.1",
+          "Einheit": "N",
+          "Praxis-Erläuterung": "b = Spanungsbreite, h = Spanungsdicke, kc1.1 aus Werkstofftabelle"
+        },
+        {
+          "Größe": "Schnittleistung Pc",
+          "Formel": "Pc = (Fc · vc) / 60000",
+          "Einheit": "kW",
+          "Praxis-Erläuterung": "Antriebsleistung Pmot = Pc / η (Wirkungsgrad η ≈ 0,80–0,85)"
+        },
+        {
+          "Größe": "Theoretische Rautiefe Rth",
+          "Formel": "Rth ≈ (f² · 1000) / (8 · rε)",
+          "Einheit": "µm",
+          "Praxis-Erläuterung": "f = Vorschub [mm], rε = Eckenradius der Wendeschneidplatte [mm]"
+        },
+        {
+          "Größe": "Fliehkraftverlust Fz (Spannfutter)",
+          "Formel": "Fz = m · r · (2 · π · n / 60)²",
+          "Einheit": "N",
+          "Praxis-Erläuterung": "Steigt quadratisch mit der Drehzahl! Spannköpfe haben viel geringere Masse als schwere Backen -> hohe Drehzahlreserve."
+        },
+        {
+          "Größe": "Spannkraft-Sicherheit S",
+          "Formel": "F_sp,dyn ≥ S · (M_zersp / (r_sp · μ))",
+          "Einheit": "Faktor S ≥ 2,0–2,5",
+          "Praxis-Erläuterung": "Reibwert μ: glatt ≈ 0,10–0,15 | Querrille ≈ 0,25–0,35 | Zacken ≈ 0,40–0,50"
+        },
+        {
+          "Größe": "Anti-Polygon-Regel (Dünnwand)",
+          "Formel": "Wandstärke s / Ø < 0,08 → Vollflächenspannung",
+          "Einheit": "Verhältnis s/D",
+          "Praxis-Erläuterung": "Bei dünnwandigen Ringen/Buchsen vermeiden 6-Flächen-Spannköpfe (TOPlus) oder MANDO-Dorne den 3-Backen-Dreieckverzug."
+        }
+      ]
+    },
+    {
+      "id": "gewinde-zoll-rohr",
+      "category": "Gewinde & Kernlöcher",
+      "title": "Rohr-, Zoll- & US-Gewinde (BSP G ISO 228-1, NPT & UNC)",
+      "norm": "DIN EN ISO 228-1 / ANSI B1.20.1 / ASME B1.1",
+      "summary": "Whitworth-Rohrgewinde (zylindrisch G für Hydraulik/Pneumatik/DOCKLOCK), kegelige NPT-Gewinde und US-Regelgewinde UNC mit Kernloch-Vorbohrdurchmesser.",
+      "columns": [
+        "Gewinde",
+        "Norm",
+        "Außen-Ø [mm]",
+        "Gänge / Zoll",
+        "Steigung [mm]",
+        "Kernloch [mm]",
+        "Anwendung"
+      ],
+      "rows": [
+        {
+          "Gewinde": "G 1/8\"",
+          "Norm": "BSP / ISO 228",
+          "Außen-Ø [mm]": "9,728",
+          "Gänge / Zoll": "28",
+          "Steigung [mm]": "0,907",
+          "Kernloch [mm]": "8,8",
+          "Anwendung": "Pneumatik, DOCKLOCK Luftanschluss"
+        },
+        {
+          "Gewinde": "G 1/4\"",
+          "Norm": "BSP / ISO 228",
+          "Außen-Ø [mm]": "13,157",
+          "Gänge / Zoll": "19",
+          "Steigung [mm]": "1,337",
+          "Kernloch [mm]": "11,8",
+          "Anwendung": "Hydraulik, DOCKLOCK Ölanschluss, KSS"
+        },
+        {
+          "Gewinde": "G 3/8\"",
+          "Norm": "BSP / ISO 228",
+          "Außen-Ø [mm]": "16,662",
+          "Gänge / Zoll": "19",
+          "Steigung [mm]": "1,337",
+          "Kernloch [mm]": "15,25",
+          "Anwendung": "Hydraulikleitungen, Reduzierungen"
+        },
+        {
+          "Gewinde": "G 1/2\"",
+          "Norm": "BSP / ISO 228",
+          "Außen-Ø [mm]": "20,955",
+          "Gänge / Zoll": "14",
+          "Steigung [mm]": "1,814",
+          "Kernloch [mm]": "19,0",
+          "Anwendung": "Kühlmittel, Hydraulik-Verteiler"
+        },
+        {
+          "Gewinde": "G 3/4\"",
+          "Norm": "BSP / ISO 228",
+          "Außen-Ø [mm]": "26,441",
+          "Gänge / Zoll": "14",
+          "Steigung [mm]": "1,814",
+          "Kernloch [mm]": "24,5",
+          "Anwendung": "Maschinen-Anschlüsse, Ventile"
+        },
+        {
+          "Gewinde": "G 1\"",
+          "Norm": "BSP / ISO 228",
+          "Außen-Ø [mm]": "33,249",
+          "Gänge / Zoll": "11",
+          "Steigung [mm]": "2,309",
+          "Kernloch [mm]": "30,75",
+          "Anwendung": "Große Medienleitungen"
+        },
+        {
+          "Gewinde": "1/8\"-27 NPT",
+          "Norm": "NPT kegelig 1:16",
+          "Außen-Ø [mm]": "10,287",
+          "Gänge / Zoll": "27",
+          "Steigung [mm]": "0,941",
+          "Kernloch [mm]": "8,5",
+          "Anwendung": "US-Hydraulik / selbstdichtend"
+        },
+        {
+          "Gewinde": "1/4\"-18 NPT",
+          "Norm": "NPT kegelig 1:16",
+          "Außen-Ø [mm]": "13,716",
+          "Gänge / Zoll": "18",
+          "Steigung [mm]": "1,411",
+          "Kernloch [mm]": "11,1",
+          "Anwendung": "US-Maschinen, Druckluft / Öl"
+        },
+        {
+          "Gewinde": "3/8\"-18 NPT",
+          "Norm": "NPT kegelig 1:16",
+          "Außen-Ø [mm]": "17,145",
+          "Gänge / Zoll": "18",
+          "Steigung [mm]": "1,411",
+          "Kernloch [mm]": "14,5",
+          "Anwendung": "US-Hydraulikblöcke"
+        },
+        {
+          "Gewinde": "1/2\"-14 NPT",
+          "Norm": "NPT kegelig 1:16",
+          "Außen-Ø [mm]": "21,336",
+          "Gänge / Zoll": "14",
+          "Steigung [mm]": "1,814",
+          "Kernloch [mm]": "17,8",
+          "Anwendung": "US-Prozess- & Hydrauliktechnik"
+        },
+        {
+          "Gewinde": "1/4\"-20 UNC",
+          "Norm": "ASME B1.1",
+          "Außen-Ø [mm]": "6,350",
+          "Gänge / Zoll": "20",
+          "Steigung [mm]": "1,270",
+          "Kernloch [mm]": "5,1",
+          "Anwendung": "US-Standardbefestigung (≈ M6)"
+        },
+        {
+          "Gewinde": "5/16\"-18 UNC",
+          "Norm": "ASME B1.1",
+          "Außen-Ø [mm]": "7,938",
+          "Gänge / Zoll": "18",
+          "Steigung [mm]": "1,411",
+          "Kernloch [mm]": "6,6",
+          "Anwendung": "US-Standardbefestigung (≈ M8)"
+        },
+        {
+          "Gewinde": "3/8\"-16 UNC",
+          "Norm": "ASME B1.1",
+          "Außen-Ø [mm]": "9,525",
+          "Gänge / Zoll": "16",
+          "Steigung [mm]": "1,588",
+          "Kernloch [mm]": "8,0",
+          "Anwendung": "US-Standardbefestigung (≈ M10)"
+        },
+        {
+          "Gewinde": "1/2\"-13 UNC",
+          "Norm": "ASME B1.1",
+          "Außen-Ø [mm]": "12,700",
+          "Gänge / Zoll": "13",
+          "Steigung [mm]": "1,954",
+          "Kernloch [mm]": "10,8",
+          "Anwendung": "US-Vorrichtungsbau (≈ M12)"
+        },
+        {
+          "Gewinde": "5/8\"-11 UNC",
+          "Norm": "ASME B1.1",
+          "Außen-Ø [mm]": "15,875",
+          "Gänge / Zoll": "11",
+          "Steigung [mm]": "2,309",
+          "Kernloch [mm]": "13,5",
+          "Anwendung": "US-Spannmittel / Flansche (≈ M16)"
+        }
+      ]
+    },
+    {
+      "id": "senkungen-din974",
+      "category": "Maschinenelemente",
+      "title": "Senkungen für Zylinderschrauben & Senkschrauben (DIN 974-1 / DIN 74)",
+      "norm": "DIN 974-1 / ISO 4762 / ISO 10642",
+      "summary": "Flachsenkungen (Durchgangsloch d1, Senk-Ø d2, Senktiefe t1 für Innensechskant-Zylinderschrauben) sowie 90°-Kegelsenkungen für Senkschrauben.",
+      "columns": [
+        "Gewinde",
+        "Durchgang d1 mittel [mm]",
+        "Flachsenkung d2 [mm]",
+        "Senktiefe t1 [mm]",
+        "90°-Senk-Ø d3 [mm]",
+        "Innensechskant SW [mm]"
+      ],
+      "rows": [
+        {
+          "Gewinde": "M3",
+          "Durchgang d1 mittel [mm]": "3,4",
+          "Flachsenkung d2 [mm]": "6,5",
+          "Senktiefe t1 [mm]": "3,4",
+          "90°-Senk-Ø d3 [mm]": "6,9",
+          "Innensechskant SW [mm]": "2,5"
+        },
+        {
+          "Gewinde": "M4",
+          "Durchgang d1 mittel [mm]": "4,5",
+          "Flachsenkung d2 [mm]": "8,0",
+          "Senktiefe t1 [mm]": "4,4",
+          "90°-Senk-Ø d3 [mm]": "9,2",
+          "Innensechskant SW [mm]": "3"
+        },
+        {
+          "Gewinde": "M5",
+          "Durchgang d1 mittel [mm]": "5,5",
+          "Flachsenkung d2 [mm]": "10,0",
+          "Senktiefe t1 [mm]": "5,4",
+          "90°-Senk-Ø d3 [mm]": "11,5",
+          "Innensechskant SW [mm]": "4"
+        },
+        {
+          "Gewinde": "M6",
+          "Durchgang d1 mittel [mm]": "6,6",
+          "Flachsenkung d2 [mm]": "11,0",
+          "Senktiefe t1 [mm]": "6,4",
+          "90°-Senk-Ø d3 [mm]": "13,7",
+          "Innensechskant SW [mm]": "5"
+        },
+        {
+          "Gewinde": "M8",
+          "Durchgang d1 mittel [mm]": "9,0",
+          "Flachsenkung d2 [mm]": "15,0",
+          "Senktiefe t1 [mm]": "8,6",
+          "90°-Senk-Ø d3 [mm]": "18,3",
+          "Innensechskant SW [mm]": "6"
+        },
+        {
+          "Gewinde": "M10",
+          "Durchgang d1 mittel [mm]": "11,0",
+          "Flachsenkung d2 [mm]": "18,0",
+          "Senktiefe t1 [mm]": "10,6",
+          "90°-Senk-Ø d3 [mm]": "22,7",
+          "Innensechskant SW [mm]": "8"
+        },
+        {
+          "Gewinde": "M12",
+          "Durchgang d1 mittel [mm]": "13,5",
+          "Flachsenkung d2 [mm]": "20,0",
+          "Senktiefe t1 [mm]": "12,6",
+          "90°-Senk-Ø d3 [mm]": "27,2",
+          "Innensechskant SW [mm]": "10"
+        },
+        {
+          "Gewinde": "M16",
+          "Durchgang d1 mittel [mm]": "17,5",
+          "Flachsenkung d2 [mm]": "26,0",
+          "Senktiefe t1 [mm]": "16,6",
+          "90°-Senk-Ø d3 [mm]": "34,0",
+          "Innensechskant SW [mm]": "14"
+        },
+        {
+          "Gewinde": "M20",
+          "Durchgang d1 mittel [mm]": "22,0",
+          "Flachsenkung d2 [mm]": "33,0",
+          "Senktiefe t1 [mm]": "20,6",
+          "90°-Senk-Ø d3 [mm]": "40,7",
+          "Innensechskant SW [mm]": "17"
+        },
+        {
+          "Gewinde": "M24",
+          "Durchgang d1 mittel [mm]": "26,0",
+          "Flachsenkung d2 [mm]": "40,0",
+          "Senktiefe t1 [mm]": "24,6",
+          "90°-Senk-Ø d3 [mm]": "47,5",
+          "Innensechskant SW [mm]": "19"
+        }
+      ]
+    },
+    {
+      "id": "freistiche-din509",
+      "category": "Maschinenelemente",
+      "title": "Freistiche an Drehteilen (DIN 509 Form E & F / Gewindefreistiche DIN 76)",
+      "norm": "DIN 509 / DIN 76-1",
+      "summary": "Genormte Rund- und Planfreistiche für Wellen-Absätze (Lagersitze / Schleifflächen) sowie Gewindefreistiche für Außen- und Innengewinde.",
+      "columns": [
+        "Bezeichnung",
+        "Form / Norm",
+        "Radius r [mm]",
+        "Tiefe t1 [mm]",
+        "Plan-Tiefe t2 [mm]",
+        "Breite f [mm]",
+        "Wellen-Ø / Gewinde"
+      ],
+      "rows": [
+        {
+          "Bezeichnung": "E 0,4 x 0,2",
+          "Form / Norm": "DIN 509 Form E (Zylinder)",
+          "Radius r [mm]": "0,4",
+          "Tiefe t1 [mm]": "0,2",
+          "Plan-Tiefe t2 [mm]": "—",
+          "Breite f [mm]": "2,0",
+          "Wellen-Ø / Gewinde": "Ø 3 bis 18 mm"
+        },
+        {
+          "Bezeichnung": "E 0,6 x 0,2",
+          "Form / Norm": "DIN 509 Form E (Zylinder)",
+          "Radius r [mm]": "0,6",
+          "Tiefe t1 [mm]": "0,2",
+          "Plan-Tiefe t2 [mm]": "—",
+          "Breite f [mm]": "2,0",
+          "Wellen-Ø / Gewinde": "Ø 10 bis 18 mm"
+        },
+        {
+          "Bezeichnung": "E 0,8 x 0,3",
+          "Form / Norm": "DIN 509 Form E (Zylinder)",
+          "Radius r [mm]": "0,8",
+          "Tiefe t1 [mm]": "0,3",
+          "Plan-Tiefe t2 [mm]": "—",
+          "Breite f [mm]": "2,5",
+          "Wellen-Ø / Gewinde": "Ø 18 bis 80 mm (Standard)"
+        },
+        {
+          "Bezeichnung": "E 1,2 x 0,4",
+          "Form / Norm": "DIN 509 Form E (Zylinder)",
+          "Radius r [mm]": "1,2",
+          "Tiefe t1 [mm]": "0,4",
+          "Plan-Tiefe t2 [mm]": "—",
+          "Breite f [mm]": "4,0",
+          "Wellen-Ø / Gewinde": "Ø 80 bis 120 mm"
+        },
+        {
+          "Bezeichnung": "E 2,5 x 0,4",
+          "Form / Norm": "DIN 509 Form E (Zylinder)",
+          "Radius r [mm]": "2,5",
+          "Tiefe t1 [mm]": "0,4",
+          "Plan-Tiefe t2 [mm]": "—",
+          "Breite f [mm]": "5,0",
+          "Wellen-Ø / Gewinde": "über Ø 120 mm"
+        },
+        {
+          "Bezeichnung": "F 0,6 x 0,3",
+          "Form / Norm": "DIN 509 Form F (Zyl. + Plan)",
+          "Radius r [mm]": "0,6",
+          "Tiefe t1 [mm]": "0,3",
+          "Plan-Tiefe t2 [mm]": "0,2",
+          "Breite f [mm]": "2,0",
+          "Wellen-Ø / Gewinde": "Ø 10 bis 18 mm (Plan + Ø geschliffen)"
+        },
+        {
+          "Bezeichnung": "F 0,8 x 0,3",
+          "Form / Norm": "DIN 509 Form F (Zyl. + Plan)",
+          "Radius r [mm]": "0,8",
+          "Tiefe t1 [mm]": "0,3",
+          "Plan-Tiefe t2 [mm]": "0,2",
+          "Breite f [mm]": "2,5",
+          "Wellen-Ø / Gewinde": "Ø 18 bis 80 mm (Plan + Ø geschliffen)"
+        },
+        {
+          "Bezeichnung": "F 1,2 x 0,4",
+          "Form / Norm": "DIN 509 Form F (Zyl. + Plan)",
+          "Radius r [mm]": "1,2",
+          "Tiefe t1 [mm]": "0,4",
+          "Plan-Tiefe t2 [mm]": "0,3",
+          "Breite f [mm]": "4,0",
+          "Wellen-Ø / Gewinde": "Ø 80 bis 120 mm (Plan + Ø geschliffen)"
+        },
+        {
+          "Bezeichnung": "DIN 76-A P=1,0",
+          "Form / Norm": "Gewindefreistich außen",
+          "Radius r [mm]": "0,6",
+          "Tiefe t1 [mm]": "Ø d - 1,6",
+          "Plan-Tiefe t2 [mm]": "—",
+          "Breite f [mm]": "3,5 (g1)",
+          "Wellen-Ø / Gewinde": "M6 / Feingewinde P=1,0"
+        },
+        {
+          "Bezeichnung": "DIN 76-A P=1,5",
+          "Form / Norm": "Gewindefreistich außen",
+          "Radius r [mm]": "0,8",
+          "Tiefe t1 [mm]": "Ø d - 2,3",
+          "Plan-Tiefe t2 [mm]": "—",
+          "Breite f [mm]": "5,2 (g1)",
+          "Wellen-Ø / Gewinde": "M10 / Zugrohrgewinde P=1,5"
+        },
+        {
+          "Bezeichnung": "DIN 76-A P=2,0",
+          "Form / Norm": "Gewindefreistich außen",
+          "Radius r [mm]": "1,0",
+          "Tiefe t1 [mm]": "Ø d - 3,0",
+          "Plan-Tiefe t2 [mm]": "—",
+          "Breite f [mm]": "6,8 (g1)",
+          "Wellen-Ø / Gewinde": "M14 / M16"
+        }
+      ]
+    },
+    {
+      "id": "sicherungsringe-din471-472",
+      "category": "Maschinenelemente",
+      "title": "Sicherungsringe & Einstiche (DIN 471 Welle & DIN 472 Bohrung)",
+      "norm": "DIN 471 / DIN 472",
+      "summary": "Genormte Nutdurchmesser d2, Nutbreiten m (H13) und Ringdicken s für Wellen- und Bohrungssicherungsringe.",
+      "columns": [
+        "Nenn-Ø [mm]",
+        "DIN 471 Welle: Nut-Ø d2 [mm]",
+        "DIN 471 Nutbreite m [mm]",
+        "DIN 472 Bohrung: Nut-Ø d2 [mm]",
+        "DIN 472 Nutbreite m [mm]",
+        "Ringdicke s [mm]"
+      ],
+      "rows": [
+        {
+          "Nenn-Ø [mm]": "10",
+          "DIN 471 Welle: Nut-Ø d2 [mm]": "9,6 h10",
+          "DIN 471 Nutbreite m [mm]": "1,10 H13",
+          "DIN 472 Bohrung: Nut-Ø d2 [mm]": "10,4 H11",
+          "DIN 472 Nutbreite m [mm]": "1,10 H13",
+          "Ringdicke s [mm]": "1,0"
+        },
+        {
+          "Nenn-Ø [mm]": "15",
+          "DIN 471 Welle: Nut-Ø d2 [mm]": "14,3 h11",
+          "DIN 471 Nutbreite m [mm]": "1,10 H13",
+          "DIN 472 Bohrung: Nut-Ø d2 [mm]": "15,7 H11",
+          "DIN 472 Nutbreite m [mm]": "1,10 H13",
+          "Ringdicke s [mm]": "1,0"
+        },
+        {
+          "Nenn-Ø [mm]": "20",
+          "DIN 471 Welle: Nut-Ø d2 [mm]": "19,0 h11",
+          "DIN 471 Nutbreite m [mm]": "1,30 H13",
+          "DIN 472 Bohrung: Nut-Ø d2 [mm]": "21,0 H11",
+          "DIN 472 Nutbreite m [mm]": "1,10 H13",
+          "Ringdicke s [mm]": "1,2 / 1,0"
+        },
+        {
+          "Nenn-Ø [mm]": "25",
+          "DIN 471 Welle: Nut-Ø d2 [mm]": "23,9 h12",
+          "DIN 471 Nutbreite m [mm]": "1,30 H13",
+          "DIN 472 Bohrung: Nut-Ø d2 [mm]": "26,2 H12",
+          "DIN 472 Nutbreite m [mm]": "1,30 H13",
+          "Ringdicke s [mm]": "1,2"
+        },
+        {
+          "Nenn-Ø [mm]": "30",
+          "DIN 471 Welle: Nut-Ø d2 [mm]": "28,6 h12",
+          "DIN 471 Nutbreite m [mm]": "1,60 H13",
+          "DIN 472 Bohrung: Nut-Ø d2 [mm]": "31,4 H12",
+          "DIN 472 Nutbreite m [mm]": "1,30 H13",
+          "Ringdicke s [mm]": "1,5 / 1,2"
+        },
+        {
+          "Nenn-Ø [mm]": "35",
+          "DIN 471 Welle: Nut-Ø d2 [mm]": "33,0 h12",
+          "DIN 471 Nutbreite m [mm]": "1,60 H13",
+          "DIN 472 Bohrung: Nut-Ø d2 [mm]": "37,0 H12",
+          "DIN 472 Nutbreite m [mm]": "1,60 H13",
+          "Ringdicke s [mm]": "1,5"
+        },
+        {
+          "Nenn-Ø [mm]": "40",
+          "DIN 471 Welle: Nut-Ø d2 [mm]": "37,5 h12",
+          "DIN 471 Nutbreite m [mm]": "1,85 H13",
+          "DIN 472 Bohrung: Nut-Ø d2 [mm]": "42,5 H12",
+          "DIN 472 Nutbreite m [mm]": "1,85 H13",
+          "Ringdicke s [mm]": "1,75"
+        },
+        {
+          "Nenn-Ø [mm]": "50",
+          "DIN 471 Welle: Nut-Ø d2 [mm]": "47,0 h12",
+          "DIN 471 Nutbreite m [mm]": "2,15 H13",
+          "DIN 472 Bohrung: Nut-Ø d2 [mm]": "53,0 H12",
+          "DIN 472 Nutbreite m [mm]": "2,15 H13",
+          "Ringdicke s [mm]": "2,0"
+        },
+        {
+          "Nenn-Ø [mm]": "60",
+          "DIN 471 Welle: Nut-Ø d2 [mm]": "57,0 h12",
+          "DIN 471 Nutbreite m [mm]": "2,15 H13",
+          "DIN 472 Bohrung: Nut-Ø d2 [mm]": "63,0 H12",
+          "DIN 472 Nutbreite m [mm]": "2,15 H13",
+          "Ringdicke s [mm]": "2,0"
+        },
+        {
+          "Nenn-Ø [mm]": "80",
+          "DIN 471 Welle: Nut-Ø d2 [mm]": "76,5 h12",
+          "DIN 471 Nutbreite m [mm]": "2,65 H13",
+          "DIN 472 Bohrung: Nut-Ø d2 [mm]": "83,5 H12",
+          "DIN 472 Nutbreite m [mm]": "2,65 H13",
+          "Ringdicke s [mm]": "2,5"
+        },
+        {
+          "Nenn-Ø [mm]": "100",
+          "DIN 471 Welle: Nut-Ø d2 [mm]": "96,5 h12",
+          "DIN 471 Nutbreite m [mm]": "3,15 H13",
+          "DIN 472 Bohrung: Nut-Ø d2 [mm]": "103,5 H12",
+          "DIN 472 Nutbreite m [mm]": "3,15 H13",
+          "Ringdicke s [mm]": "3,0"
+        }
+      ]
+    },
+    {
+      "id": "werkzeugaufnahmen-spindeln",
+      "category": "Spindelnasen & Maschinen",
+      "title": "Werkzeugaufnahmen & Revolver-Schnittstellen (SK / HSK / VDI / BMT / Capto)",
+      "norm": "DIN 69871 / DIN 69893 / DIN 69880 / ISO 26623",
+      "summary": "Überblick über alle gängigen Frässpindel- und Drehrevolver-Schnittstellen inkl. Flansch-/Schaftgröße, Drehzahlbereich und Steifigkeit.",
+      "columns": [
+        "Schnittstelle",
+        "Norm",
+        "Kegel / Schaft-Ø [mm]",
+        "Typ. max. Drehzahl",
+        "Stärke & Einsatzgebiet"
+      ],
+      "rows": [
+        {
+          "Schnittstelle": "SK 30 (BT 30)",
+          "Norm": "DIN 69871 / MAS-BT",
+          "Kegel / Schaft-Ø [mm]": "Steilkegel 7:24 · Ø 31,75",
+          "Typ. max. Drehzahl": "bis 15.000 min⁻¹",
+          "Stärke & Einsatzgebiet": "Kompakte Bohr-/Fräszentren, Leichtmetall"
+        },
+        {
+          "Schnittstelle": "SK 40 (BT 40)",
+          "Norm": "DIN 69871 / MAS-BT",
+          "Kegel / Schaft-Ø [mm]": "Steilkegel 7:24 · Ø 44,45",
+          "Typ. max. Drehzahl": "bis 12.000 min⁻¹",
+          "Stärke & Einsatzgebiet": "Weltweiter BAZ-Standard, hohe Verfügbarkeit"
+        },
+        {
+          "Schnittstelle": "SK 50 (BT 50)",
+          "Norm": "DIN 69871 / MAS-BT",
+          "Kegel / Schaft-Ø [mm]": "Steilkegel 7:24 · Ø 69,85",
+          "Typ. max. Drehzahl": "bis 8.000 min⁻¹",
+          "Stärke & Einsatzgebiet": "Schwerzerspanung, große Messerköpfe"
+        },
+        {
+          "Schnittstelle": "HSK-A 63",
+          "Norm": "DIN 69893-1",
+          "Kegel / Schaft-Ø [mm]": "Hohlschaft 1:10 · Flansch Ø 63",
+          "Typ. max. Drehzahl": "bis 24.000 min⁻¹",
+          "Stärke & Einsatzgebiet": "Plan- & Kegelkontakt, 5-Achs-Standard, extrem steif"
+        },
+        {
+          "Schnittstelle": "HSK-A 100",
+          "Norm": "DIN 69893-1",
+          "Kegel / Schaft-Ø [mm]": "Hohlschaft 1:10 · Flansch Ø 100",
+          "Typ. max. Drehzahl": "bis 16.000 min⁻¹",
+          "Stärke & Einsatzgebiet": "Schwere 5-Achs- & Dreh-Fräszentren"
+        },
+        {
+          "Schnittstelle": "HSK-E 40",
+          "Norm": "DIN 69893-5",
+          "Kegel / Schaft-Ø [mm]": "Hohlschaft 1:10 · Flansch Ø 40",
+          "Typ. max. Drehzahl": "bis 42.000 min⁻¹",
+          "Stärke & Einsatzgebiet": "HSC-Hochgeschwindigkeitsfräsen (symmetrisch gewuchtet)"
+        },
+        {
+          "Schnittstelle": "VDI 30 / 40 / 50",
+          "Norm": "DIN 69880",
+          "Kegel / Schaft-Ø [mm]": "Zylinderschaft Ø 30 / 40 / 50",
+          "Typ. max. Drehzahl": "Revolver (AGW bis 6.000)",
+          "Stärke & Einsatzgebiet": "Schneller Revolver-Werkzeugwechsel an Drehmaschinen"
+        },
+        {
+          "Schnittstelle": "BMT 45 / 55 / 65",
+          "Norm": "Base Mounted Tooling",
+          "Kegel / Schaft-Ø [mm]": "4-Schrauben-Planflansch",
+          "Typ. max. Drehzahl": "Revolver (AGW bis 10.000)",
+          "Stärke & Einsatzgebiet": "Deutlich biegesteifer als VDI beim Fräsen & Schwerdrehen"
+        },
+        {
+          "Schnittstelle": "Capto C4 / C5 / C6",
+          "Norm": "ISO 26623-1",
+          "Kegel / Schaft-Ø [mm]": "Polygon 1:20 · Flansch Ø 40/50/63",
+          "Typ. max. Drehzahl": "bis 20.000 min⁻¹",
+          "Stärke & Einsatzgebiet": "Multitasking Dreh-Fräszentren, höchstes Drehmoment"
+        }
+      ]
+    },
+    {
+      "id": "haerte-umrechnung-iso18265",
+      "category": "Werkstoffe & Schnittdaten",
+      "title": "Härtevergleich (HRC / HV / HB / Rm) & Aufmaße beim Härten (ISO 18265)",
+      "norm": "DIN EN ISO 18265",
+      "summary": "Umrechnung von Rockwell (HRC), Vickers (HV), Brinell (HB) und Zugfestigkeit Rm für unlegierte und niedriglegierte Stähle inkl. Fertigungshinweis.",
+      "columns": [
+        "Zugfestigkeit Rm [MPa]",
+        "Brinell HB",
+        "Vickers HV",
+        "Rockwell HRC",
+        "Typischer Zustand & Zerspanung / Spannung"
+      ],
+      "rows": [
+        {
+          "Zugfestigkeit Rm [MPa]": "500",
+          "Brinell HB": "150",
+          "Vickers HV": "155",
+          "Rockwell HRC": "—",
+          "Typischer Zustand & Zerspanung / Spannung": "Weichgeglüht / Baustahl — leicht zerspanbar, Gefahr von Aufbauschneide"
+        },
+        {
+          "Zugfestigkeit Rm [MPa]": "675",
+          "Brinell HB": "200",
+          "Vickers HV": "210",
+          "Rockwell HRC": "—",
+          "Typischer Zustand & Zerspanung / Spannung": "Normalgeglüht (z. B. C45) — optimale Zerspanbarkeit"
+        },
+        {
+          "Zugfestigkeit Rm [MPa]": "850",
+          "Brinell HB": "250",
+          "Vickers HV": "265",
+          "Rockwell HRC": "25",
+          "Typischer Zustand & Zerspanung / Spannung": "Vergütet — Standard VHM, stabile Werkstückspannung"
+        },
+        {
+          "Zugfestigkeit Rm [MPa]": "1000",
+          "Brinell HB": "300",
+          "Vickers HV": "315",
+          "Rockwell HRC": "32",
+          "Typischer Zustand & Zerspanung / Spannung": "Hochvergütet (42CrMo4) — hohe Schnittkräfte, Axzug empfehlenswert"
+        },
+        {
+          "Zugfestigkeit Rm [MPa]": "1250",
+          "Brinell HB": "370",
+          "Vickers HV": "390",
+          "Rockwell HRC": "40",
+          "Typischer Zustand & Zerspanung / Spannung": "Werkzeugstahl vergütet — Übergang zur Hartbearbeitung"
+        },
+        {
+          "Zugfestigkeit Rm [MPa]": "1650",
+          "Brinell HB": "475",
+          "Vickers HV": "513",
+          "Rockwell HRC": "50",
+          "Typischer Zustand & Zerspanung / Spannung": "Gehärtet — Hartdrehen (CBN) oder Schleifen, Schleifaufmaß 0,15–0,30 mm"
+        },
+        {
+          "Zugfestigkeit Rm [MPa]": "2000+",
+          "Brinell HB": "—",
+          "Vickers HV": "653",
+          "Rockwell HRC": "58",
+          "Typischer Zustand & Zerspanung / Spannung": "Einsatz-/Durchgehärtet — CBN Hartdrehen, Rundlauf ≤0,005 mm (TOPlus premium / MANDO)"
+        },
+        {
+          "Zugfestigkeit Rm [MPa]": "2180+",
+          "Brinell HB": "—",
+          "Vickers HV": "746",
+          "Rockwell HRC": "62",
+          "Typischer Zustand & Zerspanung / Spannung": "Wälzlagerstahl 100Cr6 — glatter gehärteter Spannkopf, kein Eindrücken!"
+        },
+        {
+          "Zugfestigkeit Rm [MPa]": "—",
+          "Brinell HB": "—",
+          "Vickers HV": "832",
+          "Rockwell HRC": "65",
+          "Typischer Zustand & Zerspanung / Spannung": "Höchsthärte (HSS / Hartmetall-nah) — Feinschleifen / CBN Feinstdrehen"
+        }
+      ]
+    },
+    {
+      "id": "cnc-g-m-codes",
+      "category": "Fachkunde & Formeln",
+      "title": "CNC G-Codes & M-Befehle (DIN 66025 / ISO 6983)",
+      "norm": "DIN 66025 / ISO 6983",
+      "summary": "Die wichtigsten Wegbedingungen (G-Codes) und Zusatzfunktionen (M-Codes) für CNC-Dreh- und Fräsmaschinen (Fanuc / Siemens / ISO).",
+      "columns": [
+        "Code",
+        "Funktion",
+        "Steuerung / Modus",
+        "Praxis-Hinweis"
+      ],
+      "rows": [
+        {
+          "Code": "G00",
+          "Funktion": "Eilgang (Positionieren)",
+          "Steuerung / Modus": "ISO / Fanuc / Siemens",
+          "Praxis-Hinweis": "Kollisionsgefahr am Spannfutter — Sicherheitsabstand prüfen!"
+        },
+        {
+          "Code": "G01",
+          "Funktion": "Geradeninterpolation mit Vorschub F",
+          "Steuerung / Modus": "ISO / Fanuc / Siemens",
+          "Praxis-Hinweis": "Standard-Zerspanungsbewegung Drehen & Fräsen"
+        },
+        {
+          "Code": "G02 / G03",
+          "Funktion": "Kreisinterpolation im / gegen Uhrzeigersinn",
+          "Steuerung / Modus": "ISO / Fanuc / Siemens",
+          "Praxis-Hinweis": "Radien R oder Kreismittelpunkt I, J, K"
+        },
+        {
+          "Code": "G04",
+          "Funktion": "Verweilzeit (Sekunden oder Umdrehungen)",
+          "Steuerung / Modus": "ISO / Fanuc / Siemens",
+          "Praxis-Hinweis": "Freischneiden im Einstich / Planen / Bohrgrund"
+        },
+        {
+          "Code": "G17 / G18 / G19",
+          "Funktion": "Arbeitsebene XY (Fräsen) / XZ (Drehen) / YZ",
+          "Steuerung / Modus": "ISO / Fanuc / Siemens",
+          "Praxis-Hinweis": "Drehmaschine = G18, Vertikal-BAZ = G17"
+        },
+        {
+          "Code": "G40 / G41 / G42",
+          "Funktion": "Werkzeugradiuskorrektur Aus / Links / Rechts",
+          "Steuerung / Modus": "ISO / Fanuc / Siemens",
+          "Praxis-Hinweis": "G41/G42 nur auf geradem Anfahrweg aktivieren/abwählen"
+        },
+        {
+          "Code": "G54 – G59",
+          "Funktion": "Nullpunktverschiebung (Werkstück-Nullpunkt)",
+          "Steuerung / Modus": "ISO / Fanuc / Siemens",
+          "Praxis-Hinweis": "Bei Nullpunktspannsystemen (DOCKLOCK) fest hinterlegt"
+        },
+        {
+          "Code": "G90 / G91",
+          "Funktion": "Absolutmaß- / Kettenmaßprogrammierung",
+          "Steuerung / Modus": "ISO / Fanuc / Siemens",
+          "Praxis-Hinweis": "Nach Unterprogramm immer sauber zurück auf G90"
+        },
+        {
+          "Code": "G94 / G95",
+          "Funktion": "Vorschub in mm/min (Fräsen) / mm/U (Drehen)",
+          "Steuerung / Modus": "ISO / Fanuc / Siemens",
+          "Praxis-Hinweis": "Beim Wechsel Drehen ↔ angetr. Werkzeug umschalten!"
+        },
+        {
+          "Code": "G96 / G97",
+          "Funktion": "Konstante Schnittgeschwindigkeit vc / Konstante Drehzahl n",
+          "Steuerung / Modus": "Drehen (mit G50/LIMS!)",
+          "Praxis-Hinweis": "Mit G96 IMMER Drehzahlbegrenzung (G50 S... / LIMS=...) setzen — Fliehkraftschutz!"
+        },
+        {
+          "Code": "M00 / M01",
+          "Funktion": "Programmierter Halt / Wahlweiser Halt",
+          "Steuerung / Modus": "Alle Steuerungen",
+          "Praxis-Hinweis": "Zum Messen, Wenden oder Späne entfernen"
+        },
+        {
+          "Code": "M03 / M04 / M05",
+          "Funktion": "Spindel Rechtslauf / Linkslauf / Stopp",
+          "Steuerung / Modus": "Alle Steuerungen",
+          "Praxis-Hinweis": "Drehrichtung vor Antasten & Gewindeschneiden prüfen"
+        },
+        {
+          "Code": "M08 / M09",
+          "Funktion": "Kühlschmierstoff Ein / Aus",
+          "Steuerung / Modus": "Alle Steuerungen",
+          "Praxis-Hinweis": "Innenkühlung / Hochdruck oft M07 oder M50+"
+        },
+        {
+          "Code": "M19",
+          "Funktion": "Spindel orientiert anhalten (Winkelstellung)",
+          "Steuerung / Modus": "Alle Steuerungen",
+          "Praxis-Hinweis": "Wichtig für automatischen Spannkopfwechsel (centroteX AC / Roboter)"
+        },
+        {
+          "Code": "M30",
+          "Funktion": "Programmende mit Rücksprung an Anfang",
+          "Steuerung / Modus": "Alle Steuerungen",
+          "Praxis-Hinweis": "Beendet Zyklus sauber und schaltet Spindel/KSS ab"
+        }
+      ]
+    },
+    {
+      "id": "spanntechnik-fehlerdiagnose",
+      "category": "Fachkunde & Formeln",
+      "title": "Spanntechnik-Fehlerdiagnose & L/D-Praxisregeln (Werkstatt-Leitfaden)",
+      "norm": "HAINBUCH Praxis & Spanntechnik-Regeln",
+      "summary": "Schnelle Ursachen- und Lösungsmatrix für Rattern, Unrundheit/Polygonverzug, Rundlauffehler, Werkstück-Ausziehen und Fliehkraftverlust.",
+      "columns": [
+        "Problem / Symptom",
+        "Typische Ursache",
+        "Grenzwert / Regel",
+        "Sofort-Lösung mit HAINBUCH-System"
+      ],
+      "rows": [
+        {
+          "Problem / Symptom": "Dreieck-Verzug (Unrundheit nach Ausspannen)",
+          "Typische Ursache": "3-Backen-Futter drückt dünnwandigen Ring elastisch ein (Polygon-Effekt)",
+          "Grenzwert / Regel": "Wandstärke s / Ø < 0,08 kritisch",
+          "Sofort-Lösung mit HAINBUCH-System": "6-Flächen-Spannung mit TOPlus / SPANNTOP oder Innenspannung mit MANDO-Dorn + Schlicht-Spannkraft reduzieren"
+        },
+        {
+          "Problem / Symptom": "Rattern / Rattermarken an der Oberfläche",
+          "Typische Ursache": "Zu große Auskragung L/D oder zu geringe Futtersteifigkeit",
+          "Grenzwert / Regel": "Frei fliegend: L/D ≤ 2,5–3,0 (darüber Reitstock / Lünette)",
+          "Sofort-Lösung mit HAINBUCH-System": "Auskragung kürzen, TOPlus Sechskant-Steifigkeit nutzen (+25 % höher als rund), Stirnmitnehmer + Spitze oder MANDO"
+        },
+        {
+          "Problem / Symptom": "Werkstück wandert axial oder rutscht durch",
+          "Typische Ursache": "Zu wenig Reibwert (glatt auf Rohteil), Fliehkraftverlust oder zu kleine Spannlänge",
+          "Grenzwert / Regel": "Spannlänge ≥ 0,5 × Ø (min. 15–20 mm); S ≥ 2,0–2,5",
+          "Sofort-Lösung mit HAINBUCH-System": "Spannkopf mit Querrille/Zacken (Rohteil), Axialanschlag vario quick, Drehzahl begrenzen oder TOPlus mit mehr Haltekraft"
+        },
+        {
+          "Problem / Symptom": "Rundlauf- / Koaxialitätsfehler > 0,015 mm",
+          "Typische Ursache": "Verschmutzter Konus, verschlissenes Backenfutter oder falsche 2. Aufspannung",
+          "Grenzwert / Regel": "3-Backen-Futter oft 0,02–0,05 mm; TOPlus ≤ 0,010 mm; MANDO ≤ 0,005 mm",
+          "Sofort-Lösung mit HAINBUCH-System": "Futterkonus reinigen & schmieren (Pflege-Set 10015179), auf TOPlus premium / MANDO T212 wechseln, Spannkopf ausdrehen"
+        },
+        {
+          "Problem / Symptom": "Planlauffehler an Flansch / Stirnfläche",
+          "Typische Ursache": "Fehlende Plananlage oder Werkstück hebt beim Spannen ab",
+          "Grenzwert / Regel": "Anlagefläche muss ≥ 70 % sauber aufliegen",
+          "Sofort-Lösung mit HAINBUCH-System": "Axzug-Spannfutter (zieht Werkstück aktiv gegen geschliffenen vario-Anschlag) + Luftanlagekontrolle"
+        },
+        {
+          "Problem / Symptom": "Druckmarken auf Fertigteil / Alu / Messing",
+          "Typische Ursache": "Punktlast durch harte Krallenbacken oder zu hohe Flächenpressung",
+          "Grenzwert / Regel": "Fertigteil-Oberfläche Ra ≤ 1,6 µm schützen",
+          "Sofort-Lösung mit HAINBUCH-System": "Glatter Rund-Spannkopf (große Umschlingung), ggf. weicher/ausgedrehter Spannkopf oder Kunststoff-Spanneinsatz"
+        },
+        {
+          "Problem / Symptom": "Spannkraftverlust bei hoher Drehzahl (> 4.000 min⁻¹)",
+          "Typische Ursache": "Hohe Backenmasse erzeugt Fliehkraft Fz ~ m · r · n²",
+          "Grenzwert / Regel": "Spannkraft immer mit TESTit prüfen (statisch & dynamisch!)",
+          "Sofort-Lösung mit HAINBUCH-System": "Leichter vulkanisierter Spannkopf statt schwerer Backen (bis 7.000–8.000 min⁻¹) oder TOROK CFK"
+        },
+        {
+          "Problem / Symptom": "Hohe Rüstzeiten bei kleinen Losgrößen (10–100 Stk.)",
+          "Typische Ursache": "Kompletter Futterwechsel + Ausrichten dauert 20–45 Min.",
+          "Grenzwert / Regel": "Rüstzeit-Ziel < 2 Min. pro Wechsel",
+          "Sofort-Lösung mit HAINBUCH-System": "1-Futter-Baukasten: Spannkopfwechsel < 15 Sek., MANDO Adapt / Backenmodul < 2 Min., centroteX S4 < 30 Sek."
+        }
+      ]
+    },
+    {
+      "id": "stahlsorten-din-en-10027",
+      "category": "Werkstoffe & Schnittdaten",
+      "title": "Stahlsorten, Legierungs-Multiplikatoren & Werkstoff-Kurzzeichen (DIN EN 10027)",
+      "norm": "DIN EN 10027-1 / 10027-2 / EN 573",
+      "summary": "Systematik der Werkstoffbezeichnungen für Stähle, Gusseisen und Aluminium inkl. der genormten Legierungs-Multiplikatoren für niedriglegierte Stähle.",
+      "columns": [
+        "Kurzzeichen / Gruppe",
+        "Bedeutung",
+        "Beispiel",
+        "Aufschlüsselung / Multiplikator"
+      ],
+      "rows": [
+        {
+          "Kurzzeichen / Gruppe": "S (Stahlbau)",
+          "Bedeutung": "Allgemeiner Baustahl",
+          "Beispiel": "S235JR / S355J2",
+          "Aufschlüsselung / Multiplikator": "Zahl = Mindeststreckgrenze ReH in MPa (235 / 355 MPa)"
+        },
+        {
+          "Kurzzeichen / Gruppe": "E (Maschinenbau)",
+          "Bedeutung": "Maschinenbaustahl",
+          "Beispiel": "E295 / E335",
+          "Aufschlüsselung / Multiplikator": "Zahl = Mindeststreckgrenze ReH in MPa (295 / 335 MPa)"
+        },
+        {
+          "Kurzzeichen / Gruppe": "C (unlegiert)",
+          "Bedeutung": "Unlegierter Vergütungs-/Einsatzstahl",
+          "Beispiel": "C45 / C60",
+          "Aufschlüsselung / Multiplikator": "Zahl / 100 = mittlerer Kohlenstoffgehalt (C45 = 0,45 % C)"
+        },
+        {
+          "Kurzzeichen / Gruppe": "Niedriglegiert (Faktor 4)",
+          "Bedeutung": "Cr, Co, Mn, Ni, Si, W",
+          "Beispiel": "42CrMo4 (1.7225)",
+          "Aufschlüsselung / Multiplikator": "0,42 % C; Cr-Zahl / 4 = 1,0 % Cr; geringer Mo-Anteil"
+        },
+        {
+          "Kurzzeichen / Gruppe": "Niedriglegiert (Faktor 10)",
+          "Bedeutung": "Al, Be, Cu, Mo, Nb, Pb, Ta, Ti, V, Zr",
+          "Beispiel": "34CrNiMo6",
+          "Aufschlüsselung / Multiplikator": "Legierungszahl durch 10 teilen -> Prozentanteil"
+        },
+        {
+          "Kurzzeichen / Gruppe": "Niedriglegiert (Faktor 100)",
+          "Bedeutung": "Ce, N, P, S",
+          "Beispiel": "11SMn30 (Automatenstahl)",
+          "Aufschlüsselung / Multiplikator": "Zahl durch 100 teilen -> ~0,30 % S (kurzspanend!)"
+        },
+        {
+          "Kurzzeichen / Gruppe": "Niedriglegiert (Faktor 1000)",
+          "Bedeutung": "B (Bor)",
+          "Beispiel": "22MnB5",
+          "Aufschlüsselung / Multiplikator": "Zahl durch 1000 teilen -> Mikrolegierung für Härtbarkeit"
+        },
+        {
+          "Kurzzeichen / Gruppe": "X (hochlegiert ≥5 %)",
+          "Bedeutung": "Hochlegierter Stahl (kein Multiplikator!)",
+          "Beispiel": "X5CrNi18-10 (1.4301)",
+          "Aufschlüsselung / Multiplikator": "0,05 % C, direkt 18 % Cr, 10 % Ni (austenitisch V2A)"
+        },
+        {
+          "Kurzzeichen / Gruppe": "HS (Schnellarbeitsstahl)",
+          "Bedeutung": "HSS-Werkzeugstahl",
+          "Beispiel": "HS6-5-2 (1.3343)",
+          "Aufschlüsselung / Multiplikator": "Reihenfolge stets W - Mo - V (- Co): 6 % W, 5 % Mo, 2 % V"
+        },
+        {
+          "Kurzzeichen / Gruppe": "EN-GJL / EN-GJS",
+          "Bedeutung": "Lamellen- / Kugelgraphitguss",
+          "Beispiel": "EN-GJL-250 / EN-GJS-500-7",
+          "Aufschlüsselung / Multiplikator": "Zugfestigkeit Rm [MPa] (- Bruchdehnung A in %)"
+        },
+        {
+          "Kurzzeichen / Gruppe": "EN AW-1xxx bis 7xxx",
+          "Bedeutung": "Aluminium-Knetlegierungen",
+          "Beispiel": "EN AW-6082 (AlMgSi1) / 7075",
+          "Aufschlüsselung / Multiplikator": "2xxx Cu, 5xxx Mg, 6xxx Mg+Si (Standard CNC), 7xxx Zn (hochfest)"
+        }
+      ]
+    },
+    {
+      "id": "waermebehandlung-din-iso-4885",
+      "category": "Werkstoffe & Schnittdaten",
+      "title": "Wärmebehandlung von Stahl — Verfahren, Temperaturen & Härten (DIN EN ISO 4885)",
+      "norm": "DIN EN ISO 4885",
+      "summary": "Übersicht der wichtigsten Glüh-, Härte- und Randschichtverfahren mit typischen Temperaturen, Ziel-Härten und Auswirkungen auf Verzug & Spanntechnik.",
+      "columns": [
+        "Verfahren",
+        "Typ. Temperatur [°C]",
+        "Ziel / Gefüge",
+        "Typ. Härte",
+        "CNC- & Spann-Hinweis"
+      ],
+      "rows": [
+        {
+          "Verfahren": "Spannungsarmglühen",
+          "Typ. Temperatur [°C]": "550–650",
+          "Ziel / Gefüge": "Abbau von Eigenspannungen ohne Gefügeänderung",
+          "Typ. Härte": "unverändert",
+          "CNC- & Spann-Hinweis": "Vor Schlichten dünnwandiger Bauteile -> minimiert Verzug nach Ausspannen"
+        },
+        {
+          "Verfahren": "Weichglühen",
+          "Typ. Temperatur [°C]": "680–720",
+          "Ziel / Gefüge": "Kugeliger Zementit -> beste Zerspanbarkeit",
+          "Typ. Härte": "160–220 HB",
+          "CNC- & Spann-Hinweis": "Optimal vor Schruppbearbeitung hochgekohlter Stähle (z. B. 100Cr6)"
+        },
+        {
+          "Verfahren": "Normalglühen",
+          "Typ. Temperatur [°C]": "820–920",
+          "Ziel / Gefüge": "Feinkörniges, gleichmäßiges Ferrit-Perlit-Gefüge",
+          "Typ. Härte": "140–210 HB",
+          "CNC- & Spann-Hinweis": "Gleichmäßiger Spanbruch & reproduzierbare Maßhaltigkeit"
+        },
+        {
+          "Verfahren": "Durchhärten + Abschrecken",
+          "Typ. Temperatur [°C]": "800–880 (ab ~0,35 % C)",
+          "Ziel / Gefüge": "Martensitbildung (sehr hart, spröde)",
+          "Typ. Härte": "56–64 HRC",
+          "CNC- & Spann-Hinweis": "Immer anschließend anlassen! Schleif-/Hartdrehaufmaß 0,15–0,4 mm vorsehen"
+        },
+        {
+          "Verfahren": "Anlassen",
+          "Typ. Temperatur [°C]": "180–350 (Härte) / 500–650",
+          "Ziel / Gefüge": "Abbau Härtespannungen, Zähigkeit einstellen",
+          "Typ. Härte": "30–62 HRC",
+          "CNC- & Spann-Hinweis": "Bestimmt Endhärte und Maßstabilität vor Endbearbeitung"
+        },
+        {
+          "Verfahren": "Vergüten (Härten + hohes Anlassen)",
+          "Typ. Temperatur [°C]": "Härten + 500–650 Anlassen",
+          "Ziel / Gefüge": "Hohe Festigkeit bei guter Zähigkeit (z. B. 42CrMo4)",
+          "Typ. Härte": "28–36 HRC (900–1100 MPa)",
+          "CNC- & Spann-Hinweis": "Gut mit VHM zerspanbar; hohe Schnittkraft -> steife Spannung"
+        },
+        {
+          "Verfahren": "Einsatzhärten (Aufkohlen + Härten)",
+          "Typ. Temperatur [°C]": "880–950 (Rand 0,3–1,5 mm)",
+          "Ziel / Gefüge": "Harte verschleißfeste Randzone, zäher Kern (16MnCr5)",
+          "Typ. Härte": "58–62 HRC (Rand)",
+          "CNC- & Spann-Hinweis": "Verzug durch Härten! Hartdrehen mit CBN & Rundlauf ≤0,005 mm"
+        },
+        {
+          "Verfahren": "Nitrieren (Gas-/Plasmanitrieren)",
+          "Typ. Temperatur [°C]": "500–580",
+          "Ziel / Gefüge": "Extrem harte Randschicht, minimalster Verzug",
+          "Typ. Härte": "700–1100 HV",
+          "CNC- & Spann-Hinweis": "Bauteil oft vorher fertigbearbeitbar; kaum Nacharbeit nötig"
+        },
+        {
+          "Verfahren": "Induktionshärten",
+          "Typ. Temperatur [°C]": "850–950 (lokal induktiv)",
+          "Ziel / Gefüge": "Örtliche Randschichthärtung (Lager-/Laufflächen)",
+          "Typ. Härte": "54–62 HRC",
+          "CNC- & Spann-Hinweis": "Weiche Spannflächen bleiben erhalten -> sichere Fertigteilspannung"
+        }
+      ]
+    },
+    {
+      "id": "waelzlager-passungen",
+      "category": "Maschinenelemente",
+      "title": "Wälzlager-Normreihen & Einbaupassungen (DIN 625 / ISO 15 / ISO 286)",
+      "norm": "DIN 625 / DIN 628 / DIN 720 / ISO 286",
+      "summary": "Zuordnung der häufigsten Wälzlager-Bauformen sowie empfohlene Wellen- und Gehäusepassungen nach Belastungsart (Umfangslast vs. Punktlast).",
+      "columns": [
+        "Lagerart / Reihe",
+        "Belastung / Einsatz",
+        "Wellenpassung (Umfangslast)",
+        "Gehäusepassung (Punktlast)",
+        "Gehäusepassung (Umfangslast)"
+      ],
+      "rows": [
+        {
+          "Lagerart / Reihe": "Rillenkugellager (60xx / 62xx / 63xx)",
+          "Belastung / Einsatz": "Radial + mittlere Axiallast, hohe Drehzahl",
+          "Wellenpassung (Umfangslast)": "k5 (Ø≤100) / m5 (>100)",
+          "Gehäusepassung (Punktlast)": "H7 / J7",
+          "Gehäusepassung (Umfangslast)": "M7 / N7"
+        },
+        {
+          "Lagerart / Reihe": "Schrägkugellager (72xx / 73xx)",
+          "Belastung / Einsatz": "Kombinierte Radial-/Axiallast, Spindellager (O-/X-Anordnung)",
+          "Wellenpassung (Umfangslast)": "j5 / k5 (Spindel: js4/k4)",
+          "Gehäusepassung (Punktlast)": "H6 / J6 (Spindel: H5/JS5)",
+          "Gehäusepassung (Umfangslast)": "K6 / M6"
+        },
+        {
+          "Lagerart / Reihe": "Zylinderrollenlager (NU / NJ / NUP)",
+          "Belastung / Einsatz": "Hohe Radiallast, Loslager (NU/N)",
+          "Wellenpassung (Umfangslast)": "k5 / m5 / n6 (schwer)",
+          "Gehäusepassung (Punktlast)": "H7 / J7",
+          "Gehäusepassung (Umfangslast)": "M7 / N7 / P7"
+        },
+        {
+          "Lagerart / Reihe": "Kegelrollenlager (302xx / 320xx / 322xx)",
+          "Belastung / Einsatz": "Hohe Radial- & Axiallast, paarweise angestellt",
+          "Wellenpassung (Umfangslast)": "k5 / m6",
+          "Gehäusepassung (Punktlast)": "H7 / J7",
+          "Gehäusepassung (Umfangslast)": "M7 / N7"
+        },
+        {
+          "Lagerart / Reihe": "Pendelrollenlager (222xx / 223xx)",
+          "Belastung / Einsatz": "Schwerlast, Winkelfehler-Ausgleich",
+          "Wellenpassung (Umfangslast)": "m6 / n6 / p6",
+          "Gehäusepassung (Punktlast)": "H7 / H8",
+          "Gehäusepassung (Umfangslast)": "M7 / N7"
+        },
+        {
+          "Lagerart / Reihe": "Nadellager / Nadelhülsen (NK / HK)",
+          "Belastung / Einsatz": "Sehr kleiner radialer Bauraum",
+          "Wellenpassung (Umfangslast)": "h5 / k5 (Laufbahn ≥58 HRC)",
+          "Gehäusepassung (Punktlast)": "H7 / N6 (Hülse)",
+          "Gehäusepassung (Umfangslast)": "M7 / N7"
+        },
+        {
+          "Lagerart / Reihe": "Axial-Rillenkugellager (511xx / 512xx)",
+          "Belastung / Einsatz": "Reine Axiallasten",
+          "Wellenpassung (Umfangslast)": "j6 (Wellenscheibe)",
+          "Gehäusepassung (Punktlast)": "H8 (Gehäusescheibe)",
+          "Gehäusepassung (Umfangslast)": "H8"
+        },
+        {
+          "Lagerart / Reihe": "Anforderung Lagersitz (Praxis)",
+          "Belastung / Einsatz": "Form- & Oberflächengüte am Lagersitz",
+          "Wellenpassung (Umfangslast)": "Rundheit IT4/IT5, Ra ≤0,8 µm",
+          "Gehäusepassung (Punktlast)": "Rundheit IT5/IT6, Ra ≤1,6 µm",
+          "Gehäusepassung (Umfangslast)": "Planlauf Schulter ≤0,01 mm"
+        }
+      ]
+    },
+    {
+      "id": "verzahnung-modul-din780",
+      "category": "Maschinenelemente",
+      "title": "Stirnräder & Evolventenverzahnung — Modul-Grundwerte (DIN 780 / DIN 867)",
+      "norm": "DIN 780 / DIN 867 / ISO 53 (α = 20°)",
+      "summary": "Genormte Modulreihe I mit Teilung p, Zahnkopf-/Zahnfußhöhe, Gesamtzahnhöhe sowie Formeln für Teilkreis, Kopfkreis und Fußkreis (Profilverschiebung x = 0).",
+      "columns": [
+        "Modul m [mm]",
+        "Teilung p = π·m [mm]",
+        "Zahnkopf ha [mm]",
+        "Zahnfuß hf [mm]",
+        "Zahnhöhe h [mm]",
+        "Grundformeln (x = 0)"
+      ],
+      "rows": [
+        {
+          "Modul m [mm]": "0,5",
+          "Teilung p = π·m [mm]": "1,571",
+          "Zahnkopf ha [mm]": "0,50",
+          "Zahnfuß hf [mm]": "0,625",
+          "Zahnhöhe h [mm]": "1,125",
+          "Grundformeln (x = 0)": "Teilkreis d = m · z"
+        },
+        {
+          "Modul m [mm]": "1,0",
+          "Teilung p = π·m [mm]": "3,142",
+          "Zahnkopf ha [mm]": "1,00",
+          "Zahnfuß hf [mm]": "1,250",
+          "Zahnhöhe h [mm]": "2,250",
+          "Grundformeln (x = 0)": "Kopfkreis da = d + 2·m = m·(z + 2)"
+        },
+        {
+          "Modul m [mm]": "1,25",
+          "Teilung p = π·m [mm]": "3,927",
+          "Zahnkopf ha [mm]": "1,25",
+          "Zahnfuß hf [mm]": "1,563",
+          "Zahnhöhe h [mm]": "2,813",
+          "Grundformeln (x = 0)": "Fußkreis df = d - 2,5·m = m·(z - 2,5)"
+        },
+        {
+          "Modul m [mm]": "1,5",
+          "Teilung p = π·m [mm]": "4,712",
+          "Zahnkopf ha [mm]": "1,50",
+          "Zahnfuß hf [mm]": "1,875",
+          "Zahnhöhe h [mm]": "3,375",
+          "Grundformeln (x = 0)": "Achsabstand a = m · (z1 + z2) / 2"
+        },
+        {
+          "Modul m [mm]": "2,0",
+          "Teilung p = π·m [mm]": "6,283",
+          "Zahnkopf ha [mm]": "2,00",
+          "Zahnfuß hf [mm]": "2,500",
+          "Zahnhöhe h [mm]": "4,500",
+          "Grundformeln (x = 0)": "Grundkreis db = d · cos(20°)"
+        },
+        {
+          "Modul m [mm]": "2,5",
+          "Teilung p = π·m [mm]": "7,854",
+          "Zahnkopf ha [mm]": "2,50",
+          "Zahnfuß hf [mm]": "3,125",
+          "Zahnhöhe h [mm]": "5,625",
+          "Grundformeln (x = 0)": "Grenzzähnezahl ohne Unterschnitt: z ≥ 17"
+        },
+        {
+          "Modul m [mm]": "3,0",
+          "Teilung p = π·m [mm]": "9,425",
+          "Zahnkopf ha [mm]": "3,00",
+          "Zahnfuß hf [mm]": "3,750",
+          "Zahnhöhe h [mm]": "6,750",
+          "Grundformeln (x = 0)": "Spann-Tipp: MANDO / MAXXOS Dorn für ≤0,005 mm Rundlauf"
+        },
+        {
+          "Modul m [mm]": "4,0",
+          "Teilung p = π·m [mm]": "12,566",
+          "Zahnkopf ha [mm]": "4,00",
+          "Zahnfuß hf [mm]": "5,000",
+          "Zahnhöhe h [mm]": "9,000",
+          "Grundformeln (x = 0)": "Zahnfußspiel c = 0,25 · m (Standard)"
+        },
+        {
+          "Modul m [mm]": "5,0",
+          "Teilung p = π·m [mm]": "15,708",
+          "Zahnkopf ha [mm]": "5,00",
+          "Zahnfuß hf [mm]": "6,250",
+          "Zahnhöhe h [mm]": "11,250",
+          "Grundformeln (x = 0)": "Schrägverzahnung: mt = mn / cos(β)"
+        },
+        {
+          "Modul m [mm]": "6,0",
+          "Teilung p = π·m [mm]": "18,850",
+          "Zahnkopf ha [mm]": "6,00",
+          "Zahnfuß hf [mm]": "7,500",
+          "Zahnhöhe h [mm]": "13,500",
+          "Grundformeln (x = 0)": "Außen-Spannung auf Verzahnung via Teilkreis-Spannkopf"
+        },
+        {
+          "Modul m [mm]": "8,0",
+          "Teilung p = π·m [mm]": "25,133",
+          "Zahnkopf ha [mm]": "8,00",
+          "Zahnfuß hf [mm]": "10,000",
+          "Zahnhöhe h [mm]": "18,000",
+          "Grundformeln (x = 0)": "Kopfspiel & Rundlauf entscheidend für Geräuscharmut"
+        }
+      ]
+    },
+    {
+      "id": "bohren-reiben-zugaben",
+      "category": "Werkstoffe & Schnittdaten",
+      "title": "Bohren & Reiben — Vorbohr-Durchmesser, Reibzugaben & Spitzenwinkel",
+      "norm": "DIN 338 / DIN 212 / DIN 8093",
+      "summary": "Werkstatt-Richtwerte für Aufmaß beim Maschinenreiben (H7-Passungsbohrungen) sowie optimale Spitzenwinkel und Schnittdaten beim Bohren/Reiben.",
+      "columns": [
+        "Nenn-Ø Bohrung [mm]",
+        "Reibzugabe [mm]",
+        "Empf. Vorbohr-Ø [mm]",
+        "Reiben vc Stahl [m/min]",
+        "Reiben f [mm/U]",
+        "Spitzenwinkel Bohrer"
+      ],
+      "rows": [
+        {
+          "Nenn-Ø Bohrung [mm]": "Ø 3 bis 5 H7",
+          "Reibzugabe [mm]": "0,10 – 0,15",
+          "Empf. Vorbohr-Ø [mm]": "Ø - 0,1 bis 0,15 (z. B. 4,9)",
+          "Reiben vc Stahl [m/min]": "8 – 12 (HSS) / 40 – 80 (VHM)",
+          "Reiben f [mm/U]": "0,08 – 0,15",
+          "Spitzenwinkel Bohrer": "118° Standard Stahl (HSS)"
+        },
+        {
+          "Nenn-Ø Bohrung [mm]": "Ø über 5 bis 10 H7",
+          "Reibzugabe [mm]": "0,15 – 0,20",
+          "Empf. Vorbohr-Ø [mm]": "Ø - 0,2 (z. B. 7,8 / 9,8)",
+          "Reiben vc Stahl [m/min]": "8 – 12 (HSS) / 50 – 90 (VHM)",
+          "Reiben f [mm/U]": "0,12 – 0,22",
+          "Spitzenwinkel Bohrer": "130° – 135° Edelstahl / zähe Stähle"
+        },
+        {
+          "Nenn-Ø Bohrung [mm]": "Ø über 10 bis 20 H7",
+          "Reibzugabe [mm]": "0,20 – 0,30",
+          "Empf. Vorbohr-Ø [mm]": "Ø - 0,2 bis 0,3 (z. B. 11,8 / 15,8)",
+          "Reiben vc Stahl [m/min]": "8 – 14 (HSS) / 60 – 110 (VHM)",
+          "Reiben f [mm/U]": "0,18 – 0,32",
+          "Spitzenwinkel Bohrer": "140° VHM-Hochleistungsbohrer"
+        },
+        {
+          "Nenn-Ø Bohrung [mm]": "Ø über 20 bis 32 H7",
+          "Reibzugabe [mm]": "0,30 – 0,40",
+          "Empf. Vorbohr-Ø [mm]": "Ø - 0,3 (oder ausdrehen)",
+          "Reiben vc Stahl [m/min]": "8 – 14 (HSS) / 60 – 110 (VHM)",
+          "Reiben f [mm/U]": "0,25 – 0,40",
+          "Spitzenwinkel Bohrer": "130° – 140° Aluminium (polierte Nuten)"
+        },
+        {
+          "Nenn-Ø Bohrung [mm]": "Ø über 32 bis 50 H7",
+          "Reibzugabe [mm]": "0,40 – 0,50",
+          "Empf. Vorbohr-Ø [mm]": "Vordrehen / Feinbohren empfohlen",
+          "Reiben vc Stahl [m/min]": "6 – 12 (HSS) / 50 – 90 (VHM)",
+          "Reiben f [mm/U]": "0,30 – 0,50",
+          "Spitzenwinkel Bohrer": "118° – 130° Grauguss (GG/GGG)"
+        },
+        {
+          "Nenn-Ø Bohrung [mm]": "Praxisregel Reiben",
+          "Reibzugabe [mm]": "Nie rückwärts drehen!",
+          "Empf. Vorbohr-Ø [mm]": "Gerade Nut: Sackloch / Linksdrall: Durchgang",
+          "Reiben vc Stahl [m/min]": "Alu: 15–25 (HSS) / 100–200 (VHM)",
+          "Reiben f [mm/U]": "Kühlung reichlich (Emulsion/Öl)",
+          "Spitzenwinkel Bohrer": "90° Kegelsenker / 80°–90° Kunststoffe"
+        }
+      ]
+    },
+    {
+      "id": "kuehlschmierstoffe-din51385",
+      "category": "Fachkunde & Formeln",
+      "title": "Kühlschmierstoffe (KSS), Emulsion & Pflege in der CNC-Fertigung (DIN 51385)",
+      "norm": "DIN 51385 / TRGS 611",
+      "summary": "Auswahl, Konzentration, pH-Überwachung von Kühlschmierstoffen und direkte Auswirkung auf Spannfutter-Lebensdauer, Reibung und Wartung.",
+      "columns": [
+        "KSS-Typ",
+        "Einsatzbereich",
+        "Konzentration / pH",
+        "Vorteile",
+        "Spannmittel- & Wartungshinweis"
+      ],
+      "rows": [
+        {
+          "KSS-Typ": "Wassermischbare Emulsion (Standard)",
+          "Einsatzbereich": "Drehen, Fräsen, Bohren (Stahl, Alu, Edelstahl)",
+          "Konzentration / pH": "5–8 % (Refraktometer) | pH 8,8–9,5",
+          "Vorteile": "Sehr hohe Kühlwirkung, universell",
+          "Spannmittel- & Wartungshinweis": "Auswaschgefahr bei Fett -> regelmäßig schmieren (HAINBUCH Pflege-Set)"
+        },
+        {
+          "KSS-Typ": "Hochleistungs-Emulsion (EP-Additiv)",
+          "Einsatzbereich": "Gewindeformen, Reiben, Edelstahl, Titan",
+          "Konzentration / pH": "8–12 % | pH 8,8–9,4",
+          "Vorteile": "Hohe Schmierwirkung, verhindert Aufbauschneide",
+          "Spannmittel- & Wartungshinweis": "Spannkraft alle 2–4 Wochen mit TESTit prüfen!"
+        },
+        {
+          "KSS-Typ": "Nichtwassermischbares Schneidöl",
+          "Einsatzbereich": "Langdrehen, Tieflochbohren, Verzahnen, Schleifen",
+          "Konzentration / pH": "100 % Öl (Viskosität 10–32 mm²/s)",
+          "Vorteile": "Maximale Schmierwirkung, bester Korrosionsschutz",
+          "Spannmittel- & Wartungshinweis": "Kein Auswaschen von Korrosionsschutz, sehr sauberer Futterlauf"
+        },
+        {
+          "KSS-Typ": "Minimalmengenschmierung (MMS)",
+          "Einsatzbereich": "Aluminium, Stahl-Fräsen, Sägen",
+          "Konzentration / pH": "5–50 ml/h Aerosol",
+          "Vorteile": "Trockene Späne, geringe KSS-Kosten",
+          "Spannmittel- & Wartungshinweis": "Späne & feiner Staub dringen leicht ein -> vulkanisierte Spannköpfe!"
+        },
+        {
+          "KSS-Typ": "Trockenbearbeitung (Luft)",
+          "Einsatzbereich": "Grauguss, Hartdrehen (CBN), HSC-Fräsen",
+          "Konzentration / pH": "Druckluft / Absaugung",
+          "Vorteile": "Kein Thermoschock an Keramik/CBN",
+          "Spannmittel- & Wartungshinweis": "Gussstaub extrem abrasiv -> dichte Spannmittel (TOPlus / HYDROK) nutzen"
+        },
+        {
+          "KSS-Typ": "Innere Kühlmittelzufuhr (IKZ)",
+          "Einsatzbereich": "Tieflochbohren, Spanbruch bei Edelstahl/Alu",
+          "Konzentration / pH": "20–80 bar (Hochdruck)",
+          "Vorteile": "Sichere Spanabfuhr, doppelte Standzeit",
+          "Spannmittel- & Wartungshinweis": "Spannmittel-Dichtheit & Ausblaskanal beachten"
+        }
+      ]
+    },
+    {
+      "id": "pruef-messmittel-din862",
+      "category": "Form, Lage & Oberfläche",
+      "title": "Prüf- & Messmittel in der CNC-Fertigung (DIN 862 / DIN 863 / ISO 14253)",
+      "norm": "DIN 862 / DIN 863 / DIN 878 / ISO 14253",
+      "summary": "Auflösung, typische Messabweichung und korrekte Auswahl nach der Goldenen Regel der Messtechnik (Messunsicherheit ≤ 1/10 der Toleranz).",
+      "columns": [
+        "Messmittel",
+        "Norm",
+        "Auflösung [mm]",
+        "Typ. Fehlergrenze",
+        "Geeignete Toleranzklasse / Einsatz"
+      ],
+      "rows": [
+        {
+          "Messmittel": "Messschieber (Digital / Nonius)",
+          "Norm": "DIN 862 / ISO 13385",
+          "Auflösung [mm]": "0,01 (Nonius 0,05)",
+          "Typ. Fehlergrenze": "±0,02 – 0,05 mm",
+          "Geeignete Toleranzklasse / Einsatz": "Allgemeintoleranzen ISO 2768, ≥ IT11 (nicht für H7!)"
+        },
+        {
+          "Messmittel": "Bügelmessschraube (Mikrometer)",
+          "Norm": "DIN 863 / ISO 3611",
+          "Auflösung [mm]": "0,001 – 0,01",
+          "Typ. Fehlergrenze": "±0,002 – 0,004 mm",
+          "Geeignete Toleranzklasse / Einsatz": "Außen-Passungen IT6 – IT9 (Wellen g6, h6, k6, p6)"
+        },
+        {
+          "Messmittel": "3-Punkt-Innenmessschraube",
+          "Norm": "DIN 863-4",
+          "Auflösung [mm]": "0,001 – 0,005",
+          "Typ. Fehlergrenze": "±0,004 mm",
+          "Geeignete Toleranzklasse / Einsatz": "Bohrungs-Passungen H7 / H8 (selbstzentrierend!)"
+        },
+        {
+          "Messmittel": "2-Punkt-Innenmessgerät (Subito)",
+          "Norm": "DIN 863 / Werksnorm",
+          "Auflösung [mm]": "0,001",
+          "Typ. Fehlergrenze": "±0,002 mm (Vergleich)",
+          "Geeignete Toleranzklasse / Einsatz": "Rundheit, Zylindrizität & IT5/IT6 Bohrungen (Einstellring nötig)"
+        },
+        {
+          "Messmittel": "Messuhr / Fühlhebelmessgerät (Puppitast)",
+          "Norm": "DIN 878 / DIN 2270",
+          "Auflösung [mm]": "0,001 – 0,01",
+          "Typ. Fehlergrenze": "±0,005 – 0,015 mm",
+          "Geeignete Toleranzklasse / Einsatz": "Rundlauf, Planlauf, Ausrichten von Spannfuttern & Dornen"
+        },
+        {
+          "Messmittel": "Grenzlehrdorn / Grenzrachenlehre",
+          "Norm": "DIN 2245 / DIN 7164",
+          "Auflösung [mm]": "Attributiv (Gut/Ausschuss)",
+          "Typ. Fehlergrenze": "Herstelltoleranz IT2–IT3",
+          "Geeignete Toleranzklasse / Einsatz": "Schnelle Serienprüfung von H7-Bohrungen & Wellen (Taylor-Prinzip)"
+        },
+        {
+          "Messmittel": "Rauheitsmessgerät (Tastschnitt)",
+          "Norm": "DIN EN ISO 21920",
+          "Auflösung [mm]": "0,001 µm",
+          "Typ. Fehlergrenze": "±5 % Ra/Rz",
+          "Geeignete Toleranzklasse / Einsatz": "Prüfung Ra / Rz an Dichtflächen & Lagersitzen"
+        },
+        {
+          "Messmittel": "Koordinatenmessgerät (KMG)",
+          "Norm": "ISO 10360",
+          "Auflösung [mm]": "0,0001",
+          "Typ. Fehlergrenze": "1,5 + L/350 µm",
+          "Geeignete Toleranzklasse / Einsatz": "Komplexe Form- & Lagetoleranzen (ISO 1101), Erstbemusterung"
+        },
+        {
+          "Messmittel": "Spannkraftmessgerät (HAINBUCH TESTit)",
+          "Norm": "DIN EN 1550 (Sicherheit)",
+          "Auflösung [mm]": "0,1 kN",
+          "Typ. Fehlergrenze": "±1 % F_sp",
+          "Geeignete Toleranzklasse / Einsatz": "Statische & dynamische Spannkraftmessung (Außen-, Innen- & Zugkraft!)"
+        }
+      ]
+    },
+    {
+      "id": "hydraulik-pneumatik-spannen",
+      "category": "Spindelnasen & Maschinen",
+      "title": "Hydraulik & Pneumatik für CNC-Spannsysteme (ISO 1219 / Praxiswerte)",
+      "norm": "DIN ISO 1219 / DIN EN 1550",
+      "summary": "Betriebsdrücke, Kraftberechnung, gängige Anschlussgewinde und Sicherheitsregeln für hydraulische und pneumatische Spannmittel.",
+      "columns": [
+        "Kenngröße / System",
+        "Typischer Wert",
+        "Formel / Norm",
+        "Praxis- & Sicherheits-Hinweis"
+      ],
+      "rows": [
+        {
+          "Kenngröße / System": "Kolbenkraft F (Hydraulik/Pneumatik)",
+          "Typischer Wert": "F = p · A · η",
+          "Formel / Norm": "F [N] = p [bar] · 0,1 · A [mm²] · η",
+          "Praxis- & Sicherheits-Hinweis": "Wirkungsgrad η ≈ 0,85–0,90; 1 bar = 0,1 N/mm² = 10⁵ Pa"
+        },
+        {
+          "Kenngröße / System": "CNC-Drehmaschine Spannzylinder (Hydraulik)",
+          "Typischer Wert": "10 – 45 bar (max. 60–80 bar)",
+          "Formel / Norm": "Hohl- / Vollspannzylinder",
+          "Praxis- & Sicherheits-Hinweis": "Spannkraft proportional zum Druck; bei Dünnwand Druck reduzieren!"
+        },
+        {
+          "Kenngröße / System": "DOCKLOCK safe / autosafe (Hydraulik)",
+          "Typischer Wert": "60 – 65 bar (950 psi) zum Öffnen",
+          "Formel / Norm": "Federkraftgespannt (Fail-Safe!)",
+          "Praxis- & Sicherheits-Hinweis": "Spannen durch Federpaket — hält Werkstück auch bei Druckausfall sicher"
+        },
+        {
+          "Kenngröße / System": "DOCKLOCK airline / Pneumatik-Spannstock",
+          "Typischer Wert": "5 – 6 bar (geölte/gefilterte Luft)",
+          "Formel / Norm": "ISO 8573-1 Druckluftqualität",
+          "Praxis- & Sicherheits-Hinweis": "G 1/8\" Luft / NW6 AIR; Turbo-Funktion erhöht Einzugskraft"
+        },
+        {
+          "Kenngröße / System": "HYDROK / hs dock (Hydraulik-Spannstock)",
+          "Typischer Wert": "bis 60–70 bar (Systemdruck)",
+          "Formel / Norm": "Direkt-Hydraulik / Niederdruck",
+          "Praxis- & Sicherheits-Hinweis": "Hohe Spannkraft bei kleinster Störkontur für 5-Achs-Bearbeitung"
+        },
+        {
+          "Kenngröße / System": "Drucküberwachung & Rückschlagventil",
+          "Typischer Wert": "Pflicht nach DIN EN 1550",
+          "Formel / Norm": "Entsperrbares Rückschlagventil",
+          "Praxis- & Sicherheits-Hinweis": "Verhindert unkontrolliertes Öffnen des Futters bei Schlauchbruch"
+        },
+        {
+          "Kenngröße / System": "Gängige Medienanschlüsse",
+          "Typischer Wert": "G 1/8\" (Luft) | G 1/4\" / G 3/8\" (Öl)",
+          "Formel / Norm": "DIN EN ISO 228-1 (BSP)",
+          "Praxis- & Sicherheits-Hinweis": "Saubere Staubkappen bei abgekuppelten Paletten verwenden"
+        }
+      ]
+    },
+    {
+      "id": "schneidstoffe-beschichtungen",
+      "category": "Werkstoffe & Schnittdaten",
+      "title": "Schneidstoffe & Werkzeugbeschichtungen in der Zerspanung (ISO 513)",
+      "norm": "DIN ISO 513",
+      "summary": "Vergleich von HSS, VHM, Cermet, Keramik, CBN und PKD sowie gängiger PVD-/CVD-Beschichtungen nach Warmhärte und Einsatzgebiet.",
+      "columns": [
+        "Schneidstoff / Schicht",
+        "Max. Temp. [°C]",
+        "Härte [HV]",
+        "Haupteinsatz",
+        "Wichtige Einsatzregel"
+      ],
+      "rows": [
+        {
+          "Schneidstoff / Schicht": "HSS / HSS-E (Co5 / Co8)",
+          "Max. Temp. [°C]": "600",
+          "Härte [HV]": "800–900",
+          "Haupteinsatz": "Gewindebohrer, Reibahlen, kleine Bohrer, instabile Aufspannung",
+          "Wichtige Einsatzregel": "Sehr zäh, scharfe Schneide; geringe Schnittgeschwindigkeit"
+        },
+        {
+          "Schneidstoff / Schicht": "VHM / Hartmetall (WC-Co)",
+          "Max. Temp. [°C]": "900–1100",
+          "Härte [HV]": "1400–1800",
+          "Haupteinsatz": "Universal-Standard für Drehen, Fräsen, Bohren (P/M/K/N/S)",
+          "Wichtige Einsatzregel": "Beste Kombination aus Zähigkeit und Warmhärte"
+        },
+        {
+          "Schneidstoff / Schicht": "Cermet (TiC / TiN-Basis)",
+          "Max. Temp. [°C]": "1100",
+          "Härte [HV]": "1600–1900",
+          "Haupteinsatz": "Schlichtdrehen & Schlichtfräsen von Stahl",
+          "Wichtige Einsatzregel": "Top Oberflächen (Ra ≤0,8 µm), keine starken Schläge/Unterbrechungen"
+        },
+        {
+          "Schneidstoff / Schicht": "Schneidkeramik (Al₂O₃ / Si₃N₄)",
+          "Max. Temp. [°C]": "1300–1500",
+          "Härte [HV]": "1700–2200",
+          "Haupteinsatz": "Grauguss-Hochgeschwindigkeit, Nickel-Basis (SiAlON), Hartdrehen",
+          "Wichtige Einsatzregel": "Meist trocken (Thermoschock vermeiden!), extrem steife Spannung nötig"
+        },
+        {
+          "Schneidstoff / Schicht": "CBN (Kubisches Bornitrid)",
+          "Max. Temp. [°C]": "1400",
+          "Härte [HV]": "3500–4500",
+          "Haupteinsatz": "Hartdrehen von gehärtetem Stahl (45–68 HRC) & Grauguss",
+          "Wichtige Einsatzregel": "Ersetzt Rundschleifen! Erfordert Rundlauf ≤0,005 mm (TOPlus premium / MANDO)"
+        },
+        {
+          "Schneidstoff / Schicht": "PKD (Polykristalliner Diamant)",
+          "Max. Temp. [°C]": "700",
+          "Härte [HV]": "8000–10000",
+          "Haupteinsatz": "Aluminium (>7 % Si), Messing, Kupfer, CFK, Graphit",
+          "Wichtige Einsatzregel": "NIE für Stahl/Eisen (chemisches Auflösen von Kohlenstoff >700 °C!)"
+        },
+        {
+          "Schneidstoff / Schicht": "TiN (Gold, PVD)",
+          "Max. Temp. [°C]": "600",
+          "Härte [HV]": "2300",
+          "Haupteinsatz": "Universal für HSS & VHM, Verschleißerkennung",
+          "Wichtige Einsatzregel": "Geringe Reibung, Basis-Beschichtung"
+        },
+        {
+          "Schneidstoff / Schicht": "TiAlN / AlTiN (Violett/Anthrazit)",
+          "Max. Temp. [°C]": "800–900",
+          "Härte [HV]": "3300",
+          "Haupteinsatz": "Stahl, Edelstahl, Hartbearbeitung, Trocken/HSC",
+          "Wichtige Einsatzregel": "Bildet schützende Al₂O₃-Schicht bei Hitze -> Standard für VHM-Fräser"
+        },
+        {
+          "Schneidstoff / Schicht": "DLC / ZrN (Glatt/Schwarz/Silber)",
+          "Max. Temp. [°C]": "350–600",
+          "Härte [HV]": "2800–4000",
+          "Haupteinsatz": "Aluminium, Kupfer, Kunststoffe (NE-Metalle)",
+          "Wichtige Einsatzregel": "Verhindert Kaltverschweißung / Aufbauschneide an Alu"
+        }
+      ]
+    },
+    {
+      "id": "kegelverhaeltnisse-morsekegel",
+      "category": "Spindelnasen & Maschinen",
+      "title": "Kegelverhältnisse & Morsekegel MK0 bis MK6 (DIN 254 / DIN 228)",
+      "norm": "DIN 254 / DIN 228 / DIN 2080",
+      "summary": "Genormte Kegelverhältnisse im Maschinenbau sowie exakte Maße der Morsekegel MK0–MK6 (inkl. Kegelberechnung für CNC-Drehen).",
+      "columns": [
+        "Kegel / Bezeichnung",
+        "Kegelverhältnis C",
+        "Einstellwinkel α/2",
+        "Großer Ø D [mm]",
+        "Länge L [mm]",
+        "Typische Anwendung"
+      ],
+      "rows": [
+        {
+          "Kegel / Bezeichnung": "Morsekegel MK0",
+          "Kegelverhältnis C": "1 : 19,212",
+          "Einstellwinkel α/2": "1° 29' 27\"",
+          "Großer Ø D [mm]": "9,045",
+          "Länge L [mm]": "50",
+          "Typische Anwendung": "Kleine Bohrfutter, Reitstockspitzen"
+        },
+        {
+          "Kegel / Bezeichnung": "Morsekegel MK1",
+          "Kegelverhältnis C": "1 : 20,047",
+          "Einstellwinkel α/2": "1° 25' 43\"",
+          "Großer Ø D [mm]": "12,065",
+          "Länge L [mm]": "53,5",
+          "Typische Anwendung": "Spiralbohrer bis Ø14, Reitstock klein"
+        },
+        {
+          "Kegel / Bezeichnung": "Morsekegel MK2",
+          "Kegelverhältnis C": "1 : 20,020",
+          "Einstellwinkel α/2": "1° 25' 50\"",
+          "Großer Ø D [mm]": "17,780",
+          "Länge L [mm]": "64",
+          "Typische Anwendung": "Bohrer Ø14,5–23, HAINBUCH Morsekegel-Adaption"
+        },
+        {
+          "Kegel / Bezeichnung": "Morsekegel MK3",
+          "Kegelverhältnis C": "1 : 19,922",
+          "Einstellwinkel α/2": "1° 26' 16\"",
+          "Großer Ø D [mm]": "23,825",
+          "Länge L [mm]": "81",
+          "Typische Anwendung": "Bohrer Ø23,5–31,5, Drehmaschinen-Reitstock"
+        },
+        {
+          "Kegel / Bezeichnung": "Morsekegel MK4",
+          "Kegelverhältnis C": "1 : 19,254",
+          "Einstellwinkel α/2": "1° 29' 15\"",
+          "Großer Ø D [mm]": "31,267",
+          "Länge L [mm]": "102,5",
+          "Typische Anwendung": "Standard CNC-Reitstock, mitlaufende Körnerspitzen"
+        },
+        {
+          "Kegel / Bezeichnung": "Morsekegel MK5",
+          "Kegelverhältnis C": "1 : 19,002",
+          "Einstellwinkel α/2": "1° 30' 26\"",
+          "Großer Ø D [mm]": "44,399",
+          "Länge L [mm]": "129,5",
+          "Typische Anwendung": "Große Drehmaschinen-Reitstöcke"
+        },
+        {
+          "Kegel / Bezeichnung": "Morsekegel MK6",
+          "Kegelverhältnis C": "1 : 19,180",
+          "Einstellwinkel α/2": "1° 29' 36\"",
+          "Großer Ø D [mm]": "63,348",
+          "Länge L [mm]": "182",
+          "Typische Anwendung": "Schwere Großdrehmaschinen"
+        },
+        {
+          "Kegel / Bezeichnung": "Kurzkegel Spindelnase (KK4–KK15)",
+          "Kegelverhältnis C": "1 : 4",
+          "Einstellwinkel α/2": "7° 07' 30\"",
+          "Großer Ø D [mm]": "63,5–285,8",
+          "Länge L [mm]": "DIN 55026",
+          "Typische Anwendung": "CNC-Drehmaschinen Spindelnase (nicht selbsthemmend)"
+        },
+        {
+          "Kegel / Bezeichnung": "Steilkegel (SK / BT / CAT)",
+          "Kegelverhältnis C": "7 : 24 (1 : 3,429)",
+          "Einstellwinkel α/2": "8° 17' 50\"",
+          "Großer Ø D [mm]": "31,75–69,85",
+          "Länge L [mm]": "DIN 69871",
+          "Typische Anwendung": "Frässpindeln SK30 / SK40 / SK50 (schnell lösbar)"
+        },
+        {
+          "Kegel / Bezeichnung": "Hohlschaftkegel (HSK)",
+          "Kegelverhältnis C": "1 : 10",
+          "Einstellwinkel α/2": "2° 51' 45\"",
+          "Großer Ø D [mm]": "32–100",
+          "Länge L [mm]": "DIN 69893",
+          "Typische Anwendung": "Hochdrehzahl-Spindeln mit Kegel- & Plananlage"
+        },
+        {
+          "Kegel / Bezeichnung": "Kegelstifte (DIN EN 22339 / DIN 1)",
+          "Kegelverhältnis C": "1 : 50",
+          "Einstellwinkel α/2": "0° 34' 23\"",
+          "Großer Ø D [mm]": "Nenn-Ø d",
+          "Länge L [mm]": "selbsthemmend",
+          "Typische Anwendung": "Hochgenaue Verstiftung / Positionierung im Vorrichtungsbau"
+        },
+        {
+          "Kegel / Bezeichnung": "Kegelberechnung (CNC-Drehen)",
+          "Kegelverhältnis C": "C = (D - d) / L",
+          "Einstellwinkel α/2": "tan(α/2) = C / 2",
+          "Großer Ø D [mm]": "D = d + C · L",
+          "Länge L [mm]": "d = D - C · L",
+          "Typische Anwendung": "Oberschlitten-Einstellung & CNC-Konturprogrammierung"
+        }
+      ]
+    }
+  ]
+}

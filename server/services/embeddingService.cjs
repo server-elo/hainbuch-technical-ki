@@ -9,7 +9,7 @@ const EMBEDDINGS_FILE = path.join(ROOT_DIR, "data", "embeddings.json");
 const DEFAULT_MODEL = process.env.EMBEDDING_MODEL || "Xenova/paraphrase-multilingual-MiniLM-L12-v2";
 const DISABLED = process.env.DISABLE_EMBEDDINGS === "1";
 
-let indexData = { model: DEFAULT_MODEL, dim: 384, kb: [], catalog: [] };
+let indexData = { model: DEFAULT_MODEL, dim: 384, kb: [], catalog: [], pdfs: [], metall: [] };
 let loaded = false;
 let extractorPromise = null;
 let extractorReady = null;
@@ -22,22 +22,36 @@ function decodeFloat32(b64) {
   return new Float32Array(ab);
 }
 
+function decodeCollection(list) {
+  return Array.isArray(list) ? list.map((x) => ({ idx: x.idx, vec: decodeFloat32(x.b64) })) : [];
+}
+
+function hasAnyVectors(idx) {
+  return Boolean(idx.kb.length || idx.catalog.length || idx.pdfs.length || idx.metall.length);
+}
+
 function loadIndex() {
   if (loaded) return indexData;
   loaded = true;
   try {
     if (!fs.existsSync(EMBEDDINGS_FILE)) return indexData;
     const raw = JSON.parse(fs.readFileSync(EMBEDDINGS_FILE, "utf8"));
-    const kb = Array.isArray(raw.kb) ? raw.kb.map((x) => ({ idx: x.idx, vec: decodeFloat32(x.b64) })) : [];
-    const catalog = Array.isArray(raw.catalog) ? raw.catalog.map((x) => ({ idx: x.idx, vec: decodeFloat32(x.b64) })) : [];
+    const kb = decodeCollection(raw.kb);
+    const catalog = decodeCollection(raw.catalog);
+    const pdfs = decodeCollection(raw.pdfs);
+    const metall = decodeCollection(raw.metall);
     indexData = {
       model: raw.model || DEFAULT_MODEL,
       dim: Number(raw.dim || 384),
       kb,
       catalog,
+      pdfs,
+      metall,
     };
-    if (kb.length || catalog.length) {
-      console.log(`Vektor-Index geladen: ${kb.length} KB + ${catalog.length} Katalog (${indexData.dim}d)`);
+    if (hasAnyVectors(indexData)) {
+      console.log(
+        `Vektor-Index geladen: ${kb.length} KB + ${catalog.length} Katalog + ${pdfs.length} PDFs + ${metall.length} Metall-Tabellen (${indexData.dim}d, ${indexData.model})`
+      );
     }
   } catch (e) {
     console.warn("[embeddings] Index nicht geladen:", e.message);
@@ -74,7 +88,7 @@ async function getExtractor() {
 function warmupEmbeddings() {
   if (DISABLED) return;
   const idx = loadIndex();
-  if (idx.kb.length || idx.catalog.length) {
+  if (hasAnyVectors(idx)) {
     getExtractor().catch(() => {});
   }
 }
@@ -86,7 +100,7 @@ function warmupEmbeddings() {
 async function embedQuery(text, timeoutMs = 1500) {
   if (DISABLED) return null;
   const idx = loadIndex();
-  if (!idx.kb.length && !idx.catalog.length) return null;
+  if (!hasAnyVectors(idx)) return null;
 
   const clean = String(text || "").replace(/\s+/g, " ").trim().slice(0, 512);
   if (!clean) return null;
@@ -131,12 +145,19 @@ function dotProduct(a, b) {
   return sum;
 }
 
-/** Return top-K document indices for 'kb' or 'catalog' by cosine similarity (vectors are L2-normalized). */
+/** Return top-K document indices for 'kb', 'catalog', 'pdfs', or 'metall' by cosine similarity (L2-normalized). */
 function searchSemantic(collection, queryVec, topK = 12, minScore = 0.22) {
   if (!queryVec) return [];
   const idx = loadIndex();
-  const rows = collection === "catalog" ? idx.catalog : idx.kb;
-  if (!rows.length) return [];
+  const rows =
+    collection === "catalog"
+      ? idx.catalog
+      : collection === "pdfs"
+        ? idx.pdfs
+        : collection === "metall"
+          ? idx.metall
+          : idx.kb;
+  if (!rows || !rows.length) return [];
   const scored = [];
   for (const r of rows) {
     const score = dotProduct(queryVec, r.vec);
@@ -163,12 +184,15 @@ function reciprocalRankFusion(bm25Indices, vecIndices, { k = 60, bm25Weight = 1.
 function getEmbeddingStatus() {
   const idx = loadIndex();
   return {
-    enabled: !DISABLED && (idx.kb.length > 0 || idx.catalog.length > 0),
+    enabled: !DISABLED && hasAnyVectors(idx),
     ready: Boolean(extractorReady),
     model: idx.model,
     dim: idx.dim,
     kbVectors: idx.kb.length,
     catalogVectors: idx.catalog.length,
+    pdfVectors: idx.pdfs.length,
+    metallVectors: idx.metall.length,
+    totalVectors: idx.kb.length + idx.catalog.length + idx.pdfs.length + idx.metall.length,
   };
 }
 
