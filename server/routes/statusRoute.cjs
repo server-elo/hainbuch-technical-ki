@@ -41,6 +41,7 @@ async function handleStatus(req, res) {
     history: !!(histDb && histDb.ok()),
     authMode: histAuth ? histAuth.mode() : "none",
     requireLogin: process.env.REQUIRE_LOGIN_FOR_CHAT !== "0",
+    allowFileUploads: process.env.ALLOW_FILE_UPLOADS === "1",
     microsoftAuth: Boolean(msClientId),
     microsoftClientId: msClientId || null,
     microsoftTenant: msTenant,

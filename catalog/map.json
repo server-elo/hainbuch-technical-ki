@@ -557,17 +557,17 @@
   {
     "name": "Betätigungseinheit ms dock",
     "page": 232,
-    "image": "prod_ms_hs_dock.jpg"
+    "image": "hero_228.jpg"
   },
   {
     "name": "Betätigungseinheit hs dock",
     "page": 233,
-    "image": "prod_ms_hs_dock.jpg"
+    "image": "hero_228.jpg"
   },
   {
     "name": "Betätigungseinheiten ms dock rotierend",
     "page": 234,
-    "image": "prod_ms_hs_dock.jpg"
+    "image": "hero_228.jpg"
   },
   {
     "name": "Manueller Spannstock MANOK",
@@ -807,12 +807,12 @@
   {
     "name": "2-Backenmodul SE",
     "page": 324,
-    "image": "prod_backenmodul.png"
+    "image": "hero_318.jpg"
   },
   {
     "name": "2-Backenmodul RD",
     "page": 325,
-    "image": "prod_backenmodul.png"
+    "image": "hero_318.jpg"
   },
   {
     "name": "Stirnmitnehmer Adaption SE",
@@ -867,7 +867,7 @@
   {
     "name": "TEST Modul für Einzugskraft centroteX S / AC",
     "page": 348,
-    "image": "prod_centrotex_s.png"
+    "image": "hero_338.jpg"
   },
   {
     "name": "TEST Modul für Nullpunktspannsysteme",
@@ -962,7 +962,7 @@
   {
     "name": "InoZet Pendelbrücke Größe 260",
     "page": 470,
-    "image": "prod_backenmodul.png"
+    "image": "hero_458.jpg"
   },
   {
     "name": "InoZet Aufsatzbacken, weich angeschrägt Größe 260",
@@ -972,7 +972,7 @@
   {
     "name": "InoZet Krallenbacken, hart Größe 260",
     "page": 471,
-    "image": "prod_backenmodul.png"
+    "image": "hero_458.jpg"
   },
   {
     "name": "InoTop Hybridspannbacken, hart Größe 260/315",
@@ -1072,7 +1072,7 @@
   {
     "name": "B-teX 250 centroteX M (3-Backen-Kraftspannfutter)",
     "page": 900,
-    "image": "prod_btex.png"
+    "image": "prod_btex_chuck.jpg"
   },
   {
     "name": "MAXXOS T212 Größe XXS–K (Sechskant-Spanndorn)",
@@ -1092,7 +1092,7 @@
   {
     "name": "MANDO IQ (Intelligenter Sensor-Spanndorn)",
     "page": 904,
-    "image": "prod_toplus_iq.png"
+    "image": "hero_178.jpg"
   },
   {
     "name": "TOPlus AC (Automatisiertes Kraftspannfutter / AC-Linie)",
@@ -1137,7 +1137,7 @@
   {
     "name": "Ausdrehringe für weiche Spannköpfe RD & SE (Gr. 26–160)",
     "page": 913,
-    "image": "prod_ausdrehringe.jpg"
+    "image": "hero_482.jpg"
   },
   {
     "name": "Pflege- & Wartungsset / Spezialfett / Fettpresse",
@@ -1157,7 +1157,7 @@
   {
     "name": "DockLock, centroteX & mandoteX Spannbolzen & Zubehör",
     "page": 917,
-    "image": "prod_centrotex_s4.png"
+    "image": "prod_docklock_zubehoer.jpg"
   },
   {
     "name": "Spannkopf-Wechselvorrichtungen (manuell, pneumatisch & vertikal)",
@@ -1177,7 +1177,7 @@
   {
     "name": "Vorschubzangen & Spannzangen für Mehrspindler",
     "page": 921,
-    "image": "prod_vorschubzangen.jpg"
+    "image": "prod_mehrspindler.png"
   },
   {
     "name": "SPANNTOP nova Maschinenspezifische Spannfutter für EMAG (VSC / VL)",
@@ -1202,7 +1202,7 @@
   {
     "name": "MANDO T812 & MANDO Adapt T812 (Radialspannung ohne Axialzug)",
     "page": 926,
-    "image": "hero_272.jpg"
+    "image": "prod_mando_t812.jpg"
   },
   {
     "name": "Exzenterfutter Größe 65 (Technische Daten & Bestellübersicht)",

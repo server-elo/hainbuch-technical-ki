@@ -5,6 +5,7 @@ import { FactCarousel } from './components/WaitingPanel';
 import type { SetupSheetData } from './components/SetupSheetModal';
 import { MachineProfile, PRESET_MACHINES } from './components/MachineSelector';
 import { convertFileToBase64, MAX_UPLOAD_BYTES } from './utils';
+import { FILE_UPLOADS_ENABLED } from './config';
 
 // Custom hooks
 import { useProfileAuth } from './hooks/useProfileAuth';
@@ -17,6 +18,7 @@ import ColletMark from './components/chat/ColletMark';
 import ThinkingIndicator from './components/chat/ThinkingIndicator';
 import ChatMessageItem from './components/chat/ChatMessageItem';
 import ChatHeader from './components/chat/ChatHeader';
+import AppInstallBanner from './components/AppInstallBanner';
 import ChatInputBar from './components/chat/ChatInputBar';
 import EmptyChatView from './components/chat/EmptyChatView';
 import MessageText from './components/chat/MessageText';
@@ -29,6 +31,7 @@ const ChangePasswordModal = React.lazy(() => import('./components/ChangePassword
 const CountryLangPicker = React.lazy(() => import('./components/CountryLangPicker'));
 const HistorySidebar = React.lazy(() => import('./components/HistorySidebar'));
 const VoiceLiveModal = React.lazy(() => import('./components/VoiceLiveModal'));
+const AdminDashboardModal = React.lazy(() => import('./components/AdminDashboardModal'));
 
 interface PreviewDoc {
   url: string;
@@ -46,6 +49,9 @@ export default function App() {
   const [showRoiModal, setShowRoiModal] = useState(false);
   const [showChangePwd, setShowChangePwd] = useState(false);
   const [showVoice, setShowVoice] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [adminInitialTab, setAdminInitialTab] = useState<'chats' | 'reports' | 'users' | 'system'>('chats');
   const [previewDoc, setPreviewDoc] = useState<PreviewDoc | null>(null);
   const [inputValue, setInputValue] = useState('');
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
@@ -74,6 +80,10 @@ export default function App() {
   };
 
   const handleTriggerFile = () => {
+    if (!FILE_UPLOADS_ENABLED) {
+      notifyUploadsDisabled();
+      return;
+    }
     if (!requireLogin()) return;
     fileInputRef.current?.click();
   };
@@ -104,6 +114,42 @@ export default function App() {
   }, showToast);
 
   const isLoggedIn = Boolean(profile.token);
+
+  // Check server-verified admin privilege (button remains hidden for all regular users)
+  useEffect(() => {
+    if (!profile.token) {
+      setIsAdmin(false);
+      setShowAdmin(false);
+      return;
+    }
+    let alive = true;
+    void import('./lib/apiClient')
+      .then(({ apiJson }) => apiJson<{ isAdmin: boolean }>('/api/admin/me', { timeoutMs: 8000, retryTransient: true }))
+      .then((res) => {
+        if (!alive) return;
+        const ok = Boolean(res?.isAdmin);
+        setIsAdmin(ok);
+        if (ok && typeof window !== 'undefined') {
+          const p = new URLSearchParams(window.location.search);
+          if (p.get('admin') === 'reports') {
+            setAdminInitialTab('reports');
+            setShowAdmin(true);
+          }
+        }
+      })
+      .catch(() => {
+        if (alive) setIsAdmin(false);
+      });
+    return () => { alive = false; };
+  }, [profile.token]);
+
+  const notifyUploadsDisabled = () => {
+    showToast(
+      uiLang === 'de'
+        ? 'Das Hochladen von Bildern und PDFs ist derzeit gesperrt.'
+        : 'Uploading images and PDFs is currently disabled.'
+    );
+  };
 
   const requireLogin = (): boolean => {
     if (isLoggedIn) return true;
@@ -245,10 +291,11 @@ export default function App() {
   // Title update
   const answerCount = messages.filter(m => m.role === 'model' && (m.analysis || m.error || (m.parts[0]?.text?.length || 0) > 10)).length;
   useEffect(() => {
+    const baseTitle = t.heroBadge || 'Frag den Fred · HAINBUCH Technical Advisor';
     document.title = answerCount > 0
-      ? `(${answerCount}) HAINBUCH Technical Advisor`
-      : 'HAINBUCH Technical Advisor';
-  }, [answerCount]);
+      ? `(${answerCount}) ${baseTitle}`
+      : baseTitle;
+  }, [answerCount, t.heroBadge]);
 
   // Keep <html lang> in sync with the UI language (screen readers, hyphenation, SEO)
   useEffect(() => {
@@ -258,6 +305,10 @@ export default function App() {
   // Submit handler
   const executeSubmit = async (text: string, file: File | null): Promise<string | null> => {
     if (!requireLogin()) return null;
+    if (file && !FILE_UPLOADS_ENABLED) {
+      notifyUploadsDisabled();
+      return null;
+    }
     if (!text.trim() && !file) return null;
     const parts: ChatMessage['parts'] = [];
     if (file) {
@@ -321,6 +372,10 @@ export default function App() {
 
   const acceptDrop = (f: File | undefined) => {
     if (!f) return;
+    if (!FILE_UPLOADS_ENABLED) {
+      notifyUploadsDisabled();
+      return;
+    }
     if (!requireLogin()) return;
     if (f.size > MAX_UPLOAD_BYTES) {
       showToast(t.uploadTooLarge);
@@ -355,17 +410,19 @@ export default function App() {
   return (
     <div className={`app-root h-[100dvh] bg-white text-neutral-800 flex flex-col overflow-hidden font-sans ${activeSetupSheet ? 'has-setup-sheet' : ''}`}>
       {/* Hidden file input shared between EmptyChatView and ChatInputBar */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*,.dxf,.pdf"
-        className="hidden"
-        onChange={e => {
-          const file = e.target.files?.[0] ?? null;
-          if (file) acceptDrop(file);
-          e.target.value = '';
-        }}
-      />
+      {FILE_UPLOADS_ENABLED && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*,.dxf,.pdf"
+          className="hidden"
+          onChange={e => {
+            const file = e.target.files?.[0] ?? null;
+            if (file) acceptDrop(file);
+            e.target.value = '';
+          }}
+        />
+      )}
 
       {/* Toast notification for upload errors / feedback */}
       {toastMsg && (
@@ -388,7 +445,10 @@ export default function App() {
 
       <div
         className="chat-column w-full flex flex-col flex-1 min-h-0 mobile-chat relative"
-        onDragOver={e => { e.preventDefault(); if (!dragging) setDragging(true); }}
+        onDragOver={e => {
+          e.preventDefault();
+          if (FILE_UPLOADS_ENABLED && !dragging) setDragging(true);
+        }}
         onDragLeave={e => { if (e.currentTarget === e.target) setDragging(false); }}
         onDrop={e => {
           e.preventDefault();
@@ -396,7 +456,7 @@ export default function App() {
           acceptDrop(e.dataTransfer.files?.[0]);
         }}
       >
-        {dragging && (
+        {FILE_UPLOADS_ENABLED && dragging && (
           <div className="absolute inset-0 z-50 no-print flex items-center justify-center bg-red-600/10 backdrop-blur-[2px] border-4 border-dashed border-red-600 rounded-lg m-2 pointer-events-none">
             <div className="bg-white rounded-xl px-5 py-3 shadow-lg font-semibold text-red-600 text-sm">
               {t.dropOverlay}
@@ -425,7 +485,11 @@ export default function App() {
           onDeleteAccount={handleDeleteAccount}
           onResetChat={resetChat}
           onOpenRoiModal={() => setShowRoiModal(true)}
+          isAdmin={isAdmin}
+          onOpenAdmin={() => { setAdminInitialTab('chats'); setShowAdmin(true); }}
         />
+
+        <AppInstallBanner uiLang={uiLang} />
 
         {isLoading && pipeline && (
           <div className="relative z-20 no-print bg-white border-b border-neutral-200">
@@ -480,6 +544,7 @@ export default function App() {
               <EmptyChatView
                 t={t}
                 uiLang={uiLang}
+                uploadsDisabled={!FILE_UPLOADS_ENABLED}
                 onUploadClick={handleTriggerFile}
                 onQuickSubmit={(prompt) => { void executeSubmit(prompt, null); }}
               />
@@ -522,7 +587,7 @@ export default function App() {
                 .map((m, idx, arr) => {
                   const isLatestModel = idx === arr.length - 1 && m.role === 'model';
                   const limit = isLatestModel ? 4500 : 1000;
-                  return `${m.role === 'user' ? 'Kunde' : 'HAINBUCH Advisor'}: ${m.parts.map((p) => p.text || '').join(' ').trim().slice(0, limit)}`;
+                  return `${m.role === 'user' ? 'Kunde' : 'Fred (HAINBUCH Advisor)'}: ${m.parts.map((p) => p.text || '').join(' ').trim().slice(0, limit)}`;
                 })
                 .join('\n')
                 .slice(-9500)}
@@ -535,6 +600,7 @@ export default function App() {
             t={t}
             uiLang={uiLang}
             isLoggedIn={isLoggedIn}
+            uploadsDisabled={!FILE_UPLOADS_ENABLED}
             onRequireLogin={() => setShowAuth(true)}
             isLoading={isLoading}
             atBottom={atBottom}
@@ -566,6 +632,16 @@ export default function App() {
       {showRoiModal && (
         <Suspense fallback={null}>
           <RoiTimeCalculatorModal isOpen={showRoiModal} onClose={() => setShowRoiModal(false)} t={t} />
+        </Suspense>
+      )}
+
+      {showAdmin && isAdmin && (
+        <Suspense fallback={null}>
+          <AdminDashboardModal
+            isOpen={showAdmin}
+            initialTab={adminInitialTab}
+            onClose={() => setShowAdmin(false)}
+          />
         </Suspense>
       )}
 

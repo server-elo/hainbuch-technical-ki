@@ -14,7 +14,7 @@
           { "key": "Permissions-Policy", "value": "camera=(), microphone=(self), geolocation=()" },
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.trycloudflare.com https://www.hainbuch.com https://shop.hainbuch.com; connect-src 'self' https://*.trycloudflare.com wss://*.trycloudflare.com ws://localhost:* ws://127.0.0.1:* https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src 'self' blob: https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'"
+            "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://34-141-114-133.sslip.io https://*.trycloudflare.com https://*.ts.net https://www.hainbuch.com https://shop.hainbuch.com; connect-src 'self' https://34-141-114-133.sslip.io wss://34-141-114-133.sslip.io https://*.trycloudflare.com wss://*.trycloudflare.com https://*.ts.net wss://*.ts.net ws://localhost:* ws://127.0.0.1:* https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src 'self' blob: https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'"
           }
         ]
       },
@@ -22,6 +22,18 @@
         "source": "/**/*.@(js|css|woff2)",
         "headers": [
           { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+        ]
+      },
+      {
+        "source": "/sw.js",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+        ]
+      },
+      {
+        "source": "/downloads/**",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
         ]
       },
       {

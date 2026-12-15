@@ -15,7 +15,7 @@ const {
 } = require("./config.cjs");
 
 const { checkRateLimit } = require("./middleware/rateLimiter.cjs");
-const { attachRequestId, sendError, requireAppKey } = require("./utils/http.cjs");
+const { attachRequestId, sendError, requireAppKey, readJsonBody } = require("./utils/http.cjs");
 const { handleStatus } = require("./routes/statusRoute.cjs");
 const { handleChat } = require("./routes/chatRoute.cjs");
 const { handleFeedback } = require("./routes/feedbackRoute.cjs");
@@ -24,6 +24,8 @@ const { handleAuthSync, handlePasswordChange, handleMicrosoftAuth, handleAuthLog
 const { handleHistory } = require("./routes/historyRoute.cjs");
 const { handleMachines } = require("./routes/machinesRoute.cjs");
 const { handleVoiceHttp, attachVoiceWebSocket } = require("./services/voiceLiveService.cjs");
+const chatJobs = require("./services/chatJobService.cjs");
+const pushService = require("./services/pushService.cjs");
 
 let histAuth = null;
 try { histAuth = require("../lib/auth.cjs"); } catch {}
@@ -33,7 +35,10 @@ function isOriginAllowed(origin) {
   if (ALLOWED_ORIGINS.includes("*")) return true;
   if (ALLOWED_ORIGINS.includes(origin)) return true;
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  if (origin === "capacitor://localhost" || origin === "ionic://localhost") return true;
   if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin)) return true;
+  if (/^https:\/\/[a-z0-9.-]+\.ts\.net$/i.test(origin)) return true;
+  if (/^https:\/\/34-141-114-133\.sslip\.io$/i.test(origin)) return true;
   return false;
 }
 
@@ -166,13 +171,62 @@ function createServer() {
       return handleChat(req, res);
     }
 
+    // 3b. Background Chat Job Polling & Explicit Cancel (survives app close / background)
+    if (req.method === "GET" && rawUrl.startsWith("/api/chat/job/")) {
+      if (!requireAppKey(req, res, APP_KEY)) return;
+      const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
+      if (process.env.REQUIRE_LOGIN_FOR_CHAT !== "0" && (!auth || !auth.uid)) {
+        return sendError(req, res, 401, "login required");
+      }
+      const jobId = decodeURIComponent(rawUrl.slice("/api/chat/job/".length)).trim();
+      const snap = chatJobs.getJobSnapshot(jobId, auth?.uid || "");
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end(JSON.stringify(snap || { requestId: jobId, status: "not_found" }));
+    }
+
+    if (req.method === "POST" && rawUrl === "/api/chat/cancel") {
+      if (!requireAppKey(req, res, APP_KEY)) return;
+      const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
+      if (process.env.REQUIRE_LOGIN_FOR_CHAT !== "0" && (!auth || !auth.uid)) {
+        return sendError(req, res, 401, "login required");
+      }
+      const body = await readJsonBody(req, 16 * 1024);
+      const cancelled = chatJobs.cancelJob(String(body?.requestId || ""), auth?.uid || "");
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(JSON.stringify({ ok: true, cancelled }));
+    }
+
+    // 3c. Web Push Notifications (VAPID key + user subscriptions)
+    if (req.method === "GET" && rawUrl === "/api/push/vapid-public-key") {
+      const publicKey = pushService.getPublicKey();
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end(JSON.stringify({ publicKey: publicKey || null }));
+    }
+
+    if (req.method === "POST" && (rawUrl === "/api/push/subscribe" || rawUrl === "/api/push/unsubscribe")) {
+      if (!requireAppKey(req, res, APP_KEY)) return;
+      const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
+      if (!auth || !auth.uid) {
+        return sendError(req, res, 401, "login required");
+      }
+      const body = await readJsonBody(req, 32 * 1024);
+      const ok = rawUrl.endsWith("/subscribe")
+        ? pushService.saveSubscription(auth.uid, body?.subscription || body)
+        : pushService.removeSubscription(auth.uid, body?.endpoint || body?.subscription?.endpoint);
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(JSON.stringify({ ok }));
+    }
+
     // 4. Feedback
     if (req.method === "POST" && rawUrl === "/api/feedback") {
       return handleFeedback(req, res);
     }
 
-    // 5. Admin & Training Data Export
-    if (req.method === "GET" && (rawUrl === "/api/admin" || rawUrl === "/api/admin/export")) {
+    // 5. Admin & Training Data Export + Live Admin Dashboard API
+    if (
+      (req.method === "GET" && (rawUrl === "/api/admin" || rawUrl.startsWith("/api/admin/"))) ||
+      (req.method === "POST" && rawUrl === "/api/admin/reports/generate")
+    ) {
       return handleAdmin(req, res, rawUrl);
     }
 

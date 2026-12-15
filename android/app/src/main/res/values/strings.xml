@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">HAINBUCH Technical Advisor</string>
+    <string name="title_activity_main">HAINBUCH Technical Advisor</string>
+    <string name="package_name">de.hainbuch.technicaladvisor</string>
+    <string name="custom_url_scheme">de.hainbuch.technicaladvisor</string>
+</resources>

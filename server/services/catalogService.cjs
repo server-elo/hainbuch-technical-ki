@@ -13,6 +13,7 @@ const {
   CNC_MASCHINEN_JSON,
   WARTUNG_DIAGNOSE_JSON,
   WETTBEWERB_JSON,
+  SPECS_TABLES_JSON,
 } = require("../config.cjs");
 const {
   searchSemantic,
@@ -151,11 +152,33 @@ const DOMAIN_SYNONYMS = [
   [/cfk|carbon|leichtbau/i, ["manok plus cfk", "torok cfk", "sonderlösung"]],
 ];
 
+/**
+ * Normalize common typing and speech-to-text misspellings of HAINBUCH brand names
+ * across both chat and voice retrieval (e.g., "mannok" -> "MANOK", "maxus" -> "MAXXOS").
+ */
+function normalizeHainbuchProductTypos(text) {
+  return String(text || "")
+    .replace(/\b(?:mannok|mannock|mannoc|manock|manoc|manokk)\b/gi, "MANOK")
+    .replace(/\b(?:maxus|maxxus|maxos|macsos|maxoss)\b/gi, "MAXXOS")
+    .replace(/\b(?:to\s*plus|top\s*plus|toplus)\b/gi, "TOPlus")
+    .replace(/\b(?:spantop|spann\s*top|span\s*top)\b/gi, "SPANNTOP")
+    .replace(/\b(?:hydrock|hydroc|hidrok)\b/gi, "HYDROK")
+    .replace(/\b(?:torock|toroc|torrok)\b/gi, "TOROK")
+    .replace(/\b(?:ino\s*flex)\b/gi, "InoFlex")
+    .replace(/\b(?:centro\s*tex|zentrotex|zentro\s*tex)\b/gi, "centroteX")
+    .replace(/\b(?:mando\s*tex)\b/gi, "mandoteX")
+    .replace(/\b(?:dock\s*lock|doklok)\b/gi, "DockLock")
+    .replace(/\b(?:b\s*tex)\b/gi, "B-teX")
+    .replace(/\b(?:b\s*top)\b/gi, "B-Top")
+    .replace(/\b(?:test\s*it)\b/gi, "TESTit");
+}
+
 function expandQueryTerms(query) {
-  const baseTerms = tokenize(query);
+  const norm = normalizeHainbuchProductTypos(query);
+  const baseTerms = tokenize(norm);
   const extra = [];
   for (const [rx, syns] of DOMAIN_SYNONYMS) {
-    if (rx.test(query)) {
+    if (rx.test(norm)) {
       for (const s of syns) {
         extra.push(s);
         for (const sub of s.split(/\s+/)) if (sub.length > 1) extra.push(sub);
@@ -414,13 +437,22 @@ try {
 
 const shopCache = new Map();
 function retrieveShop(query, top = 20, queryVec = null) {
+  const queryLow = String(query || "").toLowerCase();
+  const wantsSE = /\b(?:toplus|maxxos|top\s*\d{2,3}g?\b|se-spannkopf|spannkopf\s+se|spannköpfe\s+se|backenmodul\s+se)\b/i.test(queryLow);
+  const wantsRD = /\b(?:spanntop|mando|sk\s*\d{2,3}\b|rd-spannkopf|spannkopf\s+rd|spannköpfe\s+rd|backenmodul\s+rd)\b/i.test(queryLow);
+  const strictSE = wantsSE && !wantsRD;
+  const strictRD = wantsRD && !wantsSE;
+
   const terms = expandQueryTerms(query).slice(0, 16);
   const geom = extractGeometry(query);
   const dias = geom.all;
   const rects = geom.rects;
   if (!terms.length && !dias.length && !rects.length && !queryVec) return [];
+  const sysTag = strictSE ? "SE" : strictRD ? "RD" : "ALL";
   const cacheKey = !queryVec
-    ? terms.slice().sort().join("|") +
+    ? sysTag +
+      "|" +
+      terms.slice().sort().join("|") +
       "@" + dias.join(",") +
       "/" + geom.od.join(",") +
       "/" + geom.id.join(",") +
@@ -444,7 +476,21 @@ function retrieveShop(query, top = 20, queryVec = null) {
   }
 
   const scored = SHOP.map((p, idx) => {
+    // Hard SE vs. RD compatibility guard (Note: trailing "rd" after diameter like "70,00 mm rd" means round bore, NOT RD system!)
+    const isRdOnlySku =
+      /\bspannkopf\s+sk\b|\bsegmentspannbüchse\s+s(?:b|ad)[12](?:[0-7]0|xxs|xs|s)\b|\bspanntop\b|\bmando\b|\b(?:2|3)-backenmodul\s+rd\b|\b(?:torok|manok|hydrok)\b[^,]*\brd\b/i.test(
+        p.titleLow
+      );
+    const isSeOnlySku =
+      /\bspannkopf\s+top\b|\bsegmentspannbüchse\s+s(?:b|ad)1[a-f]\b|\btoplus\b|\bmaxxos\b|\b(?:2|3)-backenmodul\s+se\b|\b(?:torok|manok|hydrok)\b[^,]*\bse\b/i.test(
+        p.titleLow
+      );
+    if (strictSE && isRdOnlySku) return { p, score: -999 };
+    if (strictRD && isSeOnlySku) return { p, score: -999 };
+
     let score = 0;
+    if (strictSE && isSeOnlySku) score += 2.5;
+    if (strictRD && isRdOnlySku) score += 2.5;
     const isIdElem = /segmentspannbüchse|spanndorn|mando|maxxos|microspanndorn/i.test(`${p.title} ${p.category}`);
     const isOdElem = /spannkopf/i.test(`${p.title} ${p.category}`) && !/adapter/i.test(p.title);
     const isRectElem = /vierkant|sechskant|backenmodul|manok|hydrok|weich/i.test(`${p.title} ${p.category}`);
@@ -554,8 +600,11 @@ const CANONICAL_HERO = {
   "inoflex vd": "hero_136.jpg",
   "inoflex vt-s": "hero_136.jpg",
   "inoflex": "hero_136.jpg",
-  "inozet": "prod_backenmodul.png",
-  "b-tex": "prod_btex.png",
+  "inozet": "hero_458.jpg",
+  "b-tex 250 centrotex m": "prod_btex_chuck.jpg",
+  "3-backenfutter b-tex": "prod_btex_chuck.jpg",
+  "b-tex 250": "prod_btex_chuck.jpg",
+  "b-tex": "prod_btex_chuck.jpg",
   "b-top3": "hero_150.jpg",
   "b-top": "hero_146.jpg",
   "manok plus cfk": "prod_manok_cfk.jpg",
@@ -567,12 +616,14 @@ const CANONICAL_HERO = {
   "torok": "hero_124.jpg",
   "exzenterfutter": "prod_exzenter.png",
   "microspanndorn": "prod_microspanndorn.png",
+  "mando t812 & mando adapt t812": "prod_mando_t812.jpg",
   "mando t812": "prod_mando_t812.jpg",
   "mando t211": "hero_178.jpg",
   "mando t212": "hero_178.jpg",
   "mando g211": "hero_212.jpg",
   "mando adapt": "hero_272.jpg",
-  "mando iq": "prod_toplus_iq.png",
+  "mando iq": "hero_178.jpg",
+  "maxxos iq": "prod_maxxos_t212.png",
   "maxxos t212": "prod_maxxos_t212.png",
   "maxxos t211": "hero_216.jpg",
   "maxxos": "prod_maxxos_t212.png",
@@ -603,7 +654,12 @@ const CANONICAL_HERO = {
   "toplus": "hero_60.jpg",
   "docklock zubehör": "prod_docklock_zubehoer.jpg",
   "nullpunktspannsystem zubehör": "prod_docklock_zubehoer.jpg",
+  "spannbolzen": "prod_docklock_zubehoer.jpg",
   "docklock": "prod_docklock_ac.png",
+  "test modul für einzugskraft": "hero_338.jpg",
+  "test modul": "hero_338.jpg",
+  "test module": "hero_338.jpg",
+  "testit": "hero_338.jpg",
   "centrotex s4": "prod_centrotex_s4.png",
   "centrotex ac": "prod_ac_line.png",
   "centrotex s": "prod_centrotex_s.png",
@@ -613,9 +669,10 @@ const CANONICAL_HERO = {
   "centrex duo": "prod_centrex_duo.png",
   "handling line": "prod_handling_line.jpg",
   "monteq": "hero_372.jpg",
-  "ms dock": "prod_ms_hs_dock.jpg",
-  "hs dock": "prod_ms_hs_dock.jpg",
+  "ms dock": "hero_228.jpg",
+  "hs dock": "hero_228.jpg",
   "magnetmodul": "prod_magnetmodul.png",
+  "2-backenmodul": "hero_318.jpg",
   "backenmodul": "prod_backenmodul.png",
   "spannbacken": "prod_spannbacken.jpg",
   "aufsatzbacken": "prod_spannbacken.jpg",
@@ -624,17 +681,35 @@ const CANONICAL_HERO = {
   "spannkopf-adapter": "prod_spannkopf_adapter.png",
   "spannkopf-wechselvorrichtung": "80179.jpg",
   "wechselvorrichtung": "80179.jpg",
-  "ausdrehring": "prod_ausdrehringe.jpg",
+  "ausdrehringe für weiche spannköpfe": "hero_482.jpg",
+  "ausdrehringe": "hero_482.jpg",
+  "ausdrehring": "hero_482.jpg",
+  "spannkopf sk": "81157.jpg",
+  "spannkopf rd": "81157.jpg",
+  "spannköpfe rd": "81157.jpg",
   "spannkopf": "prod_spannkopf.png",
   "spannköpfe": "prod_spannkopf.png",
   "kopfbohrung": "prod_spannkopf.png",
   "segmentspannbüchsen se": "prod_segmentbuechse_se.jpg",
   "segmentspannbüchse se": "prod_segmentbuechse_se.jpg",
+  "segmentspannbüchsen rd": "79954.jpg",
+  "segmentspannbüchse rd": "79954.jpg",
+  "sb100": "79954.jpg",
+  "sb110": "79954.jpg",
+  "sb120": "79954.jpg",
+  "sb130": "79954.jpg",
+  "sb140": "79954.jpg",
+  "sb1a": "79958.jpg",
+  "sb1b": "79958.jpg",
+  "sb1c": "79958.jpg",
+  "sb1d": "79958.jpg",
+  "sb1e": "79958.jpg",
+  "sb1f": "79958.jpg",
   "segmentspannbüchse": "prod_segmentbuechse.png",
   "vario part": "prod_vario.png",
   "vario": "prod_vario.png",
   "mehrspindler": "prod_mehrspindler.png",
-  "vorschubzange": "prod_vorschubzangen.jpg",
+  "vorschubzange": "prod_mehrspindler.png",
   "spanntürme": "80034.jpg",
   "spannturm": "80034.jpg",
   "spannpyramide": "80034.jpg",
@@ -648,13 +723,15 @@ const CANONICAL_HERO = {
   "abstreifer": "prod_ersatzteile.jpg",
   "dichtring": "prod_ersatzteile.jpg",
   "ersatzteil": "prod_ersatzteile.jpg",
-  "testit": "hero_338.jpg",
-  "test module": "hero_338.jpg",
 };
 
 function getCanonicalHeroForProduct(name) {
   const lower = (name || "").toLowerCase().trim();
   if (!lower) return null;
+  if (/\b(?:segmentspannbüchse\w*|büchse)\b/.test(lower)) {
+    if (/\bs(?:b|ad)[12](?:[0-7]0|xxs|xs|s)\b|\bmando\b/i.test(lower)) return "79954.jpg";
+    if (/\bs(?:b|ad)1[a-f]\b|\bmaxxos\b/i.test(lower)) return "79958.jpg";
+  }
   const keys = Object.keys(CANONICAL_HERO).sort((a, b) => b.length - a.length);
   for (const k of keys) {
     if (lower.includes(k)) return CANONICAL_HERO[k];
@@ -690,7 +767,7 @@ try {
       { text: `${d.title || ""} ${d.extractedHeading || ""}`, weight: 3.5 },
       { text: `${d.category || ""} ${d.summary || ""}`, weight: 2.0 },
       { text: (d.matnr || []).join(" "), weight: 4.0 },
-      { text: d._pagesText.slice(0, 12000), weight: 1.0 },
+      { text: d._pagesText, weight: 1.0 },
     ]);
     PDF_META = {
       totalPdfs: PDF_DOCS.length,
@@ -861,30 +938,89 @@ function searchMetallTabellen({ query = "", category = "all" } = {}) {
   };
 }
 
+const PDF_QUERY_STOPWORDS = new Set([
+  "welche", "welcher", "welches", "welchen", "welchem", "wähle", "waehle", "wann", "beim",
+  "über", "ueber", "kannst", "können", "koennen", "sagen", "gibt", "eine", "einem", "einer",
+  "einen", "eines", "oder", "und", "mit", "für", "fuer", "bei", "was", "wie", "warum", "wieso",
+  "bitte", "ich", "mir", "mich", "wir", "uns", "man", "auf", "aus", "von", "vom", "zum", "zur",
+  "der", "die", "das", "den", "dem", "des", "ist", "sind", "war", "hat", "haben", "wird", "werden",
+  "soll", "muss", "kann", "darf", "sehr", "auch", "noch", "nur", "hier", "dort", "diese", "dieser",
+  "dieses", "diesem", "diesen", "ihre", "ihren", "ihrem", "mein", "meine", "dein", "deine",
+  "what", "which", "when", "where", "how", "why", "with", "for", "the", "and", "from", "that", "this", "does",
+]);
+
+function termRarityWeight(term) {
+  const t = String(term || "").toLowerCase();
+  const idfMap = PDF_BM25 && PDF_BM25.idf;
+  if (!idfMap) return 1.5;
+  const exact = idfMap.get(t);
+  if (typeof exact === "number") return Math.min(4.5, Math.max(0.6, exact));
+  // Prefix/stem fallback (e.g. "beschichtung" -> "beschichtungen")
+  let best = 0;
+  for (const [k, v] of idfMap.entries()) {
+    if (k.startsWith(t) || (t.length >= 6 && t.startsWith(k) && k.length >= 5)) {
+      if (v > best) best = v;
+    }
+  }
+  return best > 0 ? Math.min(4.5, Math.max(0.8, best)) : 2.8;
+}
+
+const SPEC_SEEKING_PDF_RE =
+  /\b(?:länge|baulänge|gesamtlänge|abmaße|abmessungen|z-maß|bauhöhe|gewicht|drehzahl|spannkraft|axialhub|hub|durchlass|spannbereich|kopfbohrung\w*|ausdreh\w*|einspanntiefe\w*|spannlänge\w*|einfuttertiefe\w*|wuchtgüte|technische\s+daten|maße)\b/i;
+
 /**
  * Deep-RAG retrieval across all 244 HAINBUCH PDFs (12,061 individually vectorized pages):
- * Fuses BM25 + document-level ('pdfs') + page-level ('pdfPages') 384d ONNX vectors + exact Mat.-Nr. boost.
+ * Fuses BM25 + document-level ('pdfs') + page-level ('pdfPages') 384d ONNX vectors
+ * + HAINBUCH synonym expansion + structural spec-table boost / TOC penalty + exact Mat.-Nr. boost.
  */
-function retrievePdfSources(question, queryVec = null, top = 4) {
+function retrievePdfSources(question, queryVec = null, top = 5) {
   if (!PDF_DOCS.length) return [];
   const q = String(question || "").trim();
   if (!q) return [];
   const qLow = q.toLowerCase();
   const matHits = q.match(/\b[1-6]0\d{6}\b/g) || [];
-  const rawTokens = tokenize(q).filter((t) => t.length >= 3);
-  const specialCodes = (qLow.match(/\b(?:kk\d{1,2}|ap\d{3}|a2-\d{1,2}|d01|t211|t212|t812|g211|iq|ac|cfk|emag|index|traub|lehmann|gildemeister|schütte|schuette|tornos|wickman|docklock|monteq|testit|microdorn|hydrok|manok|torok|inoflex|centrotex|mandotex|centrex|b-top3?|b-tex|hainbox|vario|vischer|bolli|marbach|miete|patente|mehrspindler|pflegeset|hauptkatalog|exzenterfutter|hsw|spindelanschluss|spannkopf|segmentspannbüchse|aerospace|verzahnen|medical|automotive|defense|betriebsanleitung|ausdrehanleitung)\b/g) || []);
-  const terms = Array.from(new Set([...matHits, ...specialCodes, ...rawTokens])).slice(0, 10);
+  const rawTokens = tokenize(q).filter((t) => t.length >= 3 && !PDF_QUERY_STOPWORDS.has(t));
+  const shortDomainCodes =
+    qLow.match(/\b(?:32|40|42|52|65|80|100|120|125|140|145|160|200|215|250|315|400|se|rd|sk|top|bz|bzi|bzg)\b/g) || [];
+  const specialCodes =
+    qLow.match(
+      /\b(?:kk\d{1,2}|ap\d{3}|a2-\d{1,2}|d01|t211|t212|t812|g211|iq|ac|cfk|emag|index|traub|lehmann|gildemeister|schütte|schuette|tornos|wickman|docklock|monteq|testit|microdorn|microspanndorn|hydrok|manok|torok|inoflex|centrotex|mandotex|centrex|b-top3?|b-tex|hainbox|vario|vischer|bolli|marbach|miete|patente|mehrspindler|pflegeset|hauptkatalog|exzenterfutter|hsw|sad|ksb|wkw|zsv|oxk|sph|stahlbronze|beschichtung\w*|egalisieren|vulkanisier\w*|riffelung\w*|hn\s*01|sonderdurchmesser|abdrehring|abdrehhülse|spindelanschluss|spannkopf|spannköpfe|segmentspannbüchse\w*|backenmodul\w*|magnetmodul|mando\s*adapt|einfuttertiefe\w*|einspanntiefe\w*|ausdrehtiefe\w*|kopfbohrung\w*|spannlänge\w*|baulänge\w*|abmaße|stangenbearbeitung|durchgang\w*|aufsatzbacke\w*|stufenwendebacke\w*|pflasterbacke\w*|aerospace|verzahnen|medical|automotive|defense|betriebsanleitung|ausdrehanleitung)\b/g
+    ) || [];
+
+  // Domain synonym expansion so catalog abbreviations (TOP 65, SK 65, B teX, Abmaße) match natural questions
+  const expanded = [];
+  if (/\btoplus\b/i.test(qLow)) {
+    expanded.push("top", "se");
+    const sz = qLow.match(/\btoplus\s*(?:mini|kombi|premium|modular|axfix|axzug)?\s*(?:gr\.?\s*)?(\d{2,3})\b/i);
+    if (sz) expanded.push(`top ${sz[1]}`);
+  }
+  if (/\bspanntop\b/i.test(qLow)) {
+    expanded.push("sk", "rd");
+    const sz = qLow.match(/\bspanntop\s*(?:nova|mini|kombi|modular|axfix|axzug)?\s*(?:gr\.?\s*)?(\d{2,3})\b/i);
+    if (sz) expanded.push(`sk ${sz[1]}`);
+  }
+  if (/\bkopfbohrung/i.test(qLow)) expanded.push("kopfbohrungen", "ausdreh");
+  if (/\b(?:baulänge|gesamtlänge|länge|z-maß|abmessung)/i.test(qLow)) expanded.push("abmaße", "länge");
+  if (/\bb-?tex\b/i.test(qLow)) expanded.push("b-tex", "b tex");
+  if (/\bb-?top3?\b/i.test(qLow)) expanded.push("b-top", "b top");
+
+  const terms = Array.from(new Set([...matHits, ...specialCodes, ...expanded, ...shortDomainCodes, ...rawTokens])).slice(0, 14);
+  const termWeights = new Map(
+    terms.map((t) => [t, matHits.includes(t) ? 10 : t.includes(" ") ? 4.2 : termRarityWeight(t)])
+  );
+  const termsByRarity = [...terms].sort((a, b) => (termWeights.get(b) || 1) - (termWeights.get(a) || 1));
+  const isSpecQuery = SPEC_SEEKING_PDF_RE.test(qLow);
 
   const bm25Map = new Map();
   if (terms.length) {
-    const bm25Hits = scoreBm25(PDF_BM25, terms).slice(0, 18);
+    const bm25Hits = scoreBm25(PDF_BM25, terms).slice(0, 28);
     const maxBm = bm25Hits[0]?.score || 1;
     for (const h of bm25Hits) {
       bm25Map.set(h.idx, (h.score / maxBm) * 14);
     }
   }
 
-  const pageVecHits = queryVec ? searchSemantic("pdfPages", queryVec, 24, 0.32) : [];
+  const pageVecHits = queryVec ? searchSemantic("pdfPages", queryVec, 28, 0.32) : [];
   const pageSemByKey = new Map();
   const docSemFromPages = new Map();
   for (const h of pageVecHits) {
@@ -895,7 +1031,7 @@ function retrievePdfSources(question, queryVec = null, top = 4) {
   }
   const docSemScores = new Map();
   if (queryVec) {
-    for (const h of searchSemantic("pdfs", queryVec, 12, 0.30)) {
+    for (const h of searchSemantic("pdfs", queryVec, 14, 0.30)) {
       docSemScores.set(h.idx, h.score);
     }
   }
@@ -912,49 +1048,73 @@ function retrievePdfSources(question, queryVec = null, top = 4) {
       if ((doc.matnr || []).includes(m)) docScore += 35;
     }
     for (const t of terms) {
-      if (doc._titleLow.includes(t)) docScore += 6;
-      else if (doc._searchText.includes(t)) docScore += 2;
+      const w = termWeights.get(t) || 1.5;
+      if (doc._titleLow.includes(t)) docScore += 4 + w * 1.5;
+      else if (doc._searchText.includes(t)) docScore += w * 1.6;
     }
     const semDoc = docSemScores.get(docIdx) || 0;
     const semBestPage = docSemFromPages.get(docIdx) || 0;
     docScore += semDoc * 12 + semBestPage * 18;
-    if (docScore < 6) continue;
+    if (docScore < 4.5) continue;
 
-    let bestPage = null;
-    let bestPageScore = -1;
-
+    const docPageCandidates = [];
     for (const p of doc.pages || []) {
       const pLow = (p.text || "").toLowerCase();
       let pScore = (pageSemByKey.get(`${docIdx}:${p.page}`) || 0) * 26;
+      let matchedTermsCount = 0;
       for (const t of terms) {
-        if (pLow.includes(t)) pScore += matHits.includes(t) ? 14 : 2.5;
+        if (pLow.includes(t)) {
+          matchedTermsCount++;
+          pScore += matHits.includes(t) ? 16 : (termWeights.get(t) || 1.5) * 3.2;
+        }
       }
-      if (pScore > bestPageScore) {
-        bestPageScore = pScore;
-        bestPage = p;
+      if (terms.length >= 2 && matchedTermsCount >= 2) {
+        pScore += matchedTermsCount * 4.5;
       }
-    }
-    if (!bestPage && (semDoc >= 0.28 || semBestPage >= 0.26) && doc.pages && doc.pages.length > 0) {
-      bestPage = doc.pages[0];
-      bestPageScore = Math.max(semDoc, semBestPage) * 14;
+      // Penalize table-of-contents / index pages so real spec pages win cleanly
+      if (/inhaltsverzeichnis|tabellenverzeichnis|indexverzeichnis|abbildungsverzeichnis/.test(pLow.slice(0, 350))) {
+        pScore -= 18;
+      }
+      // Boost structured engineering spec tables when the user asks for dimensions/limits/specs
+      if (isSpecQuery) {
+        if (/3\.1\s*allgemeine\s*angaben|tabelle\s*1\s*:\s*technische\s*daten|zulässige\s+kopfbohrungen|abmaße\s*\[/.test(pLow)) {
+          pScore += 14;
+        } else if (/beispielrechnung/.test(pLow)) {
+          pScore -= 6;
+        }
+      }
+      if (pScore > 0) {
+        docPageCandidates.push({ p, pScore });
+      }
     }
 
-    if (bestPage && bestPageScore > 0) {
-      const key = `${docIdx}:${bestPage.page}`;
+    if (!docPageCandidates.length && (semDoc >= 0.28 || semBestPage >= 0.26) && doc.pages && doc.pages.length > 0) {
+      docPageCandidates.push({ p: doc.pages[0], pScore: Math.max(semDoc, semBestPage) * 14 });
+    }
+    if (!docPageCandidates.length) continue;
+
+    docPageCandidates.sort((a, b) => b.pScore - a.pScore);
+    const bestPScore = docPageCandidates[0].pScore;
+    // Keep up to 2 strong distinct pages from the same document (e.g., Table 1 + Table 2)
+    const pagesToEmit = docPageCandidates.slice(0, 2).filter((cand, i) => i === 0 || cand.pScore >= bestPScore * 0.75);
+
+    for (const { p: pickedPage, pScore } of pagesToEmit) {
+      const key = `${docIdx}:${pickedPage.page}`;
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
-      const pText = String(bestPage.text || "");
-      const anchorTerm = matHits.find((m) => pText.includes(m)) || terms.find((t) => pText.toLowerCase().includes(t));
-      const idx = anchorTerm ? pText.toLowerCase().indexOf(anchorTerm.toLowerCase()) : 0;
-      const start = Math.max(0, idx - 80);
-      const rawSnippet = pText.slice(start, start + 320).replace(/\s+/g, " ").trim();
-      const snippet = `${start > 0 ? "…" : ""}${rawSnippet}${start + 320 < pText.length ? "…" : ""}`;
+      const pText = String(pickedPage.text || "");
+      const pLow = pText.toLowerCase();
+      const anchorTerm = matHits.find((m) => pText.includes(m)) || termsByRarity.find((t) => pLow.includes(t));
+      const idx = anchorTerm ? pLow.indexOf(anchorTerm.toLowerCase()) : 0;
+      const start = Math.max(0, idx - 160);
+      const rawSnippet = pText.slice(start, start + 1300).replace(/\s+/g, " ").trim();
+      const snippet = `${start > 0 ? "…" : ""}${rawSnippet}${start + 1300 < pText.length ? "…" : ""}`;
       scoredPages.push({
-        score: Number((docScore + bestPageScore).toFixed(2)),
+        score: Number((docScore + pScore).toFixed(2)),
         docId: doc.id,
         title: doc.title,
         category: doc.category,
-        page: bestPage.page,
+        page: pickedPage.page,
         pageCount: doc.pageCount,
         snippet,
         sourceUrl: doc.sourceUrl || doc.pdfUrl || "https://www.hainbuch.com/service/downloads/",
@@ -970,7 +1130,7 @@ function retrievePdfSources(question, queryVec = null, top = 4) {
 /**
  * Format verified PDF & manual Deep-RAG excerpts with official https://www.hainbuch.com/... source URLs.
  */
-function buildPdfRagContext(question, top = 3, queryVec = null) {
+function buildPdfRagContext(question, top = 5, queryVec = null) {
   const picked = retrievePdfSources(question, queryVec, top);
   if (!picked.length) return "";
   const lines = picked.map(
@@ -978,6 +1138,9 @@ function buildPdfRagContext(question, top = 3, queryVec = null) {
   );
   return `\n\nVERIFIZIERTE HAINBUCH PDF-, BETRIEBSANLEITUNGS- & HAUPTKATALOG-AUSZÜGE (Deep-RAG über ${PDF_META.totalPdfs} offizielle Dokumente / ${PDF_META.totalPages} einzeln vektorisierte Seiten / ${PDF_META.totalMaterialNumbers} Mat.-Nr.):\n${lines.join("\n")}`;
 }
+
+const CLAMPING_ELEMENT_RE = /\b(?:spannkopf|spannköpfe|segmentspannbüchse\w*|spannzange\w*|spanndorn\w*|spannfutter|spannmittel|backenmodul|spannbacken|aufsatzbacken|werkstückanschlag|sad|hsw|toplus|spanntop|mando|maxxos)\b/i;
+const CUTTING_TOOL_RE = /\b(?:schneidstoff\w*|wendeplatte\w*|wsp|fräser|bohrer|drehmeißel|werkzeugbeschichtung|vhm|hss|cbn|pkd|iso\s*513|schnittdaten|schnittgeschwindigkeit)\b/i;
 
 /**
  * Hybrid BM25 + 384d Multilingual ONNX + DIN/ISO term retrieval across 28 structured Metal & CNC norm tables.
@@ -988,12 +1151,15 @@ function buildMetallRagContext(question, top = 2, queryVec = null) {
   const qLow = String(question || "").toLowerCase().trim();
   if (!qLow) return "";
 
+  const isClampingCoatingQuery = CLAMPING_ELEMENT_RE.test(qLow) && !CUTTING_TOOL_RE.test(qLow);
+
   const techTerms = Array.from(
     new Set([
       ...(qLow.match(/\b(?:m\d{1,3}(?:\s*x\s*\d(?:[.,]\d{1,2})?)?|g\s*\d\/\d"?|\d\/\d"-\d{2}\s*(?:npt|unc|unf)|din\s*\d{2,5}|iso\s*\d{3,5}|kk\d{1,2}|a2-\d{1,2}|ap\d{3}|hsk-[ae]\s*\d{2,3}|sk\s*\d{2}|vdi\s*\d{2}|bmt\s*\d{2}|capto\s*c\d|mk\s*[0-6]|42crmo4|16mncr5|100cr6|c45|s235jr|1\.4301|1\.4404|ti6al4v|inconel|almgsi|cuzn|gjl|gjs|\d{2}\s*hrc|ra\s*\d(?:[.,]\d)?|cbn|pkd|vhm|hss|8\.8|10\.9|12\.9)\b/gi) || []),
-      ...tokenize(qLow).filter((t) =>
-        /^(gewinde|kernloch|kernlochdurchmesser|senkung|freistich|sicherungsring|passfeder|spindelnase|kurzkegel|schnittdaten|schnittgeschwindigkeit|kienzle|härte|rockwell|vickers|brinell|rauheit|oberfläche|allgemeintoleranz|passung|formtoleranz|lagetoleranz|rundlauf|rattern|polygon|fliehkraft|drehzahl|vorschub|auskragung|werkstoff|titan|edelstahl|aluminium|messing|grauguss|hartdrehen|stahlsorten|wärmebehandlung|einsatzhärten|vergüten|nitrieren|wälzlager|kugellager|verzahnung|modul|reibzugabe|bohren|reiben|kühlschmierstoff|emulsion|messmittel|messschieber|bügelmessschraube|hydraulik|pneumatik|schneidstoff|beschichtung|morsekegel|kegelverhältnis|anzugsmoment|drehmoment|festigkeitsklasse|schrauben|schraube)$/.test(t)
-      ),
+      ...tokenize(qLow).filter((t) => {
+        if (isClampingCoatingQuery && t === "beschichtung") return false;
+        return /^(gewinde|kernloch|kernlochdurchmesser|senkung|freistich|sicherungsring|passfeder|spindelnase|kurzkegel|schnittdaten|schnittgeschwindigkeit|kienzle|härte|rockwell|vickers|brinell|rauheit|oberfläche|allgemeintoleranz|passung|formtoleranz|lagetoleranz|rundlauf|rattern|polygon|fliehkraft|drehzahl|vorschub|auskragung|werkstoff|titan|edelstahl|aluminium|messing|grauguss|hartdrehen|stahlsorten|wärmebehandlung|einsatzhärten|vergüten|nitrieren|wälzlager|kugellager|verzahnung|modul|reibzugabe|bohren|reiben|kühlschmierstoff|emulsion|messmittel|messschieber|bügelmessschraube|hydraulik|pneumatik|schneidstoff|beschichtung|morsekegel|kegelverhältnis|anzugsmoment|drehmoment|festigkeitsklasse|schrauben|schraube)$/.test(t);
+      }),
     ])
   ).slice(0, 8);
 
@@ -1019,6 +1185,10 @@ function buildMetallRagContext(question, top = 2, queryVec = null) {
   for (let secIdx = 0; secIdx < sections.length; secIdx++) {
     const sec = sections[secIdx];
     const headerBlob = `${sec.title} ${sec.norm} ${sec.category} ${sec.summary}`.toLowerCase();
+    // Never inject cutting-tool ISO 513 coatings (TiN/TiAlN/CVD) into clamping-element coating queries
+    if (isClampingCoatingQuery && /schneidstoff|iso\s*513|werkzeugbeschichtung/i.test(headerBlob)) {
+      continue;
+    }
     const matchedRows = [];
     let secScore = bm25Map.get(secIdx) || 0;
 
@@ -1328,6 +1498,165 @@ function buildCompetitorRagContext(question, top = 2, queryVec = null) {
   return `\n\nWETTBEWERBS-, SYSTEMVERGLEICHS- & UMRÜST-MATRIX (objektiv):\n${picked.map((h) => h.text).join("\n")}`;
 }
 
+// ── Strukturierte HAINBUCH-Tabellendaten (Kopfbohrungen SE/RD S. 435/443 & 116 BA Technische-Daten-Tabellen) ──
+let SPECS_TABLES = { kopfbohrungen: [], technicalDataTables: [] };
+let SPECS_TECH_INDEX = [];
+try {
+  if (fs.existsSync(SPECS_TABLES_JSON)) {
+    const rawSpecs = JSON.parse(fs.readFileSync(SPECS_TABLES_JSON, "utf8"));
+    if (rawSpecs && typeof rawSpecs === "object") {
+      SPECS_TABLES = {
+        kopfbohrungen: Array.isArray(rawSpecs.kopfbohrungen) ? rawSpecs.kopfbohrungen : [],
+        technicalDataTables: Array.isArray(rawSpecs.technicalDataTables) ? rawSpecs.technicalDataTables : [],
+      };
+      SPECS_TECH_INDEX = SPECS_TABLES.technicalDataTables.map((t) => {
+        const titleLow = String(t.title || "").toLowerCase();
+        const prodLow = String(t.product || "").toLowerCase();
+        const compact = `${titleLow} ${prodLow}`.replace(/[-_\s]+/g, "");
+        return {
+          ...t,
+          _titleLow: titleLow,
+          _prodLow: prodLow,
+          _compact: compact,
+          _blob: `${titleLow} ${prodLow} ${(t.dimensions || []).join(" ")} ${String(t.summary || "").slice(0, 700)}`.toLowerCase(),
+        };
+      });
+      const kbRows = SPECS_TABLES.kopfbohrungen.reduce((a, x) => a + (x.rows || []).length, 0);
+      console.log(
+        `Strukturierte HAINBUCH-Tabellen geladen: ${SPECS_TABLES.kopfbohrungen.length} Kopfbohrungstabellen (${kbRows} Zeilen) + ${SPECS_TECH_INDEX.length} BA-Technische-Daten-Tabellen`
+      );
+    }
+  }
+} catch (e) {
+  console.warn("Strukturierte HAINBUCH-Tabellen nicht geladen:", e.message);
+}
+
+const SPECS_PRODUCT_ANCHORS = [
+  { key: "btex", re: /\bb[-\s]?tex\b/i, matchCompact: "btex" },
+  { key: "btop3", re: /\bb[-\s]?top\s*3\b/i, matchCompact: "btop3" },
+  { key: "btop", re: /\bb[-\s]?top(?!\s*3)\b/i, matchCompact: "btop" },
+  { key: "toplus", re: /\btoplus\b/i, matchCompact: "toplus" },
+  { key: "spanntop", re: /\bspanntop\b/i, matchCompact: "spanntop" },
+  { key: "maxxos", re: /\bmaxxos\b/i, matchCompact: "maxxos" },
+  { key: "mando", re: /\bmando\b/i, matchCompact: "mando" },
+  { key: "microspanndorn", re: /\bmicro(?:spann)?dorn\b/i, matchCompact: "microspanndorn" },
+  { key: "torok", re: /\btorok\b/i, matchCompact: "torok" },
+  { key: "manok", re: /\bmanok\b/i, matchCompact: "manok" },
+  { key: "hydrok", re: /\bhydrok\b/i, matchCompact: "hydrok" },
+  { key: "inoflex", re: /\binoflex\b/i, matchCompact: "inoflex" },
+  { key: "backenmodul", re: /\b(?:2[-\s]?|3[-\s]?)?backenmodul\w*\b/i, matchCompact: "backenmodul" },
+  { key: "magnetmodul", re: /\bmagnetmodul\b/i, matchCompact: "magnetmodul" },
+  { key: "exzenterfutter", re: /\bexzenterfutter\b/i, matchCompact: "exzenterfutter" },
+  { key: "centrotex", re: /\bcentrotex\b/i, matchCompact: "centrotex" },
+  { key: "mandotex", re: /\bmandotex\b/i, matchCompact: "mandotex" },
+  { key: "varioflex", re: /\bvario\s*flex\b/i, matchCompact: "varioflex" },
+  { key: "hsdock", re: /\bhs\s*dock\b/i, matchCompact: "hsdock" },
+  { key: "msdock", re: /\bms\s*dock\b/i, matchCompact: "msdock" },
+  { key: "kraftausgleichsmodul", re: /\bkraftausgleichsmodul\b/i, matchCompact: "kraftausgleichsmodul" },
+  { key: "testit", re: /\btestit\b/i, matchCompact: "testit" },
+];
+
+function fmtDeNum(n) {
+  return String(n).replace(".", ",");
+}
+
+/**
+ * Deterministic structured lookup across verified HAINBUCH engineering tables:
+ *  1) Official Kopfbohrungen SE (Kap. 10 S. 435) & RD (Kap. 10 S. 443)
+ *  2) All 116 Betriebsanleitung "Tabelle 1: Technische Daten" (incl. Abmaße Ø × Länge, weights, forces, RPM)
+ */
+function buildSpecsTableContext(question, top = 3) {
+  const q = String(question || "").trim();
+  if (!q) return "";
+  const qLow = q.toLowerCase();
+  const blocks = [];
+
+  // 1) Kopfbohrungen SE (S. 435) & RD (S. 443)
+  const colletSystemMatch = /\b(?:toplus|spanntop|spannkopf|spannköpfe|top\s*\d{2,3}g?|sk\s*\d{2,3})\b/i.test(qLow);
+  const chuckSizeMatch = qLow.match(/\b(?:toplus|spanntop|top|sk)\s*(?:mini|kombi|nova|premium|modular|axfix|axzug)?\s*(?:gr(?:öße|\.)?\s*)?(32|40|42|52|65|80|100|120|125|140|160)\b/i);
+  const chuckSize = chuckSizeMatch ? Number(chuckSizeMatch[1]) : null;
+  const numsInQ = (qLow.match(/\b\d{2,3}\b/g) || []).map(Number);
+  const asksOverNominalDia = Boolean(chuckSize && numsInQ.some((n) => n > chuckSize && n <= chuckSize + 55));
+  const wantsKopfbohrung =
+    /\bkopfbohrung\w*\b/i.test(qLow) ||
+    asksOverNominalDia ||
+    (colletSystemMatch && /\b(?:ausdreh\w*|spannlänge\w*|einspanntiefe\w*|einfuttertiefe\w*|hsw|sondervariante|größere[rn]?\s+spanndurchmesser)\b/i.test(qLow));
+
+  if (wantsKopfbohrung && SPECS_TABLES.kopfbohrungen.length) {
+    const wantsSE = /\b(?:toplus|top\s*\d{2,3}g?|spannkopf\s+se|spannköpfe\s+se|\bse\b)\b/i.test(qLow);
+    const wantsRD = /\b(?:spanntop|sk\s*\d{2,3}\b|spannkopf\s+rd|spannköpfe\s+rd|\brd\b)\b/i.test(qLow);
+    const tables = SPECS_TABLES.kopfbohrungen.filter((tbl) => {
+      if (wantsSE && !wantsRD) return tbl.system === "SE";
+      if (wantsRD && !wantsSE) return tbl.system === "RD";
+      return true;
+    });
+    const sizeCandidates = Array.from(
+      new Set(
+        (qLow.match(/\b(?:32|40|42|52|65|80|100|120|125|140|160)\b/g) || []).map(Number)
+      )
+    );
+    for (const tbl of tables) {
+      let rows = tbl.rows || [];
+      if (sizeCandidates.length) {
+        const filtered = rows.filter((r) => sizeCandidates.some((sz) => new RegExp(`\\b${sz}\\b`).test(r.size)));
+        if (filtered.length) rows = filtered;
+      }
+      const rowLines = rows.map(
+        (r) =>
+          `  * **${r.size}** (${tbl.system}): Durchlass BQ = ${fmtDeNum(r.durchlass_BQ_mm)} mm, Spannkopflänge I = ${fmtDeNum(r.laenge_I_mm)} mm, Auskraglänge HG = ${fmtDeNum(r.auskraglaenge_HG_mm)} mm | **Variante 1 (max. Ausdreh-Ø):** max. Kopfbohrung BW = **${fmtDeNum(r.var1_max_ausdreh_dia_BW_mm)} mm** bei max. Ausdrehtiefe BX = **${fmtDeNum(r.var1_max_ausdrehtiefe_BX_mm)} mm** (min. Ausdrehtiefe JY = ${fmtDeNum(r.var1_min_ausdrehtiefe_JY_mm)} mm, min. Einspanntiefe HH = ${fmtDeNum(r.var1_min_einspanntiefe_HH_mm)} mm) | **Variante 2 (max. Einspanntiefe):** max. Kopfbohrung BW = **${fmtDeNum(r.var2_max_ausdreh_dia_BW_mm)} mm** bei max. Ausdrehtiefe BX = **${fmtDeNum(r.var2_max_ausdrehtiefe_BX_mm)} mm** (JY = ${fmtDeNum(r.var2_min_ausdrehtiefe_JY_mm)} mm, HH = ${fmtDeNum(r.var2_min_einspanntiefe_HH_mm)} mm)`
+      );
+      blocks.push(`- [${tbl.title} — ${tbl.source}](${tbl.sourceUrl}):\n${rowLines.join("\n")}`);
+    }
+  }
+
+  // 2) Betriebsanleitung "Tabelle 1: Technische Daten" (Abmaße Ø × Länge, Gewicht, Kräfte, Drehzahlen)
+  const matchedAnchors = SPECS_PRODUCT_ANCHORS.filter((a) => a.re.test(qLow));
+  if (matchedAnchors.length && SPECS_TECH_INDEX.length) {
+    const isSpecAsk = SPEC_SEEKING_PDF_RE.test(qLow);
+    const variantTokens = (
+      qLow.match(/\b(?:mini|kombi|nova|modular|premium|axfix|axzug|t211|t212|t812|g211|klein|2-backen|3-backen|centrotex\s*[ms]|se|rd|32|40|42|52|65|80|100|125|145|160|165|200|215|250|260|315)\b/gi) || []
+    ).map((x) => x.toLowerCase());
+
+    const scored = [];
+    for (const entry of SPECS_TECH_INDEX) {
+      let score = 0;
+      let anchorHit = false;
+      for (const a of matchedAnchors) {
+        if (entry._compact.includes(a.matchCompact)) {
+          anchorHit = true;
+          score += 18;
+          // Avoid B-Top3 matching generic B-Top when user asked B-Top and vice versa
+          if (a.key === "btop" && entry._compact.includes("btop3")) score -= 12;
+          if (a.key === "btop3" && !entry._compact.includes("btop3")) score -= 12;
+        }
+      }
+      if (!anchorHit) continue;
+      for (const vt of variantTokens) {
+        if (entry._titleLow.includes(vt) || entry._prodLow.includes(vt)) score += 6;
+        else if (entry._blob.includes(vt)) score += 2.5;
+      }
+      if (isSpecAsk) {
+        if (entry.dimensions && entry.dimensions.length) score += 6;
+        if (/abmaße|länge\s+(?:ohne|mit)/i.test(entry.summary)) score += 4;
+      }
+      if (score >= 16) scored.push({ entry, score });
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    const maxTech = wantsKopfbohrung ? Math.max(1, top - 1) : top;
+    for (const { entry } of scored.slice(0, maxTech)) {
+      const dimTag = entry.dimensions && entry.dimensions.length ? ` | Abmaße [Ø × Länge]: **${entry.dimensions.join(", ")}**` : "";
+      const pgLabel = (entry.pages || []).slice(0, 2).join(", ");
+      blocks.push(
+        `- [BA Technische Daten: ${entry.title}, S. ${pgLabel}](${entry.sourceUrl})${dimTag}:\n  ${String(entry.summary || "").slice(0, 900)}`
+      );
+    }
+  }
+
+  if (!blocks.length) return "";
+  return `\n\nEXAKTE HAINBUCH-TABELLENDATEN (VERBINDLICH — exakte Katalog-/Betriebsanleitungs-Werte 1:1 übernehmen, nicht schätzen!):\n${blocks.join("\n")}`;
+}
+
 function getCounts() {
   return {
     kb: KB.length,
@@ -1341,6 +1670,7 @@ function getCounts() {
     cncMachines: (CNC_MASCHINEN.machines || []).length,
     maintenanceDocs: MAINTENANCE_FLAT.length,
     competitorDocs: COMPETITOR_FLAT.length,
+    specsTables: SPECS_TABLES.kopfbohrungen.length + SPECS_TECH_INDEX.length,
     images: Object.keys(IMAGES).length,
     heroMap: Object.keys(HERO).length,
   };
@@ -1361,7 +1691,9 @@ module.exports = {
   WETTBEWERB,
   MAINTENANCE_FLAT,
   COMPETITOR_FLAT,
+  SPECS_TABLES,
   tokenize,
+  normalizeHainbuchProductTypos,
   buildBm25Index,
   scoreBm25,
   expandQueryTerms,
@@ -1375,6 +1707,7 @@ module.exports = {
   buildKbContextHybrid,
   retrievePdfSources,
   buildPdfRagContext,
+  buildSpecsTableContext,
   buildMetallRagContext,
   buildMachinesRagContext,
   buildMaintenanceRagContext,

@@ -20,6 +20,7 @@ export interface ChatInputBarProps {
   t: (typeof T)[keyof typeof T];
   uiLang: UiLang;
   isLoggedIn?: boolean;
+  uploadsDisabled?: boolean;
   onRequireLogin?: () => void;
   isLoading: boolean;
   atBottom: boolean;
@@ -44,6 +45,7 @@ export function ChatInputBar({
   t,
   uiLang,
   isLoggedIn = true,
+  uploadsDisabled = false,
   onRequireLogin,
   isLoading,
   atBottom,
@@ -129,9 +131,13 @@ export function ChatInputBar({
                   {isDe ? 'Anmeldung erforderlich' : 'Sign in required'}
                 </div>
                 <p className="text-xs text-neutral-500 leading-snug mt-0.5">
-                  {isDe
-                    ? 'Chat, Zeichnungsanalyse und Live-Sprachmodus sind nur für angemeldete Nutzer freigeschaltet.'
-                    : 'Chat, drawing analysis, and live voice mode are available to signed-in users only.'}
+                  {uploadsDisabled
+                    ? (isDe
+                        ? 'Chat und Live-Sprachmodus sind nur für angemeldete Nutzer freigeschaltet.'
+                        : 'Chat and live voice mode are available to signed-in users only.')
+                    : (isDe
+                        ? 'Chat, Zeichnungsanalyse und Live-Sprachmodus sind nur für angemeldete Nutzer freigeschaltet.'
+                        : 'Chat, drawing analysis, and live voice mode are available to signed-in users only.')}
                 </p>
               </div>
             </div>
@@ -148,6 +154,10 @@ export function ChatInputBar({
       </div>
     );
   }
+
+  const uploadLockedTitle = uiLang === 'de'
+    ? 'Hochladen von Bildern & PDFs derzeit gesperrt'
+    : 'Image & PDF uploads currently disabled';
 
   return (
     <div className="composer-wrap relative px-3 sm:px-6 pt-3 sm:pt-4 bg-white border-t border-neutral-200 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:pb-4">
@@ -186,7 +196,7 @@ export function ChatInputBar({
         </div>
       )}
 
-      {attachedFile && (
+      {!uploadsDisabled && attachedFile && (
         <div className="measure mb-2 flex">
           <div className="flex items-center gap-2.5 p-1.5 pr-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-xs text-neutral-600 w-fit max-w-full shadow-2xs">
             {thumbUrl ? (
@@ -235,21 +245,29 @@ export function ChatInputBar({
         onSubmit={onSubmit}
         onDragOver={(e) => {
           e.preventDefault();
-          if (!dragging) setDragging(true);
+          if (!uploadsDisabled && !dragging) setDragging(true);
         }}
         onDragLeave={() => setDragging(false)}
-        className={`composer measure no-print relative flex items-end gap-1 px-2 py-1.5 ${dragging ? 'dragging' : ''}`}
+        className={`composer measure no-print relative flex items-end gap-1 px-2 py-1.5 ${!uploadsDisabled && dragging ? 'dragging' : ''}`}
       >
         <button
           type="button"
           onClick={onAttachClick}
-          title={t.uploadCta}
-          aria-label={t.uploadCta}
-          className={`flex items-center justify-center w-9 h-9 rounded-full transition-colors shrink-0 mb-0.5 cursor-pointer ${
-            attachedFile ? 'text-red-600 bg-red-50' : 'text-neutral-400 hover:text-red-600 hover:bg-neutral-100'
+          aria-disabled={uploadsDisabled}
+          title={uploadsDisabled ? uploadLockedTitle : t.uploadCta}
+          aria-label={uploadsDisabled ? uploadLockedTitle : t.uploadCta}
+          className={`relative flex items-center justify-center w-9 h-9 rounded-full transition-colors shrink-0 mb-0.5 ${
+            uploadsDisabled
+              ? 'text-neutral-300 bg-neutral-100/70 cursor-not-allowed'
+              : attachedFile
+                ? 'text-red-600 bg-red-50 cursor-pointer'
+                : 'text-neutral-400 hover:text-red-600 hover:bg-neutral-100 cursor-pointer'
           }`}
         >
           <Paperclip size={16} />
+          {uploadsDisabled && (
+            <Lock size={9} strokeWidth={2.5} className="absolute bottom-1.5 right-1.5 text-neutral-500" />
+          )}
         </button>
         <textarea
           ref={inputRef}
@@ -264,7 +282,7 @@ export function ChatInputBar({
             }
           }}
           placeholder={
-            dragging
+            !uploadsDisabled && dragging
               ? t.dropHint
               : isLoading
                 ? t.queuePlaceholder
@@ -287,8 +305,8 @@ export function ChatInputBar({
           <button
             type="button"
             onClick={onOpenVoice}
-            title={uiLang === 'de' ? 'Live-Sprachmodus (Sprechen)' : 'Live Voice Mode (Speak)'}
-            aria-label={uiLang === 'de' ? 'Live-Sprachmodus' : 'Live Voice Mode'}
+            title={uiLang === 'de' ? 'Mit Fred sprechen (Live-Sprachmodus)' : 'Talk to Fred (Live Voice Mode)'}
+            aria-label={uiLang === 'de' ? 'Mit Fred sprechen' : 'Talk to Fred'}
             className="flex items-center justify-center w-9 h-9 rounded-full bg-neutral-100 text-neutral-700 hover:bg-red-50 hover:text-red-600 transition-colors shrink-0 mb-0.5 cursor-pointer"
           >
             <Mic size={16} />
@@ -296,7 +314,7 @@ export function ChatInputBar({
         )}
         <button
           type="submit"
-          disabled={!inputValue.trim() && !attachedFile}
+          disabled={!inputValue.trim() && (uploadsDisabled || !attachedFile)}
           aria-label={isLoading ? t.enqueue : t.send}
           title={isLoading ? t.enqueue : t.send}
           className="send-btn flex items-center justify-center w-9 h-9 rounded-full bg-red-600 text-white hover:bg-red-700 disabled:opacity-30 transition-colors shrink-0 mb-0.5 cursor-pointer"

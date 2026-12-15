@@ -4,11 +4,11 @@ import { apiJson, getApiBase, refreshApiBase } from './apiClient';
 export type VoiceName = 'Kore' | 'Charon' | 'Fenrir' | 'Aoede' | 'Puck';
 
 export const VOICE_OPTIONS: { id: VoiceName; labelDe: string; labelEn: string }[] = [
-  { id: 'Kore', labelDe: 'Kore · Klar & Sachlich', labelEn: 'Kore · Clear & Executive' },
-  { id: 'Charon', labelDe: 'Charon · Tief & Souverän', labelEn: 'Charon · Deep & Calm' },
+  { id: 'Charon', labelDe: 'Fred · Tief & Souverän', labelEn: 'Fred · Deep & Calm' },
   { id: 'Fenrir', labelDe: 'Fenrir · Prägnant', labelEn: 'Fenrir · Direct' },
-  { id: 'Aoede', labelDe: 'Aoede · Freundlich', labelEn: 'Aoede · Warm' },
   { id: 'Puck', labelDe: 'Puck · Dynamisch', labelEn: 'Puck · Dynamic' },
+  { id: 'Kore', labelDe: 'Kore · Klar & Sachlich', labelEn: 'Kore · Clear & Executive' },
+  { id: 'Aoede', labelDe: 'Aoede · Freundlich', labelEn: 'Aoede · Warm' },
 ];
 
 export async function requestVoiceSession(): Promise<{
@@ -44,7 +44,7 @@ export async function buildVoiceWsUrl(params: {
   const qs = new URLSearchParams({
     token: params.token,
     lang: params.lang || 'de',
-    voice: params.voice || 'Kore',
+    voice: params.voice || 'Charon',
   });
   if (params.machine && params.machine !== 'Universal') {
     qs.set('machine', params.machine);

@@ -165,8 +165,8 @@ export default function FitCalculatorModal({
               <Sparkles size={15} />
               <span>
                 {isDe
-                  ? `Passung ${fit.designation} mit HAINBUCH KI auslegen`
-                  : `Engineer ${fit.designation} with HAINBUCH AI`}
+                  ? `Passung ${fit.designation} mit Fred auslegen`
+                  : `Engineer ${fit.designation} with Fred`}
               </span>
             </button>
           )}

@@ -183,9 +183,46 @@ describe("API & Communication Layer Contracts", () => {
       "![SPANNTOP nova](http://localhost:3002/hero-img/hero_94.jpg)",
     ].join("\n");
     const cleaned = cleanLaTeX(md, "");
-    assert.ok(cleaned.includes("![TOPlus premium](/hero-img/hero_48.jpg)"), `Expected canonical hero_48.jpg, got:\n${cleaned}`);
+    assert.ok(cleaned.includes("![TOPlus premium](/hero-img/prod_toplus_premium.jpg)"), `Expected canonical prod_toplus_premium.jpg, got:\n${cleaned}`);
     assert.ok(cleaned.includes("![Spannkopf SK 65](/shop-img/81157.jpg)"), `Expected canonical /shop-img/, got:\n${cleaned}`);
     assert.ok(cleaned.includes("![SPANNTOP nova](/hero-img/hero_94.jpg)"), `Expected canonical /hero-img/, got:\n${cleaned}`);
     assert.ok(!cleaned.includes("trycloudflare.com"), "Stale tunnel URL must not remain in cleaned Markdown");
+  });
+
+  test("cleanLaTeX strips inline/display LaTeX, superscripts, Greek & degreeC without mangling USD prices", () => {
+    const raw = [
+      "* **Radiale Spannkraft ($F_rad max$):** $143 kN$, max. $6.000 min^-1$",
+      "* Abweichung ($\\Delta l = 0,05 bis 0,30 mm$), Bereich $3 – 52 mm$, Temp. $600 \\degreeC$",
+      "* Magnetmodul $140 N/cm^2$, Härte $1.300 N/mm^2$, Rundlauf $≤ 0,015 mm$",
+      "* Preisbeispiel USD: $100 bis $200 bzw. $100-$200",
+    ].join("\n");
+    const out = cleanLaTeX(raw, "");
+    assert.ok(out.includes("(F_rad max):** 143 kN, max. 6.000 min⁻¹"), `Unexpected line 1:\n${out}`);
+    assert.ok(out.includes("(Δl = 0,05 bis 0,30 mm), Bereich 3 – 52 mm, Temp. 600 °C"), `Unexpected line 2:\n${out}`);
+    assert.ok(out.includes("140 N/cm², Härte 1.300 N/mm², Rundlauf ≤ 0,015 mm"), `Unexpected line 3:\n${out}`);
+    assert.ok(!out.includes("°reeC"), "Must not corrupt \\degreeC into °reeC");
+    assert.ok(out.includes("$100 bis $200") && out.includes("$100-$200"), `USD currency pairs must stay intact:\n${out}`);
+  });
+
+  test("buildMachineContext skips generic Universal placeholder, conflicting brands, and general catalog queries", () => {
+    const { buildMachineContext } = require("../server/routes/chatRoute.cjs");
+    const univDefault = { id: "univ-all", name: "Universal (Automatische Auslegung)", category: "universal", spindle: "Universal-Flansch & Zylinder" };
+    const cncLathe = { id: "univ-cnc-lathe", name: "Universal CNC-Drehmaschine (A2-6 / A2-8)", category: "lathe", spindle: "Kurzkegel A2-6 / A2-8 (DIN 55026)" };
+    const dmg = { id: "dmg-nlx2500", name: "DMG Mori NLX 2500", category: "lathe", spindle: "Kurzkegel A2-6 (DIN 55026)" };
+
+    assert.strictEqual(buildMachineContext(univDefault, "engineering", "Welle Ø 45 h6"), "");
+    assert.strictEqual(buildMachineContext(univDefault, "product_qa", "Welche Beschichtung beim Spannkopf?"), "");
+    assert.strictEqual(buildMachineContext(cncLathe, "product_qa", "spannbereich eines maxxos t211 gr.f"), "");
+    assert.strictEqual(buildMachineContext(cncLathe, "product_qa", "Wann muss ich ein Axfix-Futter statt Axzug einsetzen?"), "");
+    assert.strictEqual(buildMachineContext(cncLathe, "product_qa", "Der Kunde hat eine Index C200 maschine, welche futter kann ich verwenden"), "");
+    assert.ok(buildMachineContext(dmg, "product_qa", "Welches Futter passt auf meine Maschine?").includes("DMG Mori NLX 2500"));
+    assert.ok(buildMachineContext(dmg, "engineering", "Welle Ø 45 h6, 42CrMo4").includes("DMG Mori NLX 2500"));
+  });
+
+  test("assembleSystemPrompt includes vario quick stop and TOPlus Spannkopf terminology guards", () => {
+    const { assembleSystemPrompt } = require("../server/services/promptAssembler.cjs");
+    const p = assembleSystemPrompt({ intent: "product_qa", uiLang: "de" });
+    assert.ok(p.includes("Werkstück-Anschlagsysteme"), "Must clarify vario quick/part/flex as workpiece stop systems");
+    assert.ok(p.includes("6 Pyramidenflächen") && p.includes("Segmentspannbüchsen"), "Must distinguish TOPlus 6-flat Spannkopf vs mandrel Segmentspannbüchse");
   });
 });

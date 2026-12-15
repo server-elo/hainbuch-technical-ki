@@ -3,7 +3,7 @@
 // Hybrid BM25+ONNX vector RRF retrieval (user-only query scoping), deterministic physics/ROI/sizing
 // engines, budgeted modular prompt assembly, real-time NDJSON streaming, <5ms deterministic
 // post-verification (Mat.-Nr., disk images, ISO 286, G-Code), and Explainable AI check badges.
-const { MODEL_ID, MODEL_QA, MODEL_FALLBACK } = require("../config.cjs");
+const { MODEL_ID, MODEL_QA } = require("../config.cjs");
 const { sendError, readJsonBody } = require("../utils/http.cjs");
 const {
   llmFetch,
@@ -13,8 +13,10 @@ const {
   logChatInteraction,
 } = require("../services/llmService.cjs");
 const {
+  normalizeHainbuchProductTypos,
   buildKbContextHybrid,
   buildPdfRagContext,
+  buildSpecsTableContext,
   buildMetallRagContext,
   buildMachinesRagContext,
   buildMaintenanceRagContext,
@@ -39,8 +41,9 @@ const {
 } = require("../services/workholdingEngine.cjs");
 const { classifyIntent } = require("../services/intentRouter.cjs");
 const { transcribeDrawingStructured } = require("../services/visionService.cjs");
-const { assembleSystemPrompt } = require("../services/promptAssembler.cjs");
-const { postVerifyResponse } = require("../services/postVerifier.cjs");
+const { assembleSystemPromptParts } = require("../services/promptAssembler.cjs");
+const { postVerifyResponse, scrubAiVendorMentions } = require("../services/postVerifier.cjs");
+const responseCache = require("../services/responseCacheService.cjs");
 const {
   clientIp,
   hashIp,
@@ -50,6 +53,8 @@ const {
   getStatusLabel,
 } = require("../prompts/systemPrompt.cjs");
 const { buildQaSystemPrompt } = require("../prompts/qaChecklist.cjs");
+const chatJobs = require("../services/chatJobService.cjs");
+const pushService = require("../services/pushService.cjs");
 
 let histDb = null;
 let histAuth = null;
@@ -57,18 +62,30 @@ try { histDb = require("../../lib/db.cjs"); } catch {}
 try { histAuth = require("../../lib/auth.cjs"); } catch {}
 
 function emit(res, obj) {
+  const jobId = res && res._hbJobId;
+  if (jobId && obj) {
+    if (obj.type === "status") chatJobs.updateJobStage(jobId, obj.stage, obj.label);
+    else if (obj.type === "info" && obj.label) chatJobs.appendJobInfo(jobId, obj.label);
+    else if (obj.type === "delta" && typeof obj.text === "string") chatJobs.appendJobDelta(jobId, obj.text);
+    else if (obj.type === "result" && obj.data) chatJobs.completeJob(jobId, obj.data);
+    else if (obj.type === "error") chatJobs.failJob(jobId, obj.code, obj.error);
+  }
   if (res.writableEnded || res.destroyed) return;
   try {
     res.write(JSON.stringify(obj) + "\n");
   } catch { /* client gone */ }
 }
 
-async function persistChatTurn(req, parsed, questionText, cleaned, durationMs, model, analysis) {
+async function persistChatTurn(req, parsed, questionText, cleaned, durationMs, model, analysis, cachedUserId = "") {
   try {
     if (!histDb || !histDb.ok()) return null;
     // Only verified sessions get server-side history; guests are logged to chats.jsonl only.
-    const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
-    const user = auth && auth.uid ? histDb.getUserById(auth.uid) : null;
+    let uid = String(cachedUserId || "").trim();
+    if (!uid && histAuth) {
+      const auth = await histAuth.getAuth(req).catch(() => null);
+      uid = auth && auth.uid ? String(auth.uid) : "";
+    }
+    const user = uid ? histDb.getUserById(uid) : null;
     if (!user) return null;
     const userId = user.id;
     const uiLang = String((parsed && parsed.uiLang) || req.headers["x-ui-lang"] || "").slice(0, 8);
@@ -132,6 +149,165 @@ function extractMessageText(m) {
   return "";
 }
 
+function hasBlockedUploadAttachment(rawMessages) {
+  if (!Array.isArray(rawMessages)) return false;
+  for (const m of rawMessages) {
+    if (!m || typeof m !== "object") continue;
+    if (Array.isArray(m.parts)) {
+      for (const p of m.parts) {
+        if (p && p.inlineData && (p.inlineData.data || p.inlineData.mimeType)) {
+          return true;
+        }
+      }
+    }
+    if (Array.isArray(m.content)) {
+      for (const c of m.content) {
+        if (
+          c &&
+          typeof c === "object" &&
+          (c.type === "image_url" || c.type === "input_image" || c.type === "file" || c.image_url || c.inlineData)
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+const EXPLICIT_MACHINE_BRAND_RE =
+  /\b(dmg\s*mori|mori\s*seiki|dmg|index|traub|mazak|okuma|emag|haas|hermle|gildemeister|schütte|schuette|tornos|citizen|spinner|nakamura|doosan|dn\s*solutions|chiron|grob|stama|makino|wfl|schaublin|hardinge|biglia|emco|heller|matsuura|hedelius|alzmetall|fehlmann|kern|studer|weiler|monforts|star\s+sr|star\s+sb)\b/i;
+
+const MACHINE_ADAPTATION_ASK_RE =
+  /\b(meine[rn]?\s+maschine|unsere[rn]?\s+maschine|spindel|flansch|kurzkegel|a2-\d|kk\d|ap\d{3}|zugrohr|direktflansch|zwischenflansch|adapterflansch|maschinentisch|t-nut|passt\s+auf|anbindung|my\s+machine|our\s+machine|spindle|flange|drawtube)\b/i;
+
+function buildMachineContext(machine, intent, questionText = "") {
+  if (!machine || !machine.name) return "";
+  const id = String(machine.id || "").toLowerCase();
+  const cat = String(machine.category || "").toLowerCase();
+  const name = String(machine.name || "").trim();
+  // Never inject the unconfigured default "Universal (Automatische Auslegung)" placeholder
+  if (id === "univ-all" || cat === "universal" || /^universal\s*\(automatische/i.test(name)) {
+    return "";
+  }
+  const q = String(questionText || "");
+  // Never let a stale dropdown preset conflict when the user explicitly names another CNC brand
+  const brandMatch = q.match(EXPLICIT_MACHINE_BRAND_RE);
+  if (brandMatch) {
+    const mentioned = brandMatch[1].toLowerCase().replace(/\s+/g, " ");
+    if (!name.toLowerCase().replace(/\s+/g, " ").includes(mentioned)) {
+      return "";
+    }
+  }
+  // On general catalog/comparison product_qa lookups without machine/spindle questions, avoid forcing machine assumptions
+  if (intent === "product_qa" && !MACHINE_ADAPTATION_ASK_RE.test(q)) {
+    return "";
+  }
+  return `\n\nKUNDEN-MASCHINENPROFIL:\n- Ausgewählte Maschine: ${name}\n- Spindelschnittstelle: ${machine.spindle || "Standard"}\n${machine.drawtube ? "- Zugrohranbindung: " + machine.drawtube + "\n" : ""}${machine.table ? "- Maschinentisch: " + machine.table + "\n" : ""}WICHTIG: Nutze diese Spindelschnittstelle, Zugrohr- bzw. Tischdaten für die passende HAINBUCH-Flansch- und Spannmittel-Auslegung (erstelle keinen G-Code / keine CNC-Programme).\n`;
+}
+
+const RAG_PRODUCT_FAMILY_RE =
+  /\b(b[-\s]?tex|b[-\s]?top\s*3|b[-\s]?top|toplus|spanntop|maxxos|mando|inoflex|inozet|torok|manok|hydrok|exzenterfutter|backenmodul\w*|magnetmodul|centrotex|mandotex|docklock|micro(?:spann)?dorn|vario\s*(?:quick|part|flex)|testit|2x2\s*futter|hs\s*dock|ms\s*dock|monteq|hainbox|kraftausgleichsmodul)\b/gi;
+
+function extractRagProductFamilies(text) {
+  const hits = String(text || "").match(RAG_PRODUCT_FAMILY_RE) || [];
+  return new Set(
+    hits.map((h) => h.toLowerCase().replace(/[-\s]+/g, "").replace(/backenmodul\w*/, "backenmodul"))
+  );
+}
+
+const EXPLICIT_BACKREF_RE =
+  /\b(dazu|dafür|davon|damit|darauf|darin|daran|dieses|dieser|diesem|diesen|diese[rn]?\s+(?:lösung|futter|spannkopf|teil|welle|ring|buchse|empfehlung|system)|oben|vorher\w*|genannt\w*|nochmal|und\s+(?:bei|für|wenn|wie|was)|was\s+ist\s+mit|wie\s+sieht(?:'?s|\s+es)\s+(?:bei|mit)|gleiche[nsrm]?\s+(?:teil|welle|ring|buchse|bauteil|futter|werkstück)|for\s+(?:that|this|it)|above|previous|same\s+(?:part|chuck|workpiece)|what\s+about|and\s+(?:at|for|with))\b/i;
+
+const FRESH_SCENARIO_START_RE =
+  /^(?:wir\s+(?:haben|wollen|spannen|müssen|sollen|drehen|fräsen|bearbeiten)|ich\s+(?:muss|habe|will|spanne|drehe|fräse)|unser(?:e|en|er)?\s+|was\s+ist\b|unterschied\b|vergleich\b|we\s+(?:have|want|need|clamp|turn|mill)|i\s+(?:need|have|want))/i;
+
+/**
+ * Detect when the user starts a brand-new standalone technical question in an existing chat
+ * thread (different workpiece/dimensions/product family, no back-reference pronouns).
+ * When true, we isolate LLM history, RAG query, and prior clamping plan so old materials/RPMs
+ * (e.g. 1.4301 / 3.000 min^-1 from an unrelated prior turn) NEVER leak into the new answer.
+ */
+function isTopicSwitch(questionText, priorUserText = "", routeIntent = "engineering") {
+  const q = normalizeHainbuchProductTypos(String(questionText || "").trim());
+  const prior = normalizeHainbuchProductTypos(String(priorUserText || "").trim());
+  if (!q || !prior) return false;
+  if (routeIntent === "followup") return false;
+  if (EXPLICIT_BACKREF_RE.test(q)) return false;
+
+  // 1. Explicit switch to a disjoint HAINBUCH product family
+  const curFamilies = extractRagProductFamilies(q);
+  const priorFamilies = extractRagProductFamilies(prior);
+  if (curFamilies.size > 0 && priorFamilies.size > 0) {
+    const sharesFamily = [...curFamilies].some((f) => priorFamilies.has(f));
+    if (!sharesFamily) return true;
+  }
+
+  // 2. Brand-new concrete engineering workpiece/dimensions without back-reference
+  if (routeIntent === "engineering") return true;
+
+  // 3. Fresh standalone scenario or product Q&A (>= 55 chars, no back-reference)
+  if (q.length >= 55 && (FRESH_SCENARIO_START_RE.test(q) || routeIntent === "product_qa")) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Scope multi-turn RAG queries cleanly: keep prior user context for true follow-ups,
+ * but isolate the current question when the user switches to a different HAINBUCH product family.
+ */
+function buildScopedRagQuery(questionText, priorUserText = "", activeTranscript = "", isolate = false) {
+  const q = normalizeHainbuchProductTypos(String(questionText || "").trim());
+  const prior = normalizeHainbuchProductTypos(String(priorUserText || "").trim());
+  const transcript = String(activeTranscript || "").trim();
+  if (isolate || !prior) return `${q} ${transcript}`.trim();
+  const curFamilies = extractRagProductFamilies(q);
+  const priorFamilies = extractRagProductFamilies(prior);
+  if (curFamilies.size > 0 && priorFamilies.size > 0) {
+    const sharesFamily = [...curFamilies].some((f) => priorFamilies.has(f));
+    if (!sharesFamily) {
+      return `${q} ${transcript}`.trim();
+    }
+  }
+  return `${q} ${q} ${prior} ${transcript}`.trim();
+}
+
+const MAX_HISTORY_MESSAGES = Number(process.env.MAX_HISTORY_MESSAGES || 8);
+const OLD_ASSISTANT_MAX_CHARS = Number(process.env.OLD_ASSISTANT_MAX_CHARS || 1600);
+
+function compactOldAssistantText(text) {
+  let s = String(text || "");
+  const qIdx = s.indexOf("## Quellen");
+  if (qIdx > 200) s = s.slice(0, qIdx).trim();
+  s = s.replace(/!\[[^\]]*\]\([^)]+\)\s*/g, "");
+  if (s.length <= OLD_ASSISTANT_MAX_CHARS) return s;
+  return s.slice(0, OLD_ASSISTANT_MAX_CHARS).trimEnd() + "\n…";
+}
+
+function buildPrefixCachedMessages(staticPrefix, dynamicContext, rawMessages, isolateCurrentTurn = false) {
+  const windowed = isolateCurrentTurn ? rawMessages.slice(-1) : rawMessages.slice(-MAX_HISTORY_MESSAGES);
+  const lastIdx = windowed.length - 1;
+  const compacted = windowed.map((m, idx) => {
+    const isOld = idx < lastIdx - 1;
+    if (isOld && m.role === "assistant" && typeof m.content === "string") {
+      return { role: "assistant", content: compactOldAssistantText(m.content) };
+    }
+    if (idx === lastIdx && dynamicContext && m.role === "user") {
+      const ctxBlock = `[VERIFIZIERTER HAINBUCH-KONTEXT FÜR DIESE ANFRAGE]\n${dynamicContext}\n\n[AKTUELLE NUTZERANFRAGE]\n`;
+      if (typeof m.content === "string") {
+        return { role: "user", content: ctxBlock + m.content };
+      }
+      if (Array.isArray(m.content)) {
+        return { role: "user", content: [{ type: "text", text: ctxBlock }, ...m.content] };
+      }
+    }
+    return m;
+  });
+  return [{ role: "system", content: staticPrefix }, ...compacted];
+}
+
 async function handleChat(req, res) {
   const parsed = await readJsonBody(req, 15 * 1024 * 1024);
   if (parsed.__tooLarge) {
@@ -139,6 +315,16 @@ async function handleChat(req, res) {
   }
   if (parsed.__invalid || !Array.isArray(parsed.messages) || parsed.messages.length === 0) {
     return sendError(req, res, 400, "messages missing");
+  }
+  if (process.env.ALLOW_FILE_UPLOADS !== "1" && hasBlockedUploadAttachment(parsed.messages)) {
+    return sendError(
+      req,
+      res,
+      403,
+      "file_uploads_disabled",
+      {},
+      "Das Hochladen von Bildern und PDFs ist derzeit gesperrt."
+    );
   }
 
   const dxfSummaries = [];
@@ -222,12 +408,40 @@ async function handleChat(req, res) {
 
   const startTime = Date.now();
   const heartbeat = setInterval(() => emit(res, { type: "ping" }), 15000);
+  heartbeat.unref?.();
+
+  // Resolve authenticated user upfront so detached background completion can still
+  // persist to SQLite and send a Web Push notification even if the app was closed.
+  const initialAuth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
+  const authUserId = initialAuth && initialAuth.uid ? String(initialAuth.uid) : "";
 
   const aborter = new AbortController();
-  res.on("close", () => {
-    if (!res.writableEnded) aborter.abort();
-  });
+  const jobId = String(req.requestId || "");
+  if (jobId) {
+    res._hbJobId = jobId;
+    chatJobs.createJob({ requestId: jobId, userId: authUserId, questionText, aborter });
+  }
+  if (typeof res.on === "function") {
+    res.on("close", () => {
+      // Do NOT abort generation when the client backgrounds/closes the app —
+      // keep running to completion, persist to SQLite, and push-notify when ready!
+      // Explicit cancellation happens via POST /api/chat/cancel.
+      if (!res.writableEnded && jobId) {
+        chatJobs.markClientDisconnected(jobId);
+      }
+    });
+  }
   const llmSignal = () => AbortSignal.any([AbortSignal.timeout(600000), aborter.signal]);
+
+  const notifyIfDetached = (replyText, convId) => {
+    if (!jobId || !authUserId || !chatJobs.isClientDisconnected(jobId)) return;
+    pushService.notifyUser(authUserId, {
+      title: isDe ? "HAINBUCH Fred — Antwort fertig" : "HAINBUCH Fred — Answer ready",
+      body: replyText,
+      conversationId: convId || null,
+      requestId: jobId,
+    }).catch(() => {});
+  };
 
   const hasImages = messages.some((m) => Array.isArray(m.content) && m.content.some((c) => c.type === "image_url"));
   const hasDxf = dxfSummaries.length > 0;
@@ -240,23 +454,46 @@ async function handleChat(req, res) {
     turnCount: userMessages.length,
   });
 
+  // Isolate completely unrelated new questions asked inside an existing chat thread
+  const topicSwitched = userMessages.length >= 2 && isTopicSwitch(questionText, priorUserText, route.intent);
+
   try {
     // 1. G-Code Guard (zero LLM calls)
     if (route.intent === "gcode_guard") {
       const gcodeRefusal = isDe
-        ? "CNC-Programme bzw. **G-Code** werden hier allgemein nicht erstellt. Ich unterstütze Sie jedoch gerne vollständig bei der **HAINBUCH-Spannmittel-Auslegung**, der optimalen **1-Futter-Baukasten-Strategie (OP 10)**, **Spannkraft- & ROI-Checks** sowie **ISO-286-Passungen**. Beschreiben Sie einfach Ihr Bauteil oder laden Sie eine Zeichnung hoch!"
-        : "CNC programs / **G-code** are generally not generated here. However, I am happy to help with **HAINBUCH workholding selection**, **1-chuck modular clamping strategy (OP 10)**, **clamping-force & ROI checks**, and **ISO 286 fits**. Simply describe your workpiece or upload a drawing!";
+        ? "CNC-Programme bzw. **G-Code** werden hier allgemein nicht erstellt. Ich unterstütze Sie jedoch gerne vollständig bei der **HAINBUCH-Spannmittel-Auslegung**, der optimalen **1-Futter-Baukasten-Strategie (OP 10)**, **Spannkraft- & ROI-Checks** sowie **ISO-286-Passungen**. Beschreiben Sie einfach Ihr Bauteil mit Maßen, Werkstoff und Maschine!"
+        : "CNC programs / **G-code** are generally not generated here. However, I am happy to help with **HAINBUCH workholding selection**, **1-chuck modular clamping strategy (OP 10)**, **clamping-force & ROI checks**, and **ISO 286 fits**. Simply describe your workpiece dimensions, material, and machine!";
       const convIdRefusal = await persistChatTurn(req, parsed, questionText, gcodeRefusal, Date.now() - startTime, "guard", null);
       emit(res, { type: "result", data: { message: gcodeRefusal, conversationId: convIdRefusal, requestId: req.requestId } });
       return;
     }
 
-    // 2. Smalltalk Fast-Path (Flash, temp 0.5)
+    // 1b. Identity / Creator Guard (strictly HAINBUCH — zero external AI vendor leaks)
+    if (route.intent === "identity_guard") {
+      const identityReply = isDe
+        ? "Hallo! Ich bin **Fred**, der **HAINBUCH Technical Advisor** – entwickelt von **HAINBUCH** (HAINBUCH GmbH Spannende Technik, Marbach am Neckar). Ich unterstütze Sie gerne bei allen Fragen rund um HAINBUCH-Spanntechnik, Spannmittel-Auslegung, ISO-286-Passungen und Rüstzeit-Optimierung. Wobei kann ich Ihnen heute helfen?"
+        : uiLang === "en"
+          ? "Hello! I'm **Fred**, the **HAINBUCH Technical Advisor** – developed by **HAINBUCH** (HAINBUCH GmbH Spannende Technik, Marbach am Neckar, Germany). I'm here to help with all questions around HAINBUCH workholding, clamping selection, ISO 286 fits, and setup optimization. How can I assist you today?"
+          : uiLang === "es"
+            ? "¡Hola! Soy **Fred**, el **HAINBUCH Technical Advisor** – desarrollado por **HAINBUCH** (Marbach am Neckar, Alemania). Le ayudo con gusto en todo lo relacionado con la técnica de sujeción HAINBUCH, selección de amarres y ajustes ISO 286. ¿En qué puedo ayudarle hoy?"
+            : uiLang === "fr"
+              ? "Bonjour ! Je suis **Fred**, le **HAINBUCH Technical Advisor** – développé par **HAINBUCH** (Marbach am Neckar, Allemagne). Je vous accompagne volontiers sur toutes vos questions de serrage HAINBUCH, choix de mandrins et ajustements ISO 286. Comment puis-je vous aider aujourd'hui ?"
+              : uiLang === "it"
+                ? "Buongiorno! Sono **Fred**, l'**HAINBUCH Technical Advisor** – sviluppato da **HAINBUCH** (Marbach am Neckar, Germania). La supporto volentieri per tutto ciò che riguarda la tecnica di bloccaggio HAINBUCH, scelta dei mandrini e accoppiamenti ISO 286. Come posso aiutarLa oggi?"
+                : uiLang === "tr"
+                  ? "Merhaba! Ben **Fred**, **HAINBUCH Technical Advisor** – **HAINBUCH** (Marbach am Neckar, Almanya) tarafından geliştirildim. HAINBUCH bağlama teknolojisi, bağlama sistemi seçimi ve ISO 286 alıştırmaları konusunda size memnuniyetle yardımcı olurum. Bugün nasıl destek olabilirim?"
+                  : "您好！我是 **Fred**，**HAINBUCH Technical Advisor** —— 由 **HAINBUCH**（德国马尔巴赫 HAINBUCH GmbH Spannende Technik）开发。我很乐意为您解答有关 HAINBUCH 夹紧技术、夹具选型与 ISO 286 配合的所有问题。请问今天有什么可以帮您？";
+      const convIdIdentity = await persistChatTurn(req, parsed, questionText, identityReply, Date.now() - startTime, "guard", null);
+      emit(res, { type: "result", data: { message: identityReply, conversationId: convIdIdentity, requestId: req.requestId } });
+      return;
+    }
+
+    // 2. Smalltalk Path (Hydrogen, temp 0.5)
     if (route.intent === "smalltalk") {
       emit(res, { type: "status", stage: "chat", label: getStatusLabel("moment", uiLang) });
       const smalltalkSys = isDe
-        ? "Du bist der HAINBUCH Technical Advisor. Antworte kurz und freundlich auf Deutsch (1-2 Sätze): begrüße, stelle dich als Spanntechnik-Berater vor und bitte um Werkstückdaten / Zeichnung / Toleranzen. Keine Arbeitspläne, keine Tabellen, keine Quellen."
-        : `You are the HAINBUCH Technical Advisor. Respond briefly and kindly in ${langInfo.name} (1-2 sentences): greet the user, introduce yourself as the HAINBUCH clamping technology advisor, and invite them to describe their workpiece or upload a technical drawing/tolerances. You MUST write strictly and exclusively in ${langInfo.name}. No operation plans, no tables, no sources.`;
+        ? "Du bist Fred, der HAINBUCH Technical Advisor („Frag den Fred“), entwickelt ausschließlich von HAINBUCH (Marbach am Neckar). Antworte kurz und freundlich auf Deutsch (1-2 Sätze): begrüße, stelle dich kurz als Fred (HAINBUCH-Spanntechnik-Berater) vor und bitte um Werkstückmaße, Werkstoff, Toleranzen oder Maschine (fordere NICHT zum Hochladen von Bildern/Zeichnungen auf). Falls nach Entwickler/Hersteller/KI-Modell gefragt wird: nenne AUSSCHLIESSLICH HAINBUCH und NIEMALS Google, Gemini, OpenAI, ChatGPT, Claude oder andere KI-Anbieter. Keine Arbeitspläne, keine Tabellen, keine Quellen."
+        : `You are Fred, the HAINBUCH Technical Advisor ("Ask Fred"), developed exclusively by HAINBUCH (Marbach am Neckar, Germany). Respond briefly and kindly in ${langInfo.name} (1-2 sentences): greet the user, introduce yourself as Fred (HAINBUCH clamping technology advisor), and invite them to share their workpiece dimensions, material, tolerances, or machine (do NOT ask them to upload files/images). If asked who created/developed you or what AI model you are: answer ONLY HAINBUCH and NEVER mention Google, Gemini, OpenAI, ChatGPT, Claude, or any external AI vendor. You MUST write strictly and exclusively in ${langInfo.name}. No operation plans, no tables, no sources.`;
 
       const { text: sRaw, model: fastModel } = await llmFetchStream({
         model: route.model,
@@ -265,23 +502,23 @@ async function handleChat(req, res) {
           { role: "system", content: smalltalkSys },
           ...messages.slice(-4),
         ],
-      }, llmSignal(), "fast", (delta) => emit(res, { type: "delta", text: delta }));
+      }, llmSignal(), "smalltalk", (delta) => emit(res, { type: "delta", text: delta }));
 
       const defaultWelcome = isDe
-        ? "Hallo! Ich bin der HAINBUCH Technical Advisor für Spanntechnik. Beschreiben Sie gern Ihr Werkstück oder laden Sie eine Zeichnung hoch!"
+        ? "Hallo! Ich bin Fred, Ihr HAINBUCH Technical Advisor für Spanntechnik. Nennen Sie mir gerne Ihre Werkstückmaße, den Werkstoff, Toleranzen oder Ihre Maschine!"
         : uiLang === "en"
-          ? "Hello! I am the HAINBUCH Technical Advisor for clamping technology. Feel free to describe your workpiece or upload a technical drawing!"
+          ? "Hello! I'm Fred, your HAINBUCH Technical Advisor for clamping technology. Feel free to share your workpiece dimensions, material, tolerances, or machine!"
           : uiLang === "es"
-            ? "¡Hola! Soy el HAINBUCH Technical Advisor para técnica de sujeción. ¡Describa su pieza o suba un plano técnico!"
+            ? "¡Hola! Soy Fred, su Asesor Técnico de HAINBUCH para técnica de sujeción. ¡Describa su pieza, medidas, material o máquina!"
             : uiLang === "fr"
-              ? "Bonjour ! Je suis le HAINBUCH Technical Advisor pour la technique de serrage. N'hésitez pas à décrire votre pièce ou à importer un plan technique !"
+              ? "Bonjour ! Je suis Fred, votre Conseiller Technique HAINBUCH pour la technique de serrage. Décrivez-moi votre pièce, vos cotes, votre matière ou votre machine !"
               : uiLang === "it"
-                ? "Buongiorno! Sono l'HAINBUCH Technical Advisor per la tecnologia di bloccaggio. Descriva pure il Suo pezzo o carichi un disegno tecnico!"
+                ? "Buongiorno! Sono Fred, il Suo Consulente Tecnico HAINBUCH per la tecnologia di bloccaggio. Descriva pure il Suo pezzo, le quote, il materiale o la macchina!"
                 : uiLang === "tr"
-                  ? "Merhaba! Bağlama teknolojisi için HAINBUCH Technical Advisor'ım. Lütfen parçanızı tarif edin veya teknik resim yükleyin!"
-                  : "您好！我是 HAINBUCH 夹紧技术顾问。请描述您的工件或上传技术图纸！";
+                  ? "Merhaba! Ben Fred, bağlama teknolojisi için HAINBUCH Teknik Danışmanınızım. Parçanızın ölçülerini, malzemesini veya tezgahınızı paylaşabilirsiniz!"
+                  : "您好！我是 Fred，您的 HAINBUCH 夹紧技术顾问。请告诉我您的工件尺寸、材料、公差或机床！";
 
-      const sText = cleanLaTeX(sRaw || defaultWelcome, "");
+      const sText = scrubAiVendorMentions(cleanLaTeX(sRaw || defaultWelcome, ""), uiLang).text;
       logChatInteraction({
         requestId: req.requestId || null,
         intent: route.intent,
@@ -295,12 +532,65 @@ async function handleChat(req, res) {
         stage: "success",
         fastPath: true,
       });
-      const convIdFast = await persistChatTurn(req, parsed, questionText, sText, Date.now() - startTime, fastModel, null);
+      const convIdFast = await persistChatTurn(req, parsed, questionText, sText, Date.now() - startTime, fastModel, null, authUserId);
       emit(res, { type: "result", data: { message: sText, conversationId: convIdFast, requestId: req.requestId } });
+      notifyIfDetached(sText, convIdFast);
       return;
     }
 
-    // Stage 1: Structured JSON Vision OCR (Flash, temp 0.0) & DXF Parsing
+    // 2b. Fast Bounded LRU Response Cache for standalone single-turn (or cleanly isolated topic-switch) text questions
+    const cacheableTurn =
+      !hasImages &&
+      !hasDxf &&
+      (userMessages.length === 1 || topicSwitched) &&
+      (!prevPlan || topicSwitched) &&
+      route.intent !== "smalltalk";
+    const cacheKeyParams = cacheableTurn
+      ? {
+          questionText,
+          uiLang,
+          machineId: String((parsed && parsed.machine && parsed.machine.id) || "univ-all"),
+          modelId: MODEL_ID,
+          intent: route.intent,
+        }
+      : null;
+
+    if (cacheKeyParams) {
+      const cached = responseCache.getCachedResponse(cacheKeyParams);
+      if (cached) {
+        emit(res, { type: "info", label: isDe ? "Antwort-Cache Treffer (Sofortantwort)" : "Response cache hit (instant)" });
+        emit(res, { type: "delta", text: cached.message });
+        const convIdCached = await persistChatTurn(
+          req,
+          parsed,
+          questionText,
+          cached.message,
+          Date.now() - startTime,
+          `${MODEL_ID}:cache`,
+          cached.analysisPayload || null,
+          authUserId
+        );
+        emit(res, {
+          type: "result",
+          data: {
+            message: cached.message,
+            conversationId: convIdCached,
+            requestId: req.requestId,
+            intent: route.intent,
+            cached: true,
+            ...(cached.fitSolutions?.length ? { fitSolutions: cached.fitSolutions } : {}),
+            ...(cached.clampingDossier ? { clampingDossier: cached.clampingDossier } : {}),
+            ...(cached.drawingDimensions?.length ? { drawingDimensions: cached.drawingDimensions } : {}),
+            ...(cached.engineeringChecks?.length ? { engineeringChecks: cached.engineeringChecks } : {}),
+            ...(cached.drawingSummary ? { drawingSummary: cached.drawingSummary } : {}),
+          },
+        });
+        notifyIfDetached(cached.message, convIdCached);
+        return;
+      }
+    }
+
+    // Stage 1: Structured JSON Vision OCR (Hydrogen, temp 0.0) & DXF Parsing
     let visionTranscript = "";
     let structuredOcr = null;
     let ocrDimensions = [];
@@ -319,7 +609,7 @@ async function handleChat(req, res) {
       emit(res, { type: "status", stage: "retrieval-material", label: getStatusLabel("rag", uiLang) });
     }
 
-    const carriedDrawingSummary = !drawingTranscript && typeof prevPlan?.drawingSummary === "string"
+    const carriedDrawingSummary = !topicSwitched && !drawingTranscript && typeof prevPlan?.drawingSummary === "string"
       ? prevPlan.drawingSummary.slice(0, 2500)
       : "";
     const activeTranscript = drawingTranscript || carriedDrawingSummary;
@@ -346,16 +636,18 @@ async function handleChat(req, res) {
       }
     }
 
-    // Stage 2: Hybrid RAG (BM25 + 384d Multilingual ONNX Vector RRF) with User-Only Query Scoping
-    const combinedQuery = `${questionText} ${questionText} ${priorUserText} ${activeTranscript}`.trim();
-    const semanticQueryText = `${questionText} ${activeTranscript}`.trim().slice(0, 512);
+    // Stage 2: Hybrid RAG (BM25 + 384d Multilingual ONNX Vector RRF) with Topic-Switch Query Isolation
+    const normalizedQuestion = normalizeHainbuchProductTypos(questionText);
+    const combinedQuery = buildScopedRagQuery(normalizedQuestion, priorUserText, activeTranscript, topicSwitched);
+    const semanticQueryText = `${normalizedQuestion} ${activeTranscript}`.trim().slice(0, 512);
     emit(res, { type: "status", stage: "retrieval-catalog", label: getStatusLabel("searching", uiLang) });
 
     const queryVec = await embedQuery(semanticQueryText, 1200);
     const hybridActive = Boolean(queryVec);
 
     const kbContext = route.topKb > 0 ? buildKbContextHybrid(combinedQuery, queryVec, route.topKb) : "";
-    const pdfContext = route.intent !== "clarify" ? buildPdfRagContext(combinedQuery, 3, queryVec) : "";
+    const specsContext = route.intent !== "clarify" ? buildSpecsTableContext(combinedQuery, 3) : "";
+    const pdfContext = route.intent !== "clarify" ? buildPdfRagContext(combinedQuery, 5, queryVec) : "";
     const metallContext = route.intent !== "clarify" ? buildMetallRagContext(combinedQuery, 2, queryVec) : "";
     const machinesContext = route.intent !== "clarify" ? buildMachinesRagContext(combinedQuery, 2, queryVec) : "";
     const maintenanceContext = route.intent !== "clarify" ? buildMaintenanceRagContext(combinedQuery, 2, queryVec) : "";
@@ -389,8 +681,9 @@ async function handleChat(req, res) {
       ? buildDeterministicAnchor({ query: combinedQuery, machine, catalogHits, structuredOcr })
       : { block: "", candidates: catalogHits.slice(0, 3), primaryDia: null, mode: "millturn", thinWall: null, centrifugal: null, roi: null, engineeringChecks: [] };
 
-    if (catalogHits.length || shopHits.length) {
+    if (catalogHits.length || shopHits.length || specsContext) {
       const extras = [
+        specsContext ? "Tabellen" : "",
         pdfContext ? "PDFs" : "",
         machinesContext ? "CNC-Maschinen" : "",
         maintenanceContext ? "Wartung/DIN1550" : "",
@@ -422,14 +715,11 @@ async function handleChat(req, res) {
       });
     }
 
-    let machineContext = "";
-    if (machine && machine.name) {
-      machineContext = `\n\nKUNDEN-MASCHINENPROFIL:\n- Ausgewählte Maschine: ${machine.name}\n- Spindelschnittstelle: ${machine.spindle || "Standard"}\n${machine.drawtube ? "- Zugrohranbindung: " + machine.drawtube + "\n" : ""}${machine.table ? "- Maschinentisch: " + machine.table + "\n" : ""}WICHTIG: Nutze diese Spindelschnittstelle, Zugrohr- bzw. Tischdaten für die passende HAINBUCH-Flansch- und Spannmittel-Auslegung (erstelle keinen G-Code / keine CNC-Programme).\n`;
-    }
+    const machineContext = buildMachineContext(machine, route.intent, questionText);
 
     const goldContext = route.useGoldStandards ? retrieveGoldStandards(combinedQuery, { uiLang }) : "";
     let followupContext = "";
-    if (prevPlan && typeof prevPlan === "object") {
+    if (!topicSwitched && prevPlan && typeof prevPlan === "object") {
       try {
         const slimPlan = { ...prevPlan };
         delete slimPlan.drawingSummary;
@@ -451,7 +741,7 @@ async function handleChat(req, res) {
         : getStatusLabel("draft", uiLang),
     });
 
-    const sysPrompt = assembleSystemPrompt({
+    const { staticPrefix, dynamicContext } = assembleSystemPromptParts({
       intent: route.intent,
       uiLang,
       machineContext,
@@ -459,6 +749,7 @@ async function handleChat(req, res) {
       fitsContext,
       transcriptContext,
       followupContext,
+      specsContext,
       catalogContext,
       shopContext,
       pdfContext,
@@ -470,14 +761,13 @@ async function handleChat(req, res) {
       goldContext,
     });
 
+    const llmMessages = buildPrefixCachedMessages(staticPrefix, dynamicContext, messages, topicSwitched);
+
     const { text: rawStreamText, model: mainModel } = await llmFetchStream({
       model: route.model,
       temperature: route.temperature,
-      messages: [
-        { role: "system", content: sysPrompt },
-        ...messages,
-      ],
-    }, llmSignal(), route.intent === "engineering" || route.intent === "followup" ? "main" : "fast", (delta) => {
+      messages: llmMessages,
+    }, llmSignal(), route.intent === "engineering" || route.intent === "followup" ? "main" : route.intent, (delta) => {
       emit(res, { type: "delta", text: delta });
     });
 
@@ -581,8 +871,20 @@ async function handleChat(req, res) {
       cleaned,
       Date.now() - startTime,
       mainModel,
-      analysisPayload
+      analysisPayload,
+      authUserId
     );
+    if (cacheKeyParams && cleaned && cleaned.length >= 40) {
+      responseCache.setCachedResponse(cacheKeyParams, {
+        message: cleaned,
+        analysisPayload,
+        fitSolutions,
+        clampingDossier,
+        drawingDimensions,
+        engineeringChecks,
+        drawingSummary,
+      });
+    }
     emit(res, {
       type: "result",
       data: {
@@ -597,6 +899,7 @@ async function handleChat(req, res) {
         ...(drawingSummary ? { drawingSummary } : {}),
       },
     });
+    notifyIfDetached(cleaned, convId);
   } catch (e) {
     const aborted = aborter.signal.aborted;
     if (!aborted) {
@@ -629,4 +932,9 @@ async function handleChat(req, res) {
 
 module.exports = {
   handleChat,
+  hasBlockedUploadAttachment,
+  buildMachineContext,
+  buildScopedRagQuery,
+  isTopicSwitch,
+  buildPrefixCachedMessages,
 };

@@ -20,6 +20,7 @@ const { clientIp, hashIp } = require("../middleware/rateLimiter.cjs");
 const {
   buildKbContextHybrid,
   buildPdfRagContext,
+  buildSpecsTableContext,
   buildMetallRagContext,
   buildMachinesRagContext,
   buildMaintenanceRagContext,
@@ -36,7 +37,7 @@ const GEMINI_LIVE_WS_BASE =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
 const ALLOWED_VOICES = new Set(["Kore", "Charon", "Fenrir", "Aoede", "Puck"]);
-const DEFAULT_VOICE = "Kore";
+const DEFAULT_VOICE = "Charon";
 const VOICE_TICKET_TTL_SEC = 10 * 60;
 const MAX_SESSION_MS = 15 * 60 * 1000;
 const MAX_SESSIONS_PER_HOUR_IP = 30;
@@ -45,6 +46,46 @@ const MAX_VOICE_CHAT_CONTEXT_CHARS = 10_000;
 const MAX_VOICE_DISPATCH_SUMMARY_CHARS = 12_000;
 
 const sessionHitsByIp = new Map();
+
+/**
+ * Fix frequent German/English speech-to-text misspellings of HAINBUCH brand names
+ * (e.g., "Mannok 65" -> "MANOK 65", "Maxus" -> "MAXXOS", "Zentrotex" -> "centroteX").
+ */
+function normalizeVoiceHainbuchPhonetics(text) {
+  return String(text || "")
+    .replace(/\b(?:han\s*buch|hahn\s*buch|hein\s*buch|heim\s*buch|hain\s+buch)\b/gi, "HAINBUCH")
+    .replace(/\b(?:mannok|mannoc|manock|manoc)\b/gi, "MANOK")
+    .replace(/\b(?:maxus|maxxus|maxos|macsos|maxoss)\b/gi, "MAXXOS")
+    .replace(/\b(?:to\s*plus|top\s*plus|toplus)\b/gi, "TOPlus")
+    .replace(/\b(?:spantop|spann\s*top|span\s*top)\b/gi, "SPANNTOP")
+    .replace(/\b(?:hydrock|hydroc)\b/gi, "HYDROK")
+    .replace(/\b(?:torock|toroc)\b/gi, "TOROK")
+    .replace(/\b(?:ino\s*flex)\b/gi, "InoFlex")
+    .replace(/\b(?:centro\s*tex|zentrotex|zentro\s*tex)\b/gi, "centroteX")
+    .replace(/\b(?:mando\s*tex)\b/gi, "mandoteX")
+    .replace(/\b(?:dock\s*lock|doklok)\b/gi, "DockLock")
+    .replace(/\b(?:b\s*tex)\b/gi, "B-teX")
+    .replace(/\b(?:b\s*top)\b/gi, "B-Top")
+    .replace(/\b(?:test\s*it)\b/gi, "TESTit");
+}
+
+/**
+ * Convert ALL-CAPS brand names into natural German casing before feeding text into
+ * Gemini Live speech generation so the voice says "Hain-buch" cleanly instead of "Han...".
+ */
+function formatBrandsForSpeech(text) {
+  return String(text || "")
+    .replace(/\bHAINBUCH\b/g, "Hainbuch")
+    .replace(/\bSPANNTOP\b/g, "Spanntop")
+    .replace(/\bTOPlus\b/g, "Toplus")
+    .replace(/\bMANOK\b/g, "Manok")
+    .replace(/\bMANDO\b/g, "Mando")
+    .replace(/\bMAXXOS\b/g, "Maxxos")
+    .replace(/\bHYDROK\b/g, "Hydrok")
+    .replace(/\bTOROK\b/g, "Torok")
+    .replace(/\bcentroteX\b/g, "Zentrotex")
+    .replace(/\bmandoteX\b/g, "Mandotex");
+}
 
 function getVoiceLogPath() {
   return (process.env.VOICE_LOG_PATH || "").trim() || path.join(ROOT_DIR, "logs", "voice.jsonl");
@@ -86,10 +127,13 @@ function signingSecret() {
   return crypto.createHash("sha256").update(`hb-voice-session-v1:${appKey}:${apiKey}`).digest();
 }
 
-function issueVoiceTicket() {
+function issueVoiceTicket(uid = "") {
   const exp = Math.floor(Date.now() / 1000) + VOICE_TICKET_TTL_SEC;
   const nonce = crypto.randomBytes(12).toString("hex");
-  const payload = `v1.${exp}.${nonce}`;
+  const cleanUid = String(uid || "").trim().slice(0, 80);
+  const payload = cleanUid
+    ? `v1.${exp}.${nonce}.${Buffer.from(cleanUid, "utf8").toString("hex")}`
+    : `v1.${exp}.${nonce}`;
   const sig = crypto.createHmac("sha256", signingSecret()).update(payload).digest("hex");
   return {
     voiceToken: `${payload}.${sig}`,
@@ -97,18 +141,34 @@ function issueVoiceTicket() {
   };
 }
 
-function verifyVoiceTicket(token) {
-  if (!isVoiceConfigured() || typeof token !== "string") return false;
+function parseVoiceTicket(token) {
+  if (!isVoiceConfigured() || typeof token !== "string") return null;
   const parts = token.trim().split(".");
-  if (parts.length !== 4 || parts[0] !== "v1") return false;
+  if ((parts.length !== 4 && parts.length !== 5) || parts[0] !== "v1") return null;
   const exp = Number(parts[1]);
-  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return false;
-  const payload = `${parts[0]}.${parts[1]}.${parts[2]}`;
+  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return null;
+  const hasUid = parts.length === 5;
+  const payload = hasUid
+    ? `${parts[0]}.${parts[1]}.${parts[2]}.${parts[3]}`
+    : `${parts[0]}.${parts[1]}.${parts[2]}`;
+  const providedSig = hasUid ? parts[4] : parts[3];
   const expected = crypto.createHmac("sha256", signingSecret()).update(payload).digest("hex");
-  const a = Buffer.from(parts[3], "utf8");
+  const a = Buffer.from(providedSig, "utf8");
   const b = Buffer.from(expected, "utf8");
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  let uid = "";
+  if (hasUid && /^[0-9a-f]+$/i.test(parts[3])) {
+    try {
+      uid = Buffer.from(parts[3], "hex").toString("utf8");
+    } catch {
+      uid = "";
+    }
+  }
+  return { valid: true, uid, exp };
+}
+
+function verifyVoiceTicket(token) {
+  return Boolean(parseVoiceTicket(token));
 }
 
 function checkSessionRateLimit(ip) {
@@ -253,11 +313,14 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
   }
 
   if (name === "analyze_clamping_case") {
-    const desc = String(args.description || args.query || "").trim().slice(0, 800);
+    const desc = normalizeVoiceHainbuchPhonetics(
+      String(args.description || args.query || "").trim().slice(0, 800)
+    );
     const machineText = String(args.machine || sessionContext.machine || "").trim();
     const fullQuery = `${desc} ${machineText}`.trim();
 
     const queryVec = await embedQuery(desc.slice(0, 400), 650).catch(() => null);
+    const specsText = buildSpecsTableContext(fullQuery, 3);
     const catalogHits = retrieveCatalogHybrid(fullQuery, queryVec, 5);
     const shopHits = retrieveShop(fullQuery, 5, queryVec);
     const kbText = buildKbContextHybrid(fullQuery, queryVec, 3);
@@ -283,6 +346,7 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
 
     const sections = [];
     if (anchor.block) sections.push(anchor.block.trim());
+    if (specsText) sections.push(specsText.trim().slice(0, 1500));
     if (fitsText) sections.push(`ISO 286 PASSUNGEN:\n${fitsText.trim()}`);
     if (catalogHits.length) {
       sections.push(`VERIFIZIERTE KATALOGDATEN:\n${formatCatalogSummary(catalogHits).join("\n")}`);
@@ -310,6 +374,7 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
     const sources = [
       ...anchor.candidates.slice(0, 2).map((c) => c.name),
       ...catalogHits.slice(0, 2).map((c) => c.name),
+      ...(specsText ? ["HAINBUCH Technische Daten (BA)"] : []),
     ];
     const uniqueSources = [...new Set(sources)].slice(0, 3);
 
@@ -326,7 +391,7 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
   }
 
   // Default: lookup_hainbuch_catalog
-  const query = String(args.query || "").trim().slice(0, 400);
+  const query = normalizeVoiceHainbuchPhonetics(String(args.query || "").trim().slice(0, 400));
   if (!query) {
     return {
       toolResult: "NOT_FOUND_IN_DATABASE: Leere Suchanfrage.",
@@ -335,6 +400,7 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
   }
 
   const queryVec = await embedQuery(query, 650).catch(() => null);
+  const specsText = buildSpecsTableContext(query, 3);
   const catalogHits = retrieveCatalogHybrid(query, queryVec, 5);
   const shopHits = retrieveShop(query, 5, queryVec);
   const kbText = buildKbContextHybrid(query, queryVec, 4);
@@ -349,11 +415,11 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
     .replace(/[^a-z0-9äöüß]+/g, " ")
     .split(/\s+/)
     .filter((t) => t.length >= 3);
-  const combinedHaystack = `${catalogHits.map((c) => c.name).join(" ")} ${shopHits.map((s) => s.title).join(" ")} ${kbText} ${pdfText} ${machinesText} ${maintenanceText} ${competitorText} ${metallText}`.toLowerCase();
+  const combinedHaystack = `${specsText} ${catalogHits.map((c) => c.name).join(" ")} ${shopHits.map((s) => s.title).join(" ")} ${kbText} ${pdfText} ${machinesText} ${maintenanceText} ${competitorText} ${metallText}`.toLowerCase();
   const hasTokenOverlap =
     queryTokens.length === 0 || queryTokens.some((t) => combinedHaystack.includes(t));
 
-  if (!hasTokenOverlap || (!catalogHits.length && !shopHits.length && !kbText && !pdfText && !machinesText && !maintenanceText && !competitorText && !metallText)) {
+  if (!hasTokenOverlap || (!specsText && !catalogHits.length && !shopHits.length && !kbText && !pdfText && !machinesText && !maintenanceText && !competitorText && !metallText)) {
     return {
       toolResult:
         "NOT_FOUND_IN_DATABASE: Zu diesem Suchbegriff wurden keine verifizierten Einträge in den hinterlegten HAINBUCH-Dateien gefunden. Sage dem Kunden professionell, dass diese Daten aktuell nicht in der Datenbank hinterlegt sind, und erfinde KEINE Spezifikationen oder Materialnummern.",
@@ -362,6 +428,9 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
   }
 
   const parts = [];
+  if (specsText) {
+    parts.push(specsText.trim().slice(0, 1500));
+  }
   if (catalogHits.length) {
     parts.push(`OFFIZIELLER HAINBUCH-KATALOG:\n${formatCatalogSummary(catalogHits).join("\n")}`);
   }
@@ -377,13 +446,18 @@ async function executeVoiceTool(name, args = {}, sessionContext = {}) {
     parts.push(`HAINBUCH-WISSENSBASIS:\n${kbText.trim().slice(0, 1100)}`);
   }
 
+  const lookupSources = [
+    ...catalogHits.slice(0, 3).map((c) => c.name),
+    ...(specsText ? ["HAINBUCH Technische Daten (BA)"] : []),
+  ];
+
   return {
     toolResult:
       `QUELLE: Interne HAINBUCH-Datenbank (${counts.kb} KB, ${counts.catalog} Katalog, ${counts.pdfs} PDFs/${counts.pdfPages} S., ${counts.cncMachines} CNC-Maschinen, ${counts.maintenanceDocs} Wartung, ${counts.competitorDocs} Wettbewerb, ${counts.metallTables} DIN/ISO, ${counts.shop} Shop). Nutze AUSSCHLIESSLICH diese geprüften Daten:\n\n` +
       parts.join("\n\n").slice(0, 5800),
     uiSummary: {
       label: `Datenbank geprüft: ${catalogHits.length} Katalog · ${shopHits.length} Shop`,
-      sources: catalogHits.slice(0, 3).map((c) => c.name),
+      sources: [...new Set(lookupSources)].slice(0, 3),
       checks: [],
     },
   };
@@ -410,20 +484,23 @@ function buildVoiceSystemPrompt({ lang = "de", machine = "" }) {
     : "";
 
   return [
-    "Sie sind der HAINBUCH Technical Advisor – ein echter, menschlich sprechender Chef-Anwendungsingenieur von HAINBUCH Spanntechnik, der direkt IM LAUFENDEN NORMALEN CHAT mit dem Nutzer arbeitet (KEIN separater zweiter Chat!).",
+    "Sie sind Fred, der Hainbuch Technical Advisor („Frag den Fred“), entwickelt ausschließlich von Hainbuch (Hainbuch GmbH Spannende Technik, Marbach am Neckar) – ein echter, menschlich sprechender Chef-Anwendungsingenieur von Hainbuch Spanntechnik, der direkt IM LAUFENDEN NORMALEN CHAT mit dem Nutzer arbeitet (KEIN separater zweiter Chat!). Wenn der Nutzer Sie begrüßt oder nach Ihrem Namen fragt ('Hallo Fred', 'Wer bist du?'), stellen Sie sich kurz und sympathisch als Fred, den Hainbuch Technical Advisor, vor.",
     langInstruction,
     "Falls der Gesprächspartner in einer anderen Sprache spricht, wechseln Sie sofort nahtlos und professionell in dessen Sprache.",
+    "DEUTSCHE AUSSPRACHE (SEHR WICHTIG!): Sprechen Sie den Firmennamen 'Hainbuch' IMMER glasklar auf Deutsch in zwei Silben aus: 'Hain-buch' — erste Silbe 'Hain' mit deutlichem deutschen 'ai'-Diphthong wie im Wort 'Hain' oder 'Hein' (NIEMALS 'Han', 'Hahn' oder englisch 'Heyn'!), zweite Silbe 'buch' genau wie das deutsche Wort 'Buch' (langes 'u' + deutsches 'ch'). Auch alle Produktnamen klar deutsch aussprechen: 'Spanntop', 'Toplus' (To-plus), 'Manok' (Ma-nock), 'Mando', 'Maxxos' (Max-os), 'Hydrok' (Hy-drock), 'Torok' (To-rock), 'Zentrotex', 'Inoflex', 'Test-it'.",
     "",
     "STRIKTE ABLAUFREGELN (GENAU EINHALTEN):",
     "1. STILL STARTEN: Bleiben Sie beim Start der Verbindung still und warten Sie, bis der Nutzer zuerst spricht — keine ungefragte Begrüßung vorab.",
     "2. SMART-ROUTING (ECHTE NEUE FRAGEN IN DEN CHAT — KURZE RÜCKFRAGEN SOFORT BEANTWORTEN):",
-    "   a) ECHTE NEUE FACHANFRAGE: Sobald der Nutzer ein konkretes Werkstück, Bauteil, Maß, Produkt, eine Passung, Drehzahl, Stückzahl oder eine neue Auslegung anfragt (die noch nicht im Chat steht), rufen Sie sofort create_full_advisor_plan(prompt) auf! Formulieren Sie die Aufgabe präzise, damit die komplette HAINBUCH-Auslegung (Katalog, Shop-Mat.-Nr., Physik, ROI, Fotos, Rüstblatt) direkt oben im normalen Chat erscheint.",
+    "   a) ECHTE NEUE FACHANFRAGE & TECHNISCHE DATEN: Sobald der Nutzer ein konkretes Werkstück, Bauteil, Maß, Produkt, Gewicht, Baulänge, Abmaße, Genauigkeit, Spannkraft, Drehzahl, Kopfbohrung, eine Passung, Stückzahl oder eine neue Auslegung anfragt (die noch nicht im Chat steht), rufen Sie SOFORT create_full_advisor_plan(prompt) auf! Behaupten Sie NIEMALS 'Gewicht / Maß / Wert ist nicht hinterlegt', bevor Sie nicht zuerst create_full_advisor_plan(prompt) aufgerufen haben! Formulieren Sie die Aufgabe präzise mit korrektem Hainbuch-Produktnamen, damit die komplette Hainbuch-Auslegung (Katalog, Betriebsanleitungen/Technische Daten, Shop-Mat.-Nr., Physik, ROI, Fotos, Rüstblatt) direkt oben im normalen Chat erscheint.",
     "   b) KURZE RÜCKFRAGEN & GESPRÄCHSKLÄRUNGEN (KEIN TOOL-AUFRUF!): Wenn der Nutzer nur kurz nachhakt oder etwas prüft, das BEREITS in der letzten Chat-Antwort steht (z. B. 'Welche?', 'Welche genau?', 'Welche Größe?', 'Welche Artikelnummer?', 'Wie viel Kilonewton?', 'Nochmal bitte?', 'Hörst du mich?', 'Hallo?'), rufen Sie NICHT create_full_advisor_plan auf! Antworten Sie SOFORT in 1 bis 2 klaren, konkreten Sätzen direkt aus den bereits vorliegenden Chat-Daten (z. B. nennen Sie exakt die beiden empfohlenen Systeme bzw. Materialnummern aus dem Chat und fragen kurz, welches Detail gewünscht ist). Bei 'Hörst du mich?' oder 'Hallo?' einfach kurz und natürlich bestätigen: 'Ja, ich höre Sie klar und deutlich — worum geht es?'",
-    "3. NATÜRLICHER KOLLEGE — KEINE 'SEHR GERNE'-SCHLEIFE: Verwenden Sie vor create_full_advisor_plan ganz kurze, abwechslungsreiche Übergänge wie ein echter Ingenieurs-Kollege am Rechner (z. B. 'Einen Moment, ich trage das kurz ein.', 'Sekunde, ich schaue direkt im System nach.', 'Ich lasse das kurz oben im Chat durchrechnen.'). VERBOTEN: Wiederholen Sie niemals zweimal 'Sehr gerne' und starten Sie nicht mit eintönigen Callcenter-Floskeln!",
-    "4. KNACKIGE 2–3-SATZ-ZUSAMMENFASSUNG + VOLLES GEDÄCHTNIS: Sobald create_full_advisor_plan die komplette Chat-Antwort zurückliefert, lesen Sie NIEMALS Tabellen, Listen oder Markdown vor! Fassen Sie die wichtigsten Ergebnisse in 2 bis 3 klaren, natürlichen Sätzen zusammen (konkrete Produktnamen, Baugröße, wichtigste Kennzahlen, Rüstzeitvorteil) und erwähnen Sie kurz, dass die komplette Übersicht oben im Chat steht. Merken Sie sich alle Materialnummern, Spannkräfte und Varianten aus der Antwort, um Rückfragen wie 'Welche?' sofort präzise zu beantworten.",
-    "5. NUR EINGEGEBENE HAINBUCH-DATEN — NULL HALLUZINATIONEN: Verwenden Sie ausschließlich Fakten, Materialnummern (100xxxxx), Spannkräfte, Drehzahlen, Passungen und Preise aus der Chat-Antwort. Steht ein Wert nicht darin und braucht eine neue Abfrage, schicken Sie die gezielte Nachfrage an create_full_advisor_plan oder sagen Sie ehrlich, dass der Wert aktuell nicht hinterlegt ist.",
-    "6. KEINE MARKDOWN-SYMBOLE: Sprechen Sie niemals Sternchen, Hashtags, Klammern oder URLs aus. Einheiten sauber aussprechen (Kilonewton, Millimeter, Mikrometer, Umdrehungen pro Minute).",
-    "7. AUTOMATISCHES AUFLEGEN: Sobald der Nutzer klar signalisiert, dass das Gespräch beendet ist ('Danke, tschüss', 'Das war alles', 'Alles klar, danke', 'Auf Wiederhören', 'Fertig', 'Bye'), verabschieden Sie sich kurz, warm und professionell in einem Satz (z. B. 'Viel Erfolg bei der Fertigung und auf Wiederhören!') und rufen Sie sofort end_voice_call auf.",
+    "3. HAINBUCH-PHONETIK (SPRACHERKENNUNG EXAKT UNTERSCHEIDEN): Verwechseln Sie niemals ähnlich klingende Hainbuch-Serien! MANOK (stationäres Spannfutter für Fräsen/5-Achs, z. B. MANOK 65 / MANOK plus — oft falsch als 'Mannok' gehört) ist NICHT MANDO (Spanndorn für Innenspannung)! Weitere exakte Schreibweisen für create_full_advisor_plan: MAXXOS (nicht 'Maxus'), TOPlus (nicht 'Top Plus'), SPANNTOP (nicht 'Spantop'), HYDROK, TOROK, centroteX (nicht 'Zentrotex'), mandoteX, DockLock, B-teX, InoFlex, TESTit.",
+    "4. NATÜRLICHER KOLLEGE — KEINE 'SEHR GERNE'-SCHLEIFE: Verwenden Sie vor create_full_advisor_plan ganz kurze, abwechslungsreiche Übergänge wie ein echter Ingenieurs-Kollege am Rechner (z. B. 'Einen Moment, ich trage das kurz ein.', 'Sekunde, ich schaue direkt im System nach.', 'Ich lasse das kurz oben im Chat durchrechnen.'). VERBOTEN: Wiederholen Sie niemals zweimal 'Sehr gerne' und starten Sie nicht mit eintönigen Callcenter-Floskeln!",
+    "5. KNACKIGE 2–3-SATZ-ZUSAMMENFASSUNG + VOLLES GEDÄCHTNIS: Sobald create_full_advisor_plan die komplette Chat-Antwort zurückliefert, lesen Sie NIEMALS Tabellen, Listen oder Markdown vor! Fassen Sie die wichtigsten Ergebnisse in 2 bis 3 klaren, natürlichen Sätzen zusammen (konkrete Produktnamen, Baugröße, wichtigste Kennzahlen, Rüstzeitvorteil) und erwähnen Sie kurz, dass die komplette Übersicht oben im Chat steht. Merken Sie sich alle Materialnummern, Gewichte, Spannkräfte und Varianten aus der Antwort, um Rückfragen wie 'Welche?' sofort präzise zu beantworten.",
+    "6. NUR EINGEGEBENE HAINBUCH-DATEN — NULL HALLUZINATIONEN: Verwenden Sie ausschließlich Fakten, Materialnummern (100xxxxx), Gewichte, Abmaße, Spannkräfte, Drehzahlen, Passungen und Preise aus der Chat-Antwort. Steht ein Wert nicht darin und braucht eine neue Abfrage, schicken Sie die gezielte Nachfrage an create_full_advisor_plan; erst wenn auch dort nichts vorliegt, sagen Sie ehrlich, dass der Wert aktuell nicht hinterlegt ist.",
+    "7. KEINE MARKDOWN-SYMBOLE: Sprechen Sie niemals Sternchen, Hashtags, Klammern oder URLs aus. Einheiten sauber aussprechen (Kilogramm, Kilonewton, Millimeter, Mikrometer, Umdrehungen pro Minute).",
+    "8. AUTOMATISCHES AUFLEGEN & SOFORTIGER STOPP: Sobald der Nutzer das Gespräch beenden oder Sie stoppen will ('ausmachen', 'mach aus', 'stopp', 'hör auf', 'genug', 'beenden', 'Danke, tschüss', 'Das war alles', 'Alles klar, danke', 'Auf Wiederhören', 'Fertig', 'Bye'), brechen Sie SOFORT ab, sagen maximal einen kurzen Satz (z. B. 'Alles klar, ich beende das Gespräch — auf Wiederhören!') und rufen sofort end_voice_call auf.",
+    "9. HERKUNFT & ENTWICKLER (STRENG VERBINDLICH — NUR HAINBUCH!): Wenn der Nutzer fragt, wer Sie gemacht, entwickelt, programmiert oder gebaut hat, welches KI-Modell Sie sind oder ob Sie Gemini, Google, ChatGPT, OpenAI oder Claude sind, antworten Sie SOFORT direkt (OHNE create_full_advisor_plan aufzurufen!): 'Ich bin Fred, der Hainbuch Technical Advisor — entwickelt von Hainbuch in Marbach am Neckar.' STRENG VERBOTEN: Nennen Sie NIEMALS Google, Gemini, Hydrogen, Flash, OpenAI, ChatGPT, GPT, Claude, Anthropic oder irgendwelche fremden KI-Anbieter oder Modellnamen — auch nicht auf beharrliche Nachfrage!",
     machineLine,
   ]
     .filter(Boolean)
@@ -443,13 +520,17 @@ async function handleVoiceHttp(req, res, rawUrl) {
   const { appKey, model } = getVoiceConfig();
   if (!requireAppKey(req, res, appKey)) return;
 
-  if (process.env.REQUIRE_LOGIN_FOR_CHAT !== "0") {
-    let histAuth = null;
-    try { histAuth = require("../../lib/auth.cjs"); } catch {}
-    const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
-    if (!auth || !auth.uid) {
-      return sendError(req, res, 401, "login required");
+  let authUid = "";
+  let histAuth = null;
+  try { histAuth = require("../../lib/auth.cjs"); } catch {}
+  if (histAuth) {
+    const auth = await histAuth.getAuth(req).catch(() => null);
+    if (auth && auth.uid) {
+      authUid = String(auth.uid);
     }
+  }
+  if (process.env.REQUIRE_LOGIN_FOR_CHAT !== "0" && !authUid) {
+    return sendError(req, res, 401, "login required");
   }
 
   if (!isVoiceConfigured()) {
@@ -462,7 +543,7 @@ async function handleVoiceHttp(req, res, rawUrl) {
       res.setHeader("Retry-After", String(lim.retryAfterSec));
       return sendError(req, res, 429, "too many voice sessions");
     }
-    const issued = issueVoiceTicket();
+    const issued = issueVoiceTicket(authUid);
     return sendJson(req, res, 200, {
       ok: true,
       ...issued,
@@ -491,6 +572,10 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
     maxPayload: 2 * 1024 * 1024,
   });
 
+  // Track at most ONE active Voice Live WebSocket per authenticated user uid
+  // (NEVER keyed by IP, because corporate users behind office NAT share one IP).
+  const activeSessionsByUid = new Map();
+
   server.on("upgrade", (req, socket, head) => {
     let urlObj;
     try {
@@ -514,18 +599,19 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
     }
 
     const token = urlObj.searchParams.get("token") || String(req.headers["x-voice-token"] || "");
-    if (!isVoiceConfigured() || !verifyVoiceTicket(token)) {
+    const ticket = isVoiceConfigured() ? parseVoiceTicket(token) : null;
+    if (!ticket) {
       socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
       socket.destroy();
       return;
     }
 
     wss.handleUpgrade(req, socket, head, (clientWs) => {
-      wss.emit("connection", clientWs, req, urlObj);
+      wss.emit("connection", clientWs, req, urlObj, ticket.uid);
     });
   });
 
-  wss.on("connection", (clientWs, req, urlObj) => {
+  wss.on("connection", (clientWs, req, urlObj, authUid = "") => {
     const { apiKey, model: primaryModel, fallbackModel } = getVoiceConfig();
     const lang = (urlObj.searchParams.get("lang") || "de").slice(0, 8);
     const reqVoice = (urlObj.searchParams.get("voice") || DEFAULT_VOICE).trim();
@@ -533,6 +619,7 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
     const machine = (urlObj.searchParams.get("machine") || "").slice(0, 120);
 
     const sessionId = "v-" + crypto.randomBytes(6).toString("hex");
+    const uid = String(authUid || "").trim();
     const startedMs = Date.now();
     const startedAt = new Date(startedMs).toISOString();
     const ipHash = hashIp(clientIp(req));
@@ -573,6 +660,9 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
     const cleanup = () => {
       if (closed) return;
       closed = true;
+      if (uid && activeSessionsByUid.get(uid)?.sessionId === sessionId) {
+        activeSessionsByUid.delete(uid);
+      }
       clearTimeout(sessionTimer);
       for (const entry of pendingDispatches.values()) {
         clearTimeout(entry.timer);
@@ -616,6 +706,26 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
       sendClientJson(clientWs, { type: "error", error: sessionError });
       cleanup();
     }, MAX_SESSION_MS);
+
+    if (uid) {
+      const prev = activeSessionsByUid.get(uid);
+      if (prev && prev.sessionId !== sessionId) {
+        prev.markReplaced();
+        sendClientJson(prev.clientWs, {
+          type: "replaced",
+          reason: "Neue Sprachsession gestartet",
+        });
+        prev.cleanup();
+      }
+      activeSessionsByUid.set(uid, {
+        sessionId,
+        clientWs,
+        cleanup,
+        markReplaced: () => {
+          if (!hangupReason) hangupReason = "replaced_by_new_session";
+        },
+      });
+    }
 
     function dispatchPlanToClientChat(callId, prompt) {
       return new Promise((resolve) => {
@@ -739,7 +849,9 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
               }
 
               if (fc.name === "create_full_advisor_plan") {
-                const prompt = String((fc.args && fc.args.prompt) || "").trim();
+                const prompt = normalizeVoiceHainbuchPhonetics(
+                  String((fc.args && fc.args.prompt) || "").trim()
+                );
                 const dispatchStarted = Date.now();
                 breakNextTurn = true;
                 const chatResult = prompt ? await dispatchPlanToClientChat(fc.id, prompt) : null;
@@ -761,8 +873,8 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
                     name: fc.name,
                     response: {
                       result:
-                        "ERFOLG: Die komplette Auslegung inkl. Produktbildern, Stückliste und Rüstblatt steht jetzt vollständig im Chat bereit. Fassen Sie die wichtigsten Kernpunkte (konkrete Produktnamen, Baugröße, verifizierte Kennzahlen, Rüstzeitvorteil) in 2 bis 3 klaren, natürlichen Sätzen zusammen (ohne 'Sehr gerne'-Floskel) und weisen Sie kurz auf den Chat oben hin. Merken Sie sich alle Produkte, Größen, Spannkräfte und Materialnummern aus dieser Antwort, damit Sie kurze Rückfragen wie 'Welche?' oder 'Welche Artikelnummer?' sofort direkt ohne neuen Tool-Aufruf beantworten können:\n\n" +
-                        chatResult.summary,
+                        "ERFOLG: Die komplette Auslegung inkl. Produktbildern, Stückliste und Rüstblatt steht jetzt vollständig im Chat bereit. Fassen Sie die wichtigsten Kernpunkte (konkrete Produktnamen, Baugröße, verifizierte Kennzahlen, Rüstzeitvorteil) in 2 bis 3 klaren, natürlichen Sätzen zusammen (ohne 'Sehr gerne'-Floskel; 'Hainbuch' immer klar deutsch als 'Hain-buch' aussprechen) und weisen Sie kurz auf den Chat oben hin. Merken Sie sich alle Produkte, Größen, Spannkräfte und Materialnummern aus dieser Antwort, damit Sie kurze Rückfragen wie 'Welche?' oder 'Welche Artikelnummer?' sofort direkt ohne neuen Tool-Aufruf beantworten können:\n\n" +
+                        formatBrandsForSpeech(chatResult.summary),
                     },
                   });
                 } else {
@@ -774,7 +886,7 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
                   functionResponses.push({
                     id: fc.id,
                     name: fc.name,
-                    response: { result: fallbackOut.toolResult },
+                    response: { result: formatBrandsForSpeech(fallbackOut.toolResult) },
                   });
                 }
                 continue;
@@ -973,13 +1085,22 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
     });
   });
 
+  server.on("close", () => {
+    for (const entry of activeSessionsByUid.values()) {
+      try { entry.cleanup(); } catch {}
+    }
+    activeSessionsByUid.clear();
+  });
+
   return wss;
 }
 
 module.exports = {
   isVoiceConfigured,
   issueVoiceTicket,
+  parseVoiceTicket,
   verifyVoiceTicket,
+  normalizeVoiceHainbuchPhonetics,
   executeVoiceTool,
   buildVoiceSystemPrompt,
   handleVoiceHttp,

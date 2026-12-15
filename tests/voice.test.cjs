@@ -23,7 +23,9 @@ const voiceDb = require("../lib/db.cjs");
 const { createServer } = require("../server/app.cjs");
 const {
   issueVoiceTicket,
+  parseVoiceTicket,
   verifyVoiceTicket,
+  normalizeVoiceHainbuchPhonetics,
   executeVoiceTool,
   buildVoiceSystemPrompt,
   logVoiceSession,
@@ -293,6 +295,81 @@ describe("Gemini 3.8 Live Speech-to-Speech Voice Proxy & Grounded HAINBUCH Tools
       assert.ok(badIssues.some((x) => x.includes("Unterbrechungen")), "Should flag high barge-in count");
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("Voice phonetics normalize HAINBUCH brand names and BA spec tables answer 'Gewicht Mannok 65'", async () => {
+    const norm = normalizeVoiceHainbuchPhonetics(
+      "Was ist das Gewicht von Mannok 65 und Maxus 24 oder Top Plus 52 mit Zentrotex und Spantop?"
+    );
+    assert.ok(norm.includes("MANOK 65"), `Expected MANOK 65, got: ${norm}`);
+    assert.ok(norm.includes("MAXXOS 24"), `Expected MAXXOS 24, got: ${norm}`);
+    assert.ok(norm.includes("TOPlus 52"), `Expected TOPlus 52, got: ${norm}`);
+    assert.ok(norm.includes("centroteX"), `Expected centroteX, got: ${norm}`);
+    assert.ok(norm.includes("SPANNTOP"), `Expected SPANNTOP, got: ${norm}`);
+
+    const manokWeight = await executeVoiceTool("lookup_hainbuch_catalog", {
+      query: "Was ist das Gewicht von Mannok 65?",
+    });
+    assert.ok(!manokWeight.toolResult.includes("NOT_FOUND_IN_DATABASE"), "MANOK 65 weight must be found in BA spec tables");
+    assert.ok(manokWeight.toolResult.includes("MANOK"), "Result must reference MANOK");
+    assert.ok(
+      manokWeight.toolResult.includes("13,0") || manokWeight.toolResult.includes("22,0"),
+      `Expected verified BA weight (13,0 / 22,0 kg), got: ${manokWeight.toolResult.slice(0, 400)}`
+    );
+
+    const prompt = buildVoiceSystemPrompt({ lang: "de" });
+    assert.ok(prompt.includes("HAINBUCH-PHONETIK"), "Prompt must teach MANOK vs MANDO phonetics");
+    assert.ok(prompt.includes("ausmachen"), "Prompt must trigger immediate hangup on 'ausmachen'");
+  });
+
+  test("Server enforces max 1 active Voice WebSocket per authenticated uid without affecting other users on same IP", async () => {
+    const sylvia1 = issueVoiceTicket("u_sylvia");
+    const sylvia2 = issueVoiceTicket("u_sylvia");
+    const mario = issueVoiceTicket("u_mario");
+
+    assert.ok(sylvia1.voiceToken.startsWith("v1."));
+    assert.strictEqual(parseVoiceTicket(sylvia1.voiceToken)?.uid, "u_sylvia");
+    assert.strictEqual(parseVoiceTicket(mario.voiceToken)?.uid, "u_mario");
+
+    const openWs = (tok) =>
+      new Promise((resolve, reject) => {
+        const ws = new WebSocket(`${wsBaseUrl}/api/voice/live?token=${encodeURIComponent(tok)}`);
+        ws.once("open", () => resolve(ws));
+        ws.once("error", reject);
+      });
+
+    let wsSylvia1 = null;
+    let wsSylvia2 = null;
+    let wsMario = null;
+    try {
+      [wsSylvia1, wsMario] = await Promise.all([openWs(sylvia1.voiceToken), openWs(mario.voiceToken)]);
+
+      const sylvia1Msgs = [];
+      const marioMsgs = [];
+      const sylvia1Closed = new Promise((resolve) => wsSylvia1.once("close", resolve));
+      wsSylvia1.on("message", (d) => {
+        try { sylvia1Msgs.push(JSON.parse(d.toString("utf8"))); } catch {}
+      });
+      wsMario.on("message", (d) => {
+        try { marioMsgs.push(JSON.parse(d.toString("utf8"))); } catch {}
+      });
+
+      wsSylvia2 = await openWs(sylvia2.voiceToken);
+      await sylvia1Closed;
+
+      assert.ok(
+        sylvia1Msgs.some((m) => m.type === "replaced"),
+        `Expected first session for same uid to receive 'replaced', got: ${JSON.stringify(sylvia1Msgs)}`
+      );
+      assert.ok(
+        marioMsgs.every((m) => m.type !== "replaced"),
+        "Different user on same IP must NOT be replaced"
+      );
+    } finally {
+      for (const ws of [wsSylvia1, wsSylvia2, wsMario]) {
+        try { if (ws && ws.readyState <= 1) ws.close(); } catch {}
+      }
     }
   });
 });

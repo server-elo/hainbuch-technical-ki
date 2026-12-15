@@ -5,6 +5,7 @@ const path = require("path");
 const { ROOT_DIR } = require("../config.cjs");
 const {
   CATALOG,
+  normalizeHainbuchProductTypos,
   buildBm25Index,
   scoreBm25,
   expandQueryTerms,
@@ -108,16 +109,38 @@ function extractRawQueryTokens(query) {
 const MEASURING_QUERY_RE = /\b(?:testit|test[\s-]*modul\w*|spannkraftmess\w*|messgerät\w*|messsystem\w*|prüf\w*|pruef\w*|uvv|dguv|messung|messen|kraftmess\w*)\b/i;
 const MEASURING_ITEM_RE = /\b(?:TESTit|TEST[\s-]*Modul\w*|Spannkraftmessgerät)\b/i;
 
+const MACHINE_BRAND_ITEM_RULES = [
+  { itemRe: /\bTRAUB\b/i, queryRe: /\btraub\b/i },
+  { itemRe: /\bEMAG\b/i, queryRe: /\bemag\b/i },
+  { itemRe: /\bfür\s+INDEX\b/i, queryRe: /\bindex\b/i },
+  { itemRe: /\b(?:pL\s+Lehmann|Lehmann)\b/i, queryRe: /\blehmann\b/i },
+  { itemRe: /\bfür\s+(?:Gildemeister|Schütte|Tornos)\b/i, queryRe: /\b(?:gildemeister|schütte|schuette|tornos|mehrspindler)\b/i },
+];
+
 function isMeasuringLeak(query, item) {
   if (!item || !item.name) return false;
   return MEASURING_ITEM_RE.test(item.name) && !MEASURING_QUERY_RE.test(String(query || ""));
 }
 
+function isMachineSpecificLeak(query, item) {
+  if (!item || !item.name) return false;
+  const q = String(query || "");
+  for (const r of MACHINE_BRAND_ITEM_RULES) {
+    if (r.itemRe.test(item.name) && !r.queryRe.test(q)) return true;
+  }
+  return false;
+}
+
+function isCatalogLeak(query, item) {
+  return isMeasuringLeak(query, item) || isMachineSpecificLeak(query, item);
+}
+
 function rankCatalogBm25(query) {
-  const rawTerms = [...new Set(extractRawQueryTokens(query))];
-  const expanded = expandQueryTerms(query).filter((t) => t.length > 2 || SHORT_TECH_TOKENS.has(t));
+  const cleanQuery = normalizeHainbuchProductTypos(query);
+  const rawTerms = [...new Set(extractRawQueryTokens(cleanQuery))];
+  const expanded = expandQueryTerms(cleanQuery).filter((t) => t.length > 2 || SHORT_TECH_TOKENS.has(t));
   const terms = [...new Set([...rawTerms, ...expanded])];
-  const geom = extractGeometry(query);
+  const geom = extractGeometry(cleanQuery);
   const dias = geom.all;
   const rects = geom.rects;
   if (!terms.length && !dias.length && !rects.length) return [];
@@ -127,10 +150,10 @@ function rankCatalogBm25(query) {
     bm25Map.set(h.idx, h.score);
   }
 
-  const qNorm = String(query || "").toLowerCase().replace(/\s+/g, " ").trim();
+  const qNorm = String(cleanQuery || "").toLowerCase().replace(/\s+/g, " ").trim();
 
   const scored = CATALOG.map((p, idx) => {
-    if (isMeasuringLeak(query, p)) return { idx, p, score: 0 };
+    if (isCatalogLeak(cleanQuery, p)) return { idx, p, score: 0 };
     let score = bm25Map.get(idx) || 0;
     const nameLow = String(p.name || "").toLowerCase();
     const hay = `${nameLow} ${catalogText(p)}`.toLowerCase();
@@ -184,7 +207,7 @@ function retrieveCatalogHybrid(query, queryVec, top = 6) {
   const bm25List = rankCatalogBm25(query).slice(0, 18).map((s) => s.idx);
   const vecList = queryVec
     ? searchSemantic("catalog", queryVec, 15, 0.24)
-        .filter((h) => !isMeasuringLeak(query, CATALOG[h.idx]))
+        .filter((h) => !isCatalogLeak(query, CATALOG[h.idx]))
         .map((h) => h.idx)
     : [];
   if (!bm25List.length && !vecList.length) return [];
@@ -192,7 +215,7 @@ function retrieveCatalogHybrid(query, queryVec, top = 6) {
   const fused = reciprocalRankFusion(bm25List, vecList, { bm25Weight: 1.15, vecWeight: 0.8 });
   return fused
     .map((f) => CATALOG[f.idx])
-    .filter((p) => p && !isMeasuringLeak(query, p))
+    .filter((p) => p && !isCatalogLeak(query, p))
     .slice(0, top);
 }
 

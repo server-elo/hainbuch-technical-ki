@@ -1,0 +1,103 @@
+{
+  "name": "hainbuch-technical-advisor-desktop",
+  "desktopName": "hainbuch-technical-advisor.desktop",
+  "version": "1.0.0",
+  "description": "HAINBUCH Technical Advisor (Frag den Fred) — Desktop App",
+  "main": "main.cjs",
+  "homepage": "https://hainbuchki.web.app",
+  "author": "HAINBUCH GmbH Spannende Technik",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis portable --x64",
+    "build:linux": "electron-builder --linux AppImage deb --x64",
+    "build:mac": "electron-builder --mac dmg --universal"
+  },
+  "build": {
+    "appId": "de.hainbuch.technicaladvisor",
+    "productName": "HAINBUCH Technical Advisor",
+    "asar": false,
+    "copyright": "Copyright © 2026 HAINBUCH GmbH Spannende Technik",
+    "directories": {
+      "output": "../release/desktop",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "offline.html",
+      "assets/**/*"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "artifactName": "HAINBUCH-Technical-Advisor-Setup.exe",
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "HAINBUCH Technical Advisor",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico"
+    },
+    "portable": {
+      "artifactName": "HAINBUCH-Technical-Advisor-Portable.exe"
+    },
+    "linux": {
+      "target": [
+        { "target": "AppImage", "arch": ["x64"] },
+        { "target": "deb", "arch": ["x64"] }
+      ],
+      "icon": "assets/icon.png",
+      "category": "Utility",
+      "executableName": "hainbuch-technical-advisor",
+      "syncDesktopName": true,
+      "maintainer": "HAINBUCH GmbH <info@hainbuch.de>",
+      "synopsis": "HAINBUCH Technical Advisor (Frag den Fred)",
+      "desktop": {
+        "entry": {
+          "Name": "HAINBUCH Technical Advisor",
+          "Comment": "KI-Experte für Spanntechnik & Zerspanung (Frag den Fred)",
+          "Categories": "Utility;Engineering;"
+        }
+      }
+    },
+    "appImage": {
+      "artifactName": "HAINBUCH-Technical-Advisor.AppImage"
+    },
+    "deb": {
+      "artifactName": "HAINBUCH-Technical-Advisor.deb"
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["universal"] }
+      ],
+      "icon": "assets/icon.icns",
+      "category": "public.app-category.utilities",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "HAINBUCH Technical Advisor benötigt Mikrofonzugriff für Voice Live (Sprachberatung mit Fred)."
+      }
+    },
+    "dmg": {
+      "artifactName": "HAINBUCH-Technical-Advisor.dmg",
+      "title": "HAINBUCH Technical Advisor",
+      "sign": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  }
+}

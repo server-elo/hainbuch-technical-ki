@@ -1,7 +1,7 @@
 // Stage-1 Structured Vision JSON OCR for technical drawings & PDFs.
-// Uses fast Flash model at temperature 0.0 to extract exact OD/ID, rectangular LxWxH,
+// Uses MODEL_ID (hydrogen) at temperature 0.0 to extract exact OD/ID, rectangular LxWxH,
 // wall thickness, ISO fits, threads, GD&T with datums, roughness, material, and drawing errors.
-const { MODEL_FALLBACK, MODEL_ID } = require("../config.cjs");
+const { MODEL_ID } = require("../config.cjs");
 const { llmFetch } = require("./llmService.cjs");
 
 const STRUCTURED_OCR_PROMPT = `Du bist ein präziser Zeichnungs-Transkribierer (ISO 128 / ISO 1101 / ISO 286).
@@ -147,7 +147,7 @@ function structuredOcrToDimensions(ocr) {
 async function transcribeDrawingStructured(messages, signal) {
   try {
     const tr = await llmFetch({
-      model: MODEL_FALLBACK || MODEL_ID,
+      model: MODEL_ID,
       temperature: 0,
       messages: [
         { role: "system", content: STRUCTURED_OCR_PROMPT },

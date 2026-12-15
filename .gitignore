@@ -15,12 +15,28 @@ feedback.jsonl
 logs/
 !logs/.gitkeep
 *-report.md
-# SQLite runtime state — never commit the live DB (backup via script instead)
+# SQLite & Push runtime state — never commit live DB or private keys
 data/app.db
 data/app.db-shm
 data/app.db-wal
 data/training/
 data/backups/
+data/vapid.json
+data/push_subscriptions.json
+*.jks
+*.keystore
+*.pass
 # local tunnel / deploy artifacts
 .firebase/
 .cache/
+# native app build artifacts
+release/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+ios/DerivedData/
+ios/App/Pods/
+ios/App/App/public/
+desktop/node_modules/

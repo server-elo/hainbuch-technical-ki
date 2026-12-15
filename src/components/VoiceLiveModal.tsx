@@ -110,7 +110,7 @@ export default function VoiceLiveModal({
 }: Props) {
   const isDe = uiLang === 'de';
   const [status, setStatus] = useState<CallStatus>('connecting');
-  const [voice, setVoice] = useState<VoiceName>('Kore');
+  const [voice, setVoice] = useState<VoiceName>('Charon');
   const [muted, setMuted] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [ripplePulse, setRipplePulse] = useState(true);
@@ -127,6 +127,8 @@ export default function VoiceLiveModal({
   const playCtxRef = useRef<AudioContext | null>(null);
   const nextPlayTimeRef = useRef<number>(0);
   const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
+  const sessionGenRef = useRef<number>(0);
+  const mountedRef = useRef<boolean>(true);
   const mutedRef = useRef(false);
   const pendingHangupRef = useRef(false);
   const hangupAudioStartedRef = useRef(false);
@@ -136,8 +138,12 @@ export default function VoiceLiveModal({
   const recentCtxRef = useRef(recentChatContext || '');
 
   useEffect(() => {
+    mountedRef.current = true;
     const t = window.setTimeout(() => setRipplePulse(false), 650);
-    return () => window.clearTimeout(t);
+    return () => {
+      mountedRef.current = false;
+      window.clearTimeout(t);
+    };
   }, []);
 
   useEffect(() => {
@@ -166,6 +172,8 @@ export default function VoiceLiveModal({
   }, []);
 
   const teardownSession = useCallback(() => {
+    // Bump generation so any in-flight async startSession() aborts cleanly on resume
+    sessionGenRef.current += 1;
     if (hangupTimerRef.current) {
       window.clearTimeout(hangupTimerRef.current);
       hangupTimerRef.current = null;
@@ -178,7 +186,7 @@ export default function VoiceLiveModal({
         wsRef.current.onclose = null;
         wsRef.current.onerror = null;
         wsRef.current.onmessage = null;
-        wsRef.current.close();
+        wsRef.current.close(1000, 'client_teardown');
       } catch {
         /* ignore */
       }
@@ -186,6 +194,7 @@ export default function VoiceLiveModal({
     }
     if (processorRef.current) {
       try {
+        processorRef.current.onaudioprocess = null;
         processorRef.current.disconnect();
       } catch {
         /* ignore */
@@ -284,6 +293,9 @@ export default function VoiceLiveModal({
 
   const startSession = useCallback(async (selectedVoice: VoiceName) => {
     teardownSession();
+    const gen = ++sessionGenRef.current;
+    const isStale = () => !mountedRef.current || sessionGenRef.current !== gen;
+
     setStatus('connecting');
     setErrorMsg(null);
     setLiveCaption('');
@@ -305,6 +317,16 @@ export default function VoiceLiveModal({
         }),
         requestVoiceSession(),
       ]);
+
+      // Critical guard: if teardown/remount/voice-switch happened while awaiting mic/ticket,
+      // stop the newly acquired stream immediately and NEVER open an orphaned WebSocket!
+      if (isStale()) {
+        for (const track of stream.getTracks()) {
+          try { track.stop(); } catch { /* ignore */ }
+        }
+        return;
+      }
+
       micStreamRef.current = stream;
 
       if (!session?.ok || !session.voiceToken) {
@@ -314,26 +336,56 @@ export default function VoiceLiveModal({
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       const playCtx = new AudioCtx({ sampleRate: 24000 });
       if (playCtx.state === 'suspended') await playCtx.resume();
+      if (isStale()) {
+        try { void playCtx.close(); } catch { /* ignore */ }
+        for (const track of stream.getTracks()) {
+          try { track.stop(); } catch { /* ignore */ }
+        }
+        return;
+      }
       playCtxRef.current = playCtx;
       nextPlayTimeRef.current = playCtx.currentTime;
+
+      const isGenericUniversal =
+        !selectedMachine ||
+        selectedMachine.id === 'univ-all' ||
+        selectedMachine.category === 'universal' ||
+        /^universal\b/i.test(selectedMachine.name || '');
 
       const wsUrl = await buildVoiceWsUrl({
         token: session.voiceToken,
         lang: uiLang,
         voice: selectedVoice,
-        machine: selectedMachine?.name !== 'Universal'
+        machine: !isGenericUniversal
           ? `${selectedMachine.name} (${selectedMachine.spindle})`
           : '',
       });
+
+      if (isStale()) {
+        try { void playCtx.close(); } catch { /* ignore */ }
+        for (const track of stream.getTracks()) {
+          try { track.stop(); } catch { /* ignore */ }
+        }
+        return;
+      }
 
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
       ws.onmessage = (ev) => {
+        if (isStale() || wsRef.current !== ws) {
+          try { ws.close(1000, 'stale_socket'); } catch { /* ignore */ }
+          return;
+        }
         let msg: any;
         try {
           msg = JSON.parse(String(ev.data || ''));
         } catch {
+          return;
+        }
+        if (msg.type === 'replaced') {
+          teardownSession();
+          setStatus('closed');
           return;
         }
         if (msg.type === 'ready') {
@@ -354,7 +406,7 @@ export default function VoiceLiveModal({
           silentGain.gain.value = 0;
 
           processor.onaudioprocess = (audioEv) => {
-            if (mutedRef.current || pendingHangupRef.current || ws.readyState !== WebSocket.OPEN) return;
+            if (isStale() || wsRef.current !== ws || mutedRef.current || pendingHangupRef.current || ws.readyState !== WebSocket.OPEN) return;
             const input = audioEv.inputBuffer.getChannelData(0);
             if (activeSourcesRef.current.size === 0) {
               let sum = 0;
@@ -377,6 +429,7 @@ export default function VoiceLiveModal({
           void (async () => {
             try {
               const reply = await onDispatchRef.current(String(msg.prompt));
+              if (isStale() || wsRef.current !== ws) return;
               if (reply) {
                 setVerifiedBadge(isDe ? 'Antwort im Chat bereit' : 'Answer live in chat');
               }
@@ -391,7 +444,7 @@ export default function VoiceLiveModal({
                 );
               }
             } catch {
-              if (ws.readyState === WebSocket.OPEN) {
+              if (!isStale() && wsRef.current === ws && ws.readyState === WebSocket.OPEN) {
                 ws.send(
                   JSON.stringify({
                     type: 'chat_dispatch_result',
@@ -452,16 +505,19 @@ export default function VoiceLiveModal({
       };
 
       ws.onerror = () => {
+        if (isStale() || wsRef.current !== ws) return;
         setErrorMsg(isDe ? 'Live-Sprachverbindung fehlgeschlagen.' : 'Live voice connection failed.');
         setStatus('error');
       };
 
       ws.onclose = (ev) => {
+        if (isStale() || wsRef.current !== ws) return;
         if (ev.code !== 1000) {
           setStatus((cur) => (cur === 'error' ? cur : 'closed'));
         }
       };
     } catch (err: any) {
+      if (isStale()) return;
       const msg = err?.name === 'NotAllowedError'
         ? (isDe ? 'Mikrofonzugriff verweigert — bitte im Browser erlauben.' : 'Microphone permission denied.')
         : (err?.message || (isDe ? 'Sprachmodus konnte nicht gestartet werden.' : 'Could not start voice mode.'));
@@ -484,8 +540,15 @@ export default function VoiceLiveModal({
         onClose();
       }
     };
+    const onUnload = () => teardownSession();
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('beforeunload', onUnload);
+    window.addEventListener('pagehide', onUnload);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('beforeunload', onUnload);
+      window.removeEventListener('pagehide', onUnload);
+    };
   }, [onClose, teardownSession]);
 
   const toggleMute = () => {
@@ -522,22 +585,22 @@ export default function VoiceLiveModal({
 
   const statusLabel =
     status === 'connecting'
-      ? (isDe ? 'Verbinde…' : 'Connecting…')
+      ? (isDe ? 'Verbinde mit Fred…' : 'Connecting to Fred…')
       : status === 'dispatching'
-        ? (isDe ? 'Gebe Frage in Ihren Chat ein…' : 'Entering into your chat…')
+        ? (isDe ? 'Fred trägt Frage in den Chat ein…' : 'Fred is posting to your chat…')
         : status === 'checking'
-          ? (isDe ? 'Prüfe HAINBUCH-Datenbank…' : 'Checking HAINBUCH data…')
+          ? (isDe ? 'Fred prüft HAINBUCH-Daten…' : 'Fred is checking HAINBUCH data…')
           : status === 'ending'
             ? (isDe ? 'Gespräch wird beendet…' : 'Ending call…')
             : status === 'speaking'
-              ? (isDe ? 'HAINBUCH Advisor spricht…' : 'HAINBUCH Advisor speaking…')
+              ? (isDe ? 'Fred spricht…' : 'Fred is speaking…')
               : status === 'muted'
                 ? (isDe ? 'Mikrofon stumm' : 'Mic muted')
                 : status === 'error'
                   ? (isDe ? 'Verbindung unterbrochen' : 'Disconnected')
                   : status === 'closed'
                     ? (isDe ? 'Beendet' : 'Ended')
-                    : (isDe ? 'Hört zu — einfach sprechen' : 'Listening — speak naturally');
+                    : (isDe ? 'Fred hört zu — einfach sprechen' : 'Fred is listening — speak naturally');
 
   const isBusy = status === 'connecting' || status === 'checking' || status === 'dispatching';
   const coreScale = pressed ? 0.9 : 1 + level * 0.14;
@@ -548,7 +611,7 @@ export default function VoiceLiveModal({
     <div
       className="no-print shrink-0 bg-white border-t-2 border-t-red-600 shadow-[0_-8px_28px_-10px_rgba(0,0,0,0.12)] px-3 sm:px-6 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:py-3 animate-fade-in"
       role="region"
-      aria-label="HAINBUCH Live Voice Bar"
+      aria-label="Fred · HAINBUCH Live Voice Bar"
     >
       <div className="measure flex items-center gap-3 sm:gap-4">
         {/* Animated HAINBUCH ColletMark Interactive Core (counter-rotating precision rings + press ripple) */}

@@ -19,3 +19,6 @@ export {
   type StatusPayload,
   type NdjsonEvent,
 } from './lib/apiClient';
+
+/** Global toggle controlling image, PDF, and DXF uploads in the frontend UI. */
+export const FILE_UPLOADS_ENABLED = false;

@@ -11,7 +11,12 @@ import {
   Clock,
   Trash2,
   KeyRound,
+  Download,
+  Bell,
+  BellRing,
+  ShieldCheck,
 } from 'lucide-react';
+import { enableNotifications, getNotificationPermission, getNotificationPermissionAsync, type NotifState } from '../../lib/notifications';
 import { T, type UiLang } from '../../i18n';
 import type { Profile } from '../../lib/profile';
 import MachineSelector, { MachineProfile } from '../MachineSelector';
@@ -59,6 +64,8 @@ export interface ChatHeaderProps {
   onDeleteAccount: () => Promise<boolean>;
   onResetChat: () => void;
   onOpenRoiModal: () => void;
+  isAdmin?: boolean;
+  onOpenAdmin?: () => void;
 }
 
 const GHOST_BTN =
@@ -85,13 +92,63 @@ export function ChatHeader({
   onDeleteAccount,
   onResetChat,
   onOpenRoiModal,
+  isAdmin,
+  onOpenAdmin,
 }: ChatHeaderProps) {
   const [showAccount, setShowAccount] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+  const [isInstalled, setIsInstalled] = useState(false);
+  const [showIosInstallTip, setShowIosInstallTip] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
   const isDe = uiLang === 'de';
+  const isIosSafari =
+    typeof navigator !== 'undefined' &&
+    /iPad|iPhone|iPod/i.test(navigator.userAgent) &&
+    !/CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const standalone =
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      (window.navigator as any)?.standalone === true;
+    if (standalone) {
+      setIsInstalled(true);
+      return;
+    }
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const onInstalled = () => {
+      setIsInstalled(true);
+      setInstallPrompt(null);
+      setShowIosInstallTip(false);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (installPrompt) {
+      try {
+        installPrompt.prompt();
+        const choice = await installPrompt.userChoice;
+        if (choice?.outcome === 'accepted') {
+          setIsInstalled(true);
+          setInstallPrompt(null);
+        }
+      } catch {}
+    } else if (isIosSafari) {
+      setShowIosInstallTip((v) => !v);
+    }
+  };
 
   useEffect(() => {
     if (!showAccount) return;
@@ -117,13 +174,31 @@ export function ChatHeader({
     };
   }, [showAccount]);
 
+  const [notifState, setNotifState] = useState<NotifState>(() => getNotificationPermission());
+  const isNativeWrapper =
+    typeof window !== 'undefined' &&
+    (Boolean((window as any).hainbuchDesktop?.isDesktop) || Boolean((window as any).Capacitor?.isNativePlatform?.()));
+
+  useEffect(() => {
+    let alive = true;
+    void getNotificationPermissionAsync().then((st) => {
+      if (alive) setNotifState(st);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  const handleToggleNotif = async () => {
+    const next = await enableNotifications(Boolean(profile.token), { sendTest: true, lang: uiLang });
+    setNotifState(next);
+  };
+
   return (
     <>
       <header className="app-header header-compact border-t-2 border-t-red-600 px-2.5 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between z-40 shrink-0 sticky top-0">
         <button
           type="button"
           onClick={() => { if (!isEmpty && !isLoading) onResetChat(); }}
-          title={isEmpty ? 'HAINBUCH Technical Advisor' : t.newChat}
+          title={isEmpty ? 'Fred · HAINBUCH Technical Advisor' : t.newChat}
           className={`flex items-center gap-2 sm:gap-2.5 min-w-0 text-left ${!isEmpty && !isLoading ? 'cursor-pointer hover:opacity-85 transition-opacity' : 'cursor-default'}`}
         >
           <ColletMark size={22} className="text-red-600 shrink-0" />
@@ -136,6 +211,55 @@ export function ChatHeader({
 
         <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
           <StatusDot online={llmOnline} onlineLabel={t.online} limitedLabel={t.limited} />
+          {isAdmin && onOpenAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              title="Admin Live-Monitor & Tagesberichte"
+              aria-label="Admin Live-Monitor"
+              className={`${GHOST_BTN} text-neutral-900 bg-neutral-100 hover:bg-neutral-200/90 font-semibold`}
+            >
+              <ShieldCheck size={15} className="text-red-600 shrink-0" />
+              <span className="hidden sm:inline">Admin</span>
+            </button>
+          )}
+          {!isNativeWrapper && (
+            <div className="relative">
+              <a
+                href="/downloads/"
+                title={isDe ? 'App herunterladen (Windows .exe & Android .apk)' : 'Download App (Windows .exe & Android .apk)'}
+                aria-label={isDe ? 'App Downloads' : 'App Downloads'}
+                className={`${GHOST_BTN} text-red-600 hover:text-red-700 hover:bg-red-50/90 no-underline`}
+              >
+                <Download size={15} className="shrink-0" />
+                <span className="hidden sm:inline font-semibold">App</span>
+              </a>
+            </div>
+          )}
+          {notifState !== 'unsupported' && (
+            <button
+              type="button"
+              onClick={handleToggleNotif}
+              title={
+                notifState === 'granted'
+                  ? (isDe ? 'Benachrichtigungen aktiv (auch im Hintergrund)' : 'Notifications active (including background)')
+                  : notifState === 'denied'
+                    ? (isDe ? 'Benachrichtigungen im Browser blockiert' : 'Notifications blocked in browser settings')
+                    : (isDe ? 'Benachrichtigung aktivieren, wenn Fred fertig ist' : 'Notify me when Fred finishes')
+              }
+              aria-label={isDe ? 'Benachrichtigungen' : 'Notifications'}
+              className={`${GHOST_BTN} relative ${notifState === 'granted' ? 'text-emerald-700 hover:text-emerald-800' : ''}`}
+            >
+              {notifState === 'granted' ? (
+                <BellRing size={15} className="shrink-0" />
+              ) : (
+                <Bell size={15} className="shrink-0" />
+              )}
+              {notifState === 'granted' && (
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 absolute top-1.5 right-1.5" />
+              )}
+            </button>
+          )}
           <button
             onClick={onOpenHistory}
             title={t.history}

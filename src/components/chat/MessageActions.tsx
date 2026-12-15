@@ -48,7 +48,7 @@ export function buildPrintHtml(msg: ChatMessage, t: (typeof T)[keyof typeof T]):
     );
   }
 
-  return `<!doctype html><html><head><meta charset="utf-8"><title>HAINBUCH Technical Advisor</title><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Fred · HAINBUCH Technical Advisor</title><style>
     body{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif;color:#262626;font-size:11px;line-height:1.5;margin:24px}
     .head{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #d40511;padding-bottom:8px;margin-bottom:14px}
     .brand{color:#d40511;font-weight:900;font-size:20px;letter-spacing:-0.5px}
@@ -61,7 +61,7 @@ export function buildPrintHtml(msg: ChatMessage, t: (typeof T)[keyof typeof T]):
     .foot{margin-top:16px;color:#999;font-size:9px;border-top:1px solid #eee;padding-top:6px}
     @page{margin:14mm}
   </style></head><body>
-    <div class="head"><span class="brand">HAINBUCH</span><span>Technical Advisor · ${new Date().toLocaleDateString('de-DE')}</span></div>
+    <div class="head"><span class="brand">HAINBUCH</span><span>Fred · Technical Advisor · ${new Date().toLocaleDateString('de-DE')}</span></div>
     ${body}
     <div class="foot">Automatisch erstellte Auslegung — Richtwerte ohne Gewähr. Verbindliche Angaben nur über das offizielle HAINBUCH-Angebot.</div>
   </body></html>`;

@@ -148,7 +148,7 @@ export const HAINBUCH_PRODUCTS: HainbuchProduct[] = [
     name: '3-Backenfutter B-teX',
     tagline: 'Kurzes 3-Backenfutter direkt für centroteX Schnellwechsel',
     category: 'chucks',
-    image: '/hero-img/prod_btex.png',
+    image: '/hero-img/prod_btex_chuck.jpg',
     isNew: true,
     featured: true,
     specs: { range: 'bis Ø 320 mm', accuracy: '≤ 3 µm Wechsel', actuation: 'Kraftbetätigt' },
@@ -353,7 +353,7 @@ export const HAINBUCH_PRODUCTS: HainbuchProduct[] = [
     name: 'Dorn-Betätigungseinheiten ms dock / hs dock',
     tagline: 'Stationäre Antriebseinheiten für MANDO & MAXXOS Spanndorne',
     category: 'stationary',
-    image: '/hero-img/prod_ms_hs_dock.jpg',
+    image: '/hero-img/hero_228.jpg',
     specs: { range: 'MANDO & MAXXOS', accuracy: 'Hochsteif', actuation: 'Manuell (ms) / Hydraulisch (hs)' },
     highlights: [
       'Bringt rotierende Innenspanndorne direkt auf Frästisch oder Rundtisch',
@@ -423,7 +423,7 @@ export const HAINBUCH_PRODUCTS: HainbuchProduct[] = [
     name: 'Vischer & Bolli Automation',
     tagline: 'Schlüsselfertige Roboterzellen & automatisierte Spanntechnik',
     category: 'automation',
-    image: '/hero-img/prod_ac_line.png',
+    image: '/hero-img/prod_vischer_bolli.jpg',
     specs: { range: 'Aufstellfläche 1200×800 mm', accuracy: 'Turnkey 24/7', actuation: 'Roboterzelle + HMI' },
     highlights: [
       'Alles aus einer Hand: Spannmittel, Roboterzelle, Greifer & intuitive HMI',
@@ -508,7 +508,7 @@ export const HAINBUCH_PRODUCTS: HainbuchProduct[] = [
     name: 'DockLock / centroteX / mandoteX Zubehör',
     tagline: 'Einzugsbolzen, Maschinenadapter, Grundplatten & Schutzkappen',
     category: 'quickchange',
-    image: '/hero-img/prod_mandotex.png',
+    image: '/hero-img/prod_docklock_zubehoer.jpg',
     specs: { range: 'Nullpunkt & Spindel', accuracy: '≤ 3–5 µm', actuation: 'Original-Systemzubehör' },
     highlights: [
       'DockLock Einzugsbolzen ohne Kugel-Abdrücke durch flächige Umschließung',
@@ -563,7 +563,7 @@ export const HAINBUCH_PRODUCTS: HainbuchProduct[] = [
     name: '2- & 3-Backenmodule',
     tagline: 'Macht aus dem Spannkopffutter im Handumdrehen ein Backenfutter',
     category: 'adaptations',
-    image: '/hero-img/prod_backenmodul.png',
+    image: '/hero-img/hero_318.jpg',
     specs: { range: 'Für SPANNTOP & TOPlus', accuracy: 'Hohe Wiederholgenauigkeit', actuation: 'Direkt im Futter' },
     highlights: [
       'Ideal für große Durchmesser außerhalb des normalen Spannkopf-Bereichs',
@@ -645,7 +645,7 @@ export const HAINBUCH_PRODUCTS: HainbuchProduct[] = [
     name: 'Spannbacken (InoZet / InoTop)',
     tagline: 'Aufsatz-, Krallen-, Hybrid- & Pendelbacken für InoFlex & B-Top',
     category: 'elements',
-    image: '/hero-img/prod_backenmodul.png',
+    image: '/hero-img/hero_458.jpg',
     specs: { range: 'Weich, Hart, Alu, Hybrid', accuracy: '8-Punkt (InoZet)', actuation: 'Schnellwechselbar' },
     highlights: [
       'InoZet Pendelbrücken verdoppeln Anlagepunkte von 4 auf 8 (dünnwandige Ringe)',
@@ -710,7 +710,7 @@ export const HAINBUCH_PRODUCTS: HainbuchProduct[] = [
     name: 'Ausdrehringe (RD & SE)',
     tagline: 'Präzisions-Vorspannringe zum konturgenauen Selbstausdrehen weicher Spannköpfe',
     category: 'elements',
-    image: '/hero-img/prod_spannkopf.png',
+    image: '/hero-img/hero_482.jpg',
     specs: { range: 'Gr. 26 – 160 (RD & SE)', accuracy: 'Unter realer Spannkraft', actuation: 'Für weiche Spannköpfe (HSW)' },
     highlights: [
       'Spannt weiche Spannköpfe spielfrei vor – für exakten Rundlauf nach dem Ausdrehen',
@@ -774,7 +774,7 @@ export const HAINBUCH_PRODUCTS: HainbuchProduct[] = [
     name: 'Abstreifer, Dichtringe & Ersatzteile',
     tagline: 'Original-Verschleißteile, Zugbolzen & Dichtsätze für volle Spannkraft',
     category: 'elements',
-    image: '/hero-img/prod_pflegeset.png',
+    image: '/hero-img/prod_ersatzteile.jpg',
     specs: { range: 'Alle HAINBUCH-Baureihen', accuracy: 'Original-Erstausrüster', actuation: 'Service & Wartung' },
     highlights: [
       'Schmutzabstreifer & O-Ring-Dichtpakete schützen Kegel vor Spänen und KSS',
@@ -827,7 +827,7 @@ export const HAINBUCH_PRODUCTS: HainbuchProduct[] = [
     name: 'Vorschubzangen & Spannzangen (Mehrspindler)',
     tagline: 'Einsatzgehärtete Vorschubzangen mit regulierbarer Schubkraft für Stangenautomaten',
     category: 'special',
-    image: '/hero-img/prod_vorschubzangen.jpg',
+    image: '/hero-img/prod_mehrspindler.png',
     specs: { range: 'Index / Schütte / Gildemeister', accuracy: 'Riefenfreier Vorschub', actuation: 'Stangenbearbeitung' },
     highlights: [
       'Regulierbare Schubkraft schont empfindliche Stangenoberflächen bei hohen Taktraten',

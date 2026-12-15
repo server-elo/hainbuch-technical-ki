@@ -118,8 +118,39 @@ function isExistingImageFile(fileName) {
 
 function verifyImagePaths(text) {
   let brokenFixed = 0;
-  const fixed = String(text || "").replace(/!\[([^\]]*)\]\((\/(?:hero-img|shop-img)\/([^)\s?#]+))\)/gi, (full, alt, relUrl, fileName) => {
+  const src = String(text || "");
+  const fixed = src.replace(/!\[([^\]]*)\]\((\/(?:hero-img|shop-img)\/([^)\s?#]+))\)/gi, (full, alt, relUrl, fileName, offset) => {
     const isHero = relUrl.startsWith("/hero-img/");
+    const prevCtx = src.slice(Math.max(0, offset - 500), offset);
+    const lastHeading = (prevCtx.match(/(?:^|\n)#{2,4}[^\n]+/g) || []).pop() || "";
+
+    // Context guard 1: MAXXOS IQ heading with MANDO/TOPlus IQ photo -> snap to MAXXOS photo
+    if (/\bMAXXOS\s+IQ\b/i.test(lastHeading) && (/prod_toplus_iq\.png|hero_178\.jpg/i.test(fileName) || /\b(?:MANDO|TOPlus)\s+IQ\b/i.test(alt))) {
+      brokenFixed++;
+      const cleanAlt = /\b(?:MANDO|TOPlus)\s+IQ\b/i.test(alt) ? alt.replace(/\b(?:MANDO|TOPlus)\s+IQ\b/i, "MAXXOS IQ") : alt;
+      return `![${cleanAlt}](/hero-img/prod_maxxos_t212.png)`;
+    }
+
+    // Context guard 2: MAXXOS T212 (ohne Zugbolzen / Sackloch) recommendation with T211 hero_216.jpg -> snap to prod_maxxos_t212.png
+    const ctxRecommendsMaxxosT212Only =
+      /\bMAXXOS\s+T212\b/i.test(prevCtx) &&
+      !/^#{2,4}[^\n]*\bMAXXOS\s+T211\b/i.test(lastHeading.trim()) &&
+      (/\bohne\s+Zugbolzen\b/i.test(prevCtx) || /\bMAXXOS\s+T212\b/i.test(lastHeading));
+    if (fileName === "hero_216.jpg" && ctxRecommendsMaxxosT212Only) {
+      brokenFixed++;
+      const cleanAlt = String(alt || "MAXXOS T212").replace(/\bMAXXOS\s+T211\b/gi, "MAXXOS T212");
+      return `![${cleanAlt}](/hero-img/prod_maxxos_t212.png)`;
+    }
+
+    // Context guard 3: MANDO Adapt heading with MANDO IQ / generic hero_178.jpg -> snap to MANDO Adapt hero_272.jpg
+    if (/\bMANDO\s+Adapt\b/i.test(lastHeading) && !/\bMANDO\s+IQ\b/i.test(lastHeading) && (fileName === "hero_178.jpg" || /\bMANDO\s+IQ\b/i.test(alt))) {
+      if (isExistingImageFile("hero_272.jpg")) {
+        brokenFixed++;
+        const cleanAlt = /\bMANDO\s+IQ\b/i.test(alt) ? "MANDO Adapt (Dorn-im-Spannmittel)" : alt;
+        return `![${cleanAlt}](/hero-img/hero_272.jpg)`;
+      }
+    }
+
     // If the LLM put a mismatched existing hero image (e.g. hero_242.jpg MANOK for centroteX S4), snap to the canonical product photo
     if (isHero && alt) {
       const canonical = getCanonicalHeroForProduct(alt);
@@ -157,6 +188,7 @@ const PRODUCT_PHOTO_DETECTORS = [
   { re: /\bTOPlus(?:\s+(?:Kombi|nova|Modular))?\b/i, label: "TOPlus Kombi" },
   { re: /\bSPANNTOP\s+mini\b/i, label: "SPANNTOP mini" },
   { re: /\bSPANNTOP(?:\s+nova(?:\s+Kombi)?)?\b/i, label: "SPANNTOP nova" },
+  { re: /\bMAXXOS\s+IQ\b/i, label: "MAXXOS IQ" },
   { re: /\bMAXXOS\s+T212\b/i, label: "MAXXOS T212" },
   { re: /\bMAXXOS\s+T211\b/i, label: "MAXXOS T211" },
   { re: /\bMAXXOS\b/i, label: "MAXXOS T212" },
@@ -175,6 +207,7 @@ const PRODUCT_PHOTO_DETECTORS = [
   { re: /\bHYDROK\b/i, label: "HYDROK" },
   { re: /\bTOROK\s+CFK\b/i, label: "TOROK CFK" },
   { re: /\bTOROK\b/i, label: "TOROK" },
+  { re: /\bExzenterfutter\b/i, label: "Exzenterfutter" },
   { re: /\bcentroteX\s+S4\b/i, label: "centroteX S4" },
   { re: /\bcentroteX\s+AC\b/i, label: "centroteX AC" },
   { re: /\bcentroteX(?:\s+[SM])?\b/i, label: "centroteX S4" },
@@ -186,10 +219,13 @@ const PRODUCT_PHOTO_DETECTORS = [
   { re: /\bmonteq\b/i, label: "monteq" },
   { re: /\bTESTit\b/i, label: "TESTit" },
   { re: /\bMagnetmodul\b/i, label: "Magnetmodul" },
-  { re: /\b(?:2-|3-)?Backenmodul\b/i, label: "Backenmodul" },
+  { re: /\b2-Backenmodul\b/i, label: "2-Backenmodul" },
+  { re: /\b(?:3-)?Backenmodul\b/i, label: "Backenmodul" },
   { re: /\bSpannkopf-Adapter\b/i, label: "Spannkopf-Adapter" },
   { re: /\bSegmentspannbüchse[n]?\s+SE\b/i, label: "Segmentspannbüchse SE" },
+  { re: /\bSegmentspannbüchse[n]?\s+RD\b/i, label: "Segmentspannbüchse RD" },
   { re: /\bSegmentspannbüchse\b/i, label: "Segmentspannbüchse" },
+  { re: /\bSpannkopf\s+SK\b/i, label: "Spannkopf SK" },
   { re: /\bSpannkopf\b/i, label: "Spannkopf" },
   { re: /\bAusdrehring(?:e)?\b/i, label: "Ausdrehring" },
   { re: /\bVorschubzange(?:n)?\b/i, label: "Vorschubzange" },
@@ -197,6 +233,51 @@ const PRODUCT_PHOTO_DETECTORS = [
   { re: /\b(?:Mehrfachspannplatte|Spannturm)\b/i, label: "Mehrfachspannplatte" },
   { re: /\bWechselvorrichtung\b/i, label: "Wechselvorrichtung" },
 ];
+
+const REJECTED_CLAUSE_RE =
+  /\b(?:(?:scheidet|scheiden)\b[\s\S]{0,120}\baus|nicht\s+(?:geeignet|empfohlen|einsetzbar|verwendbar|ausreichend|passend|möglich|kompatibel|zulässig|einsetzen|verwenden)|ungeeignet|fällt\s+weg|fallen\s+weg|entfällt|entfallen|kommt\s+nicht\s+in\s+Frage|kommen\s+nicht\s+in\s+Frage|(?:ausschließlich|nur)\s+für\s+(?:die\s+)?(?:Außen|Innen)spannung|not\s+suitable|ruled\s+out|unsuitable|not\s+recommended|cannot\s+be\s+used|only\s+for\s+(?:outer|inner|external|internal)\s+clamping)\b/i;
+
+const CONTRAST_PREFIX_RE =
+  /\b(?:statt|anstatt|anstelle|gegenüber|nicht\s+(?:mit|über)|instead\s+of|rather\s+than)\s+(?:(?:einem|einer|des|der|dem|den|ein|eine|klassischen|herkömmlichen)\s+){0,3}$/i;
+
+function classifyProductMention(text, start, end) {
+  const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+  const lineEndIdx = text.indexOf("\n", end);
+  const lineEnd = lineEndIdx === -1 ? text.length : lineEndIdx;
+  const line = text.slice(lineStart, lineEnd);
+
+  // Markdown headings (e.g. "### 1. 3-Backenfutter B-Top") are explicit recommended sections
+  if (/^\s*#{1,4}\s/.test(line)) {
+    return { inHeading: true, rejected: false };
+  }
+
+  // Isolate the local clause around the match (split on sentence/dash/semicolon boundaries)
+  const relStart = start - lineStart;
+  const relEnd = end - lineStart;
+  const before = line.slice(0, relStart);
+  const after = line.slice(relEnd);
+
+  const clauseBoundaryBefore = Math.max(
+    before.lastIndexOf(". "),
+    before.lastIndexOf("! "),
+    before.lastIndexOf("? "),
+    before.lastIndexOf("; "),
+    before.lastIndexOf(" – "),
+    before.lastIndexOf(" — ")
+  );
+  const clauseStart = clauseBoundaryBefore === -1 ? 0 : clauseBoundaryBefore + 2;
+
+  const afterMatch = after.match(/(?:\.\s|!\s|\?\s|;\s|\s[–—]\s)/);
+  const clauseEnd = afterMatch ? relEnd + afterMatch.index : line.length;
+
+  const clause = line.slice(clauseStart, clauseEnd);
+  const clausePrefix = line.slice(clauseStart, relStart).replace(/[(*_`"„“]+$/g, "");
+
+  if (REJECTED_CLAUSE_RE.test(clause) || CONTRAST_PREFIX_RE.test(clausePrefix)) {
+    return { inHeading: false, rejected: true };
+  }
+  return { inHeading: false, rejected: false };
+}
 
 /**
  * Guarantee that every product-bearing HAINBUCH answer displays verified product photos.
@@ -247,31 +328,58 @@ function ensureProductPhotos(text, { catalogHits = [], shopHits = [] } = {}) {
   }
 
   // 2. Named HAINBUCH product families explicitly mentioned in the answer text
-  const matchesWithPos = [];
+  // Skip rejected/excluded product mentions (e.g. "scheiden MANDO/MAXXOS aus", "nicht geeignet",
+  // "nur für Außenspannung") whenever positive recommendations exist, and prioritize heading matches.
+  const positiveMatches = [];
+  const rejectedFallback = [];
   const occupiedRanges = [];
   const overlapsOccupied = (start, end) => occupiedRanges.some(([s, e]) => start < e && end > s);
   for (const det of PRODUCT_PHOTO_DETECTORS) {
     const flags = det.re.flags.includes("g") ? det.re.flags : `${det.re.flags}g`;
     const gRe = new RegExp(det.re.source, flags);
+    let bestPositive = null;
+    let firstRejected = null;
     let m;
     while ((m = gRe.exec(out)) !== null) {
       const start = m.index;
       const end = start + m[0].length;
-      if (!overlapsOccupied(start, end)) {
-        occupiedRanges.push([start, end]);
-        matchesWithPos.push({ idx: start, label: det.label });
-        break;
+      if (overlapsOccupied(start, end)) continue;
+      const ctx = classifyProductMention(out, start, end);
+      if (ctx.rejected) {
+        if (!firstRejected) firstRejected = { idx: start, end, label: det.label };
+        continue;
+      }
+      if (!bestPositive || (ctx.inHeading && !bestPositive.inHeading)) {
+        bestPositive = { idx: start, end, label: det.label, inHeading: ctx.inHeading };
+        if (ctx.inHeading) break;
       }
     }
+    if (bestPositive) {
+      occupiedRanges.push([bestPositive.idx, bestPositive.end]);
+      positiveMatches.push(bestPositive);
+    } else if (firstRejected) {
+      occupiedRanges.push([firstRejected.idx, firstRejected.end]);
+      rejectedFallback.push(firstRejected);
+    }
   }
-  matchesWithPos.sort((a, b) => a.idx - b.idx);
-  for (const mp of matchesWithPos) {
+  positiveMatches.sort((a, b) => (b.inHeading - a.inHeading) || (a.idx - b.idx));
+  for (const mp of positiveMatches) {
     const hero = getHeroForProduct(mp.label);
     if (hero) addPhoto(mp.label, hero, false);
   }
+  // If the entire answer only discusses a rejected product (e.g. "Magnetmodul nicht geeignet für 1.4301"),
+  // still show that product's photo rather than leaving the reply completely empty.
+  if (picked.length === 0 && rejectedFallback.length > 0) {
+    rejectedFallback.sort((a, b) => a.idx - b.idx);
+    for (const mp of rejectedFallback) {
+      const hero = getHeroForProduct(mp.label);
+      if (hero) addPhoto(mp.label, hero, false);
+    }
+  }
 
-  // 3. Fallback to top retrieved catalogHits if answer still mentions HAINBUCH workholding
-  if (picked.length === 0 && /\b(HAINBUCH|Spannmittel|Spannfutter|Spanndorn|Spannstock|Spannkopf)\b/i.test(out)) {
+  // 3. Fallback to top retrieved catalogHits only for substantive technical replies (>= 320 chars)
+  // so short conversational / smalltalk replies never receive unrelated fallback product photos.
+  if (picked.length === 0 && out.length >= 320 && /\b(HAINBUCH|Spannmittel|Spannfutter|Spanndorn|Spannstock|Spannkopf)\b/i.test(out)) {
     for (const hit of (catalogHits || []).slice(0, 2)) {
       if (!hit || !hit.name) continue;
       const hero = getHeroForProduct(hit.name);
@@ -297,6 +405,29 @@ function ensureProductPhotos(text, { catalogHits = [], shopHits = [] } = {}) {
 }
 
 /**
+ * Deterministically scrub accidental external AI vendor/model leaks (Google/Gemini/OpenAI/ChatGPT/Claude)
+ * outside URLs so Fred always presents strictly as HAINBUCH's own Technical Advisor.
+ */
+function scrubAiVendorMentions(text, uiLang = "de") {
+  let scrubbed = 0;
+  const isDe = String(uiLang || "de").toLowerCase().startsWith("de");
+  const vendorModelRe = /(https?:\/\/[^\s)]+)|\b(?:gemini-\d[\w.-]*(?:\([^)]*\))?|(?:Google\s+DeepMind|Google\s+AI|Google\s+Gemini|Gemini(?:\s*[\d.]+\s*(?:Pro|Flash|Ultra|Live|Nano|Hydrogen|Argon)?)?|OpenAI|ChatGPT|GPT-\d[\w.-]*|Anthropic|Claude(?:\s*\d(?:\.\d)?)?|Large\s+Language\s+Model)\b)/gi;
+  let out = String(text || "").replace(vendorModelRe, (full, urlMatch) => {
+    if (urlMatch) return urlMatch;
+    scrubbed++;
+    return "HAINBUCH";
+  });
+  out = out.replace(/(https?:\/\/[^\s)]+)|\b(von|durch|by)\s+Google\b/gi, (full, urlMatch, prep) => {
+    if (urlMatch) return urlMatch;
+    scrubbed++;
+    return `${prep} HAINBUCH`;
+  });
+  // Clean up duplicate "HAINBUCH HAINBUCH" if replacement collided
+  out = out.replace(/\bHAINBUCH\s+HAINBUCH\b/g, isDe ? "HAINBUCH" : "HAINBUCH");
+  return { text: out, scrubbed };
+}
+
+/**
  * Run all fast deterministic post-generation guardrails (< 5 ms total).
  */
 function postVerifyResponse(rawText, { uiLang = "de", catalogHits = [], shopHits = [] } = {}) {
@@ -313,6 +444,9 @@ function postVerifyResponse(rawText, { uiLang = "de", catalogHits = [], shopHits
 
   const gc = stripGcode(text);
   text = gc.text;
+
+  const vend = scrubAiVendorMentions(text, uiLang);
+  text = vend.text;
 
   const mat = verifyMaterialNumbers(text, uiLang);
   text = mat.text;
@@ -332,6 +466,7 @@ function postVerifyResponse(rawText, { uiLang = "de", catalogHits = [], shopHits
       photosInjected: ensured.photosInjected,
       fitCorrections,
       gcodeStripped: gc.stripped,
+      vendorMentionsScrubbed: vend.scrubbed,
     },
   };
 }
@@ -342,5 +477,6 @@ module.exports = {
   verifyImagePaths,
   ensureProductPhotos,
   stripGcode,
+  scrubAiVendorMentions,
   VERIFIED_MATNRS,
 };
