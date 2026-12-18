@@ -75,8 +75,8 @@ export default function AppInstallBanner({ uiLang }: { uiLang: UiLang }) {
       ? 'Windows-App verfügbar — HAINBUCH Technical Advisor (.exe)'
       : 'Windows App available — HAINBUCH Technical Advisor (.exe)';
     sub = isDe
-      ? 'Direkt als Desktop-Software auf deinem Windows-PC installieren (auch als Portable ohne Adminrechte).'
-      : 'Install directly as desktop software on your Windows PC (Portable version also available).';
+      ? 'Native Desktop-Software (nur 7,5 MB, ohne Adminrechte) mit System-Tray & Strg+Shift+F.'
+      : 'Native desktop software (only 7.5 MB, no admin needed) with System Tray & Ctrl+Shift+F.';
     primaryLabel = isDe ? 'Windows .exe laden' : 'Download Windows .exe';
     primaryHref = `${DOWNLOAD_BASE}/HAINBUCH-Technical-Advisor-Setup.exe`;
     primaryDownload = true;
@@ -87,10 +87,10 @@ export default function AppInstallBanner({ uiLang }: { uiLang: UiLang }) {
       ? 'Linux-App verfügbar — HAINBUCH Technical Advisor (.AppImage / .deb)'
       : 'Linux App available — HAINBUCH Technical Advisor (.AppImage / .deb)';
     sub = isDe
-      ? 'Als universelles AppImage oder natives Ubuntu/Debian .deb-Paket herunterladen.'
-      : 'Download as a universal AppImage or native Ubuntu/Debian .deb package.';
-    primaryLabel = isDe ? 'Linux AppImage laden' : 'Download Linux AppImage';
-    primaryHref = `${DOWNLOAD_BASE}/HAINBUCH-Technical-Advisor.AppImage`;
+      ? 'Natives Ubuntu/Debian .deb-Paket (8,7 MB) oder universelles AppImage herunterladen.'
+      : 'Download native Ubuntu/Debian .deb package (8.7 MB) or universal AppImage.';
+    primaryLabel = isDe ? 'Linux .deb laden' : 'Download Linux .deb';
+    primaryHref = `${DOWNLOAD_BASE}/HAINBUCH-Technical-Advisor.deb`;
     primaryDownload = true;
     showSecondary = true;
   } else if (platform === 'android') {
@@ -127,8 +127,8 @@ export default function AppInstallBanner({ uiLang }: { uiLang: UiLang }) {
       ? 'macOS-App verfügbar — HAINBUCH Technical Advisor (.dmg)'
       : 'macOS App available — HAINBUCH Technical Advisor (.dmg)';
     sub = isDe
-      ? 'Universelle Mac-App für Apple Silicon (M1–M4) & Intel Macs inklusive Voice Live.'
-      : 'Universal Mac app for Apple Silicon (M1–M4) & Intel Macs including Voice Live.';
+      ? 'Native Universal-App (nur 18 MB) für Apple Silicon (M1–M4) & Intel Macs mit ⌘+Shift+F & Voice Live.'
+      : 'Native Universal Mac app (only 18 MB) for Apple Silicon (M1–M4) & Intel with ⌘+Shift+F & Voice Live.';
     primaryLabel = isDe ? 'macOS .dmg laden' : 'Download macOS .dmg';
     primaryHref = `${DOWNLOAD_BASE}/HAINBUCH-Technical-Advisor.dmg`;
     primaryDownload = true;
