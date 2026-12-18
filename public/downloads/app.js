@@ -35,7 +35,7 @@
       btnMacDmg: 'Universal (.dmg)',
       btnMacWeb: 'Oder direkt im Browser',
       linuxDesc: 'Ultraleichtes .deb-Paket (8,7 MB) für Ubuntu/Debian/Mint sowie universelles AppImage für alle Distributionen.',
-      androidDesc: 'Native App für Smartphone & Tablet in der Werkstatt oder beim Kunden – inklusive Voice-Live-Mikrofon.',
+      androidDesc: 'Echte native App (v2.0) mit Zurück-Taste, Haptik-Feedback, Chrome Custom Tabs, nativen Benachrichtigungen & Voice Live.',
       btnDownloadApk: 'Android App (.apk)',
       iosDesc: 'Ohne App Store sofort einsatzbereit: In Safari öffnen und direkt als Vollbild-App zum Home-Bildschirm hinzufügen.',
       btnOpenWeb: 'Web-App in Safari öffnen',
@@ -79,7 +79,7 @@
       hintWindows: 'Windows x64 · 7,5 MB · Setup.exe & MSI (ohne Admin)',
       hintMac: 'macOS Universal · 18 MB · Apple Silicon & Intel',
       hintLinux: 'Linux x64 · .deb (8,7 MB) & AppImage (84 MB)',
-      hintAndroid: 'Android 8+ · 9,9 MB · Signierte APK',
+      hintAndroid: 'Android 8+ · 10 MB · Signierte Native APK (v2.0)',
       hintIos: 'iOS / iPadOS · Safari PWA · 0 MB'
     },
     en: {
@@ -107,7 +107,7 @@
       btnMacDmg: 'Universal (.dmg)',
       btnMacWeb: 'Or launch in browser',
       linuxDesc: 'Ultra-light .deb package (8.7 MB) for Ubuntu/Debian/Mint plus universal AppImage for any distro.',
-      androidDesc: 'Native app for smartphones and tablets on the shop floor or at customer sites — including Voice Live microphone.',
+      androidDesc: 'True native app (v2.0) with hardware Back button, Haptic feedback, Chrome Custom Tabs, native notifications & Voice Live.',
       btnDownloadApk: 'Android App (.apk)',
       iosDesc: 'Ready instantly without the App Store: open in Safari and add directly to your Home Screen as a full-screen app.',
       btnOpenWeb: 'Open Web App in Safari',
@@ -151,7 +151,7 @@
       hintWindows: 'Windows x64 · 7.5 MB · Setup.exe & MSI (no admin)',
       hintMac: 'macOS Universal · 18 MB · Apple Silicon & Intel',
       hintLinux: 'Linux x64 · .deb (8.7 MB) & AppImage (84 MB)',
-      hintAndroid: 'Android 8+ · 9.9 MB · Signed APK',
+      hintAndroid: 'Android 8+ · 10 MB · Signed Native APK (v2.0)',
       hintIos: 'iOS / iPadOS · Safari PWA · 0 MB'
     }
   };

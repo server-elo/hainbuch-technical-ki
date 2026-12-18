@@ -6,6 +6,13 @@ import type { SetupSheetData } from './components/SetupSheetModal';
 import { MachineProfile, PRESET_MACHINES } from './components/MachineSelector';
 import { convertFileToBase64, MAX_UPLOAD_BYTES } from './utils';
 import { FILE_UPLOADS_ENABLED } from './config';
+import {
+  configureNativeStatusBar,
+  isNativeMobile,
+  openInAppBrowser,
+  registerAndroidBackHandler,
+  triggerHaptic,
+} from './lib/nativeMobile';
 
 // Custom hooks
 import { useProfileAuth } from './hooks/useProfileAuth';
@@ -243,6 +250,7 @@ export default function App() {
   useEffect(() => {
     if (wasLoadingRef.current && !isLoading && messages.length > 1) {
       setJustFinished(true);
+      void triggerHaptic('success');
       const tmr = window.setTimeout(() => setJustFinished(false), 3200);
       wasLoadingRef.current = isLoading;
       return () => window.clearTimeout(tmr);
@@ -364,6 +372,47 @@ export default function App() {
   }, [uiLang]);
 
   // Submit handler
+  const handleBackRef = useRef<() => boolean>(() => false);
+  handleBackRef.current = () => {
+    if (previewDoc) { closePreviewDoc(); return true; }
+    if (showVoice) { setShowVoice(false); return true; }
+    if (showAdmin) { setShowAdmin(false); return true; }
+    if (activeSetupSheet) { setActiveSetupSheet(null); return true; }
+    if (showRoiModal) { setShowRoiModal(false); return true; }
+    if (showChangePwd) { setShowChangePwd(false); return true; }
+    if (showCountry) { setShowCountry(false); return true; }
+    if (showAuth) { setShowAuth(false); return true; }
+    if (showHistory) { setShowHistory(false); return true; }
+    return false;
+  };
+
+  // Native mobile (Capacitor Android/iOS): status bar, hardware back button & Chrome Custom Tabs
+  useEffect(() => {
+    if (!isNativeMobile()) return;
+    void configureNativeStatusBar();
+    let cleanupBack: (() => void) | null = null;
+    void registerAndroidBackHandler(() => handleBackRef.current()).then((fn) => {
+      cleanupBack = fn;
+    });
+
+    const onNativeLinkClick = (e: MouseEvent) => {
+      const target = (e.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!target) return;
+      const href = target.getAttribute('href') || '';
+      if (/^https?:\/\//i.test(href) && !target.hasAttribute('download')) {
+        e.preventDefault();
+        void openInAppBrowser(href).then((opened) => {
+          if (!opened) window.open(href, '_blank', 'noopener,noreferrer');
+        });
+      }
+    };
+    document.addEventListener('click', onNativeLinkClick);
+    return () => {
+      document.removeEventListener('click', onNativeLinkClick);
+      if (cleanupBack) cleanupBack();
+    };
+  }, []);
+
   const executeSubmit = async (text: string, file: File | null): Promise<string | null> => {
     if (!requireLogin()) return null;
     if (file && !FILE_UPLOADS_ENABLED) {
@@ -388,6 +437,7 @@ export default function App() {
     if (parts.length === 0) return null;
 
     const machineForRequest = processMachineDetection(text);
+    void triggerHaptic('light');
     const nextMsgs = [...messagesRef.current, { role: 'user' as const, parts }];
     messagesRef.current = nextMsgs;
     setMessages(nextMsgs);
@@ -694,7 +744,7 @@ export default function App() {
             onSubmit={handleSubmit}
             onStopGeneration={stopGeneration}
             onAttachClick={handleTriggerFile}
-            onOpenVoice={() => { if (requireLogin()) setShowVoice(true); }}
+            onOpenVoice={() => { if (requireLogin()) { void triggerHaptic('medium'); setShowVoice(true); } }}
             onPasteFile={acceptDrop}
             dragging={dragging}
             setDragging={setDragging}

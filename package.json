@@ -14,9 +14,13 @@
   },
   "dependencies": {
     "@capacitor/android": "9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
     "@capacitor/core": "9.2.0",
+    "@capacitor/haptics": "^9.0.0",
     "@capacitor/ios": "9.2.0",
     "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/status-bar": "^9.0.2",
     "@huggingface/transformers": "^4.3.2",
     "@tailwindcss/vite": "^4.1.14",
     "@tauri-apps/api": "^2.13.0",
