@@ -119,7 +119,6 @@ export default function App() {
     uiLang,
     geoCountry,
     llmOnline,
-    microsoftConfig,
     t,
     showAuth,
     setShowAuth,
@@ -780,7 +779,6 @@ export default function App() {
           <AuthModal
             t={t}
             initialCountry={profile.country || geoCountry}
-            microsoftConfig={microsoftConfig}
             onClose={() => setShowAuth(false)}
             onSaved={onAuthSaved}
           />
