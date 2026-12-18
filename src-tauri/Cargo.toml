@@ -1,6 +1,6 @@
 [package]
 name = "hainbuch-technical-advisor"
-version = "2.0.0"
+version = "2.0.1"
 description = "HAINBUCH Technical Advisor (Frag den Fred) — Native Desktop App"
 authors = ["HAINBUCH GmbH Spannende Technik"]
 edition = "2021"
