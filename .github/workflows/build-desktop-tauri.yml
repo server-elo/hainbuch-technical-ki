@@ -15,23 +15,33 @@ permissions:
   contents: read
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - id: set-matrix
+        shell: bash
+        run: |
+          TARGET="${{ inputs.target_os || 'all' }}"
+          WIN='{"platform":"windows-latest","os_name":"windows","tauri_args":"--bundles nsis,msi"}'
+          MAC='{"platform":"macos-latest","os_name":"macos","tauri_args":"--target universal-apple-darwin --bundles app"}'
+          LIN='{"platform":"ubuntu-22.04","os_name":"linux","tauri_args":"--bundles deb,appimage"}'
+          case "$TARGET" in
+            windows) MATRIX="{\"include\":[$WIN]}" ;;
+            macos)   MATRIX="{\"include\":[$MAC]}" ;;
+            linux)   MATRIX="{\"include\":[$LIN]}" ;;
+            *)       MATRIX="{\"include\":[$WIN,$MAC,$LIN]}" ;;
+          esac
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
   build-tauri:
+    needs: plan
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform: windows-latest
-            os_name: windows
-            tauri_args: "--bundles nsis,msi"
-          - platform: macos-latest
-            os_name: macos
-            tauri_args: "--target universal-apple-darwin --bundles app"
-          - platform: ubuntu-22.04
-            os_name: linux
-            tauri_args: "--bundles deb,appimage"
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
 
     runs-on: ${{ matrix.platform }}
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.target_os == 'all' || inputs.target_os == '' || inputs.target_os == matrix.os_name }}
 
     steps:
       - name: Checkout repository
