@@ -2,6 +2,11 @@ name: Build HAINBUCH Desktop Apps (Tauri 2)
 
 on:
   workflow_dispatch:
+    inputs:
+      target_os:
+        description: "Build target OS (all, windows, macos, linux)"
+        required: false
+        default: "all"
   push:
     tags:
       - "v*"
@@ -26,6 +31,7 @@ jobs:
             tauri_args: "--bundles deb,appimage"
 
     runs-on: ${{ matrix.platform }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.target_os == 'all' || inputs.target_os == '' || inputs.target_os == matrix.os_name }}
 
     steps:
       - name: Checkout repository
@@ -53,12 +59,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
+            libayatana-appindicator3-dev \
             librsvg2-dev \
             patchelf \
             libssl-dev \
             libgtk-3-dev \
-            libayatana-appindicator3-dev
+            libxdo-dev \
+            xdg-utils
 
       - name: Install frontend dependencies
         run: npm ci
