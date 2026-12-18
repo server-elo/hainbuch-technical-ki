@@ -36,6 +36,7 @@ function isOriginAllowed(origin) {
   if (ALLOWED_ORIGINS.includes(origin)) return true;
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
   if (origin === "capacitor://localhost" || origin === "ionic://localhost") return true;
+  if (origin === "tauri://localhost" || origin === "http://tauri.localhost" || origin === "https://tauri.localhost") return true;
   if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin)) return true;
   if (/^https:\/\/[a-z0-9.-]+\.ts\.net$/i.test(origin)) return true;
   if (/^https:\/\/34-141-114-133\.sslip\.io$/i.test(origin)) return true;

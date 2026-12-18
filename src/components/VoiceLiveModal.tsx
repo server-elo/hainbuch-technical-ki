@@ -7,10 +7,12 @@ import {
   RefreshCw,
   AlertCircle,
   ShieldCheck,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import type { UiLang } from '../i18n';
 import type { MachineProfile } from './MachineSelector';
-import ColletMark from './chat/ColletMark';
+import FredAvatar, { type FredMood } from './FredAvatar';
 import {
   requestVoiceSession,
   buildVoiceWsUrl,
@@ -119,12 +121,15 @@ export default function VoiceLiveModal({
   const [liveCaption, setLiveCaption] = useState('');
   const [liveCaptionRole, setLiveCaptionRole] = useState<'user' | 'model' | null>(null);
   const [verifiedBadge, setVerifiedBadge] = useState<string | null>(null);
+  const [expandedAvatar, setExpandedAvatar] = useState(false);
+  const [analyserNode, setAnalyserNode] = useState<AnalyserNode | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
   const captureCtxRef = useRef<AudioContext | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
   const playCtxRef = useRef<AudioContext | null>(null);
+  const playAnalyserRef = useRef<AnalyserNode | null>(null);
   const nextPlayTimeRef = useRef<number>(0);
   const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const sessionGenRef = useRef<number>(0);
@@ -219,6 +224,15 @@ export default function VoiceLiveModal({
       }
       micStreamRef.current = null;
     }
+    if (playAnalyserRef.current) {
+      try {
+        playAnalyserRef.current.disconnect();
+      } catch {
+        /* ignore */
+      }
+      playAnalyserRef.current = null;
+    }
+    setAnalyserNode(null);
     if (playCtxRef.current) {
       try {
         void playCtxRef.current.close();
@@ -238,6 +252,19 @@ export default function VoiceLiveModal({
     }, delayMs);
   }, [teardownSession]);
 
+  const ensurePlayAnalyser = useCallback((ctx: AudioContext): AnalyserNode => {
+    if (playAnalyserRef.current && playAnalyserRef.current.context === ctx) {
+      return playAnalyserRef.current;
+    }
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.12;
+    analyser.connect(ctx.destination);
+    playAnalyserRef.current = analyser;
+    setAnalyserNode(analyser);
+    return analyser;
+  }, []);
+
   const enqueueAudioChunk = useCallback((b64: string, mimeType?: string) => {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     if (!playCtxRef.current) {
@@ -245,6 +272,7 @@ export default function VoiceLiveModal({
       nextPlayTimeRef.current = playCtxRef.current.currentTime;
     }
     const ctx = playCtxRef.current;
+    const analyser = ensurePlayAnalyser(ctx);
     if (ctx.state === 'suspended') {
       void ctx.resume();
     }
@@ -264,7 +292,7 @@ export default function VoiceLiveModal({
 
     const src = ctx.createBufferSource();
     src.buffer = buffer;
-    src.connect(ctx.destination);
+    src.connect(analyser);
 
     const now = ctx.currentTime;
     const startAt = Math.max(now + 0.015, nextPlayTimeRef.current);
@@ -289,7 +317,7 @@ export default function VoiceLiveModal({
       }
     };
     src.start(startAt);
-  }, [scheduleGracefulClose]);
+  }, [scheduleGracefulClose, ensurePlayAnalyser]);
 
   const startSession = useCallback(async (selectedVoice: VoiceName) => {
     teardownSession();
@@ -345,6 +373,7 @@ export default function VoiceLiveModal({
       }
       playCtxRef.current = playCtx;
       nextPlayTimeRef.current = playCtx.currentTime;
+      ensurePlayAnalyser(playCtx);
 
       const isGenericUniversal =
         !selectedMachine ||
@@ -603,8 +632,16 @@ export default function VoiceLiveModal({
                     : (isDe ? 'Fred hört zu — einfach sprechen' : 'Fred is listening — speak naturally');
 
   const isBusy = status === 'connecting' || status === 'checking' || status === 'dispatching';
-  const coreScale = pressed ? 0.9 : 1 + level * 0.14;
-  const ringScale = 1 + level * 0.45;
+  const fredMood: FredMood =
+    status === 'speaking' || status === 'ending'
+      ? 'speaking'
+      : isBusy
+        ? 'thinking'
+        : status === 'muted'
+          ? 'muted'
+          : status === 'listening'
+            ? 'listening'
+            : 'idle';
   const eqBars = [0.45, 0.85, 1.0, 0.78, 0.5];
 
   return (
@@ -613,96 +650,87 @@ export default function VoiceLiveModal({
       role="region"
       aria-label="Fred · HAINBUCH Live Voice Bar"
     >
-      <div className="measure flex items-center gap-3 sm:gap-4">
-        {/* Animated HAINBUCH ColletMark Interactive Core (counter-rotating precision rings + press ripple) */}
-        <div className="relative w-16 h-16 flex items-center justify-center shrink-0 select-none">
-          {ripplePulse && (
-            <span className="absolute inset-0 rounded-full bg-red-600/25 animate-ping pointer-events-none" />
-          )}
-          <div
-            className={`absolute inset-1 rounded-full transition-transform duration-75 pointer-events-none ${
-              status === 'speaking' || status === 'ending'
-                ? 'bg-red-600/15 ring-1 ring-red-400/50'
-                : isBusy
-                  ? 'bg-red-600/10 ring-1 ring-red-400/40'
-                  : status === 'listening'
-                    ? 'bg-neutral-900/6 ring-1 ring-neutral-300/80'
-                    : 'bg-neutral-100'
-            }`}
-            style={{ transform: `scale(${ringScale})` }}
-          />
-          <svg
-            viewBox="0 0 64 64"
-            className={`absolute inset-0 w-full h-full pointer-events-none ${
-              isBusy
-                ? 'animate-[spin_2.2s_linear_infinite]'
-                : status === 'speaking' || status === 'ending'
-                  ? 'animate-[spin_7s_linear_infinite]'
-                  : status === 'listening'
-                    ? 'animate-[spin_16s_linear_infinite]'
-                    : 'opacity-30'
-            }`}
-            aria-hidden="true"
-          >
-            <circle
-              cx="32"
-              cy="32"
-              r="30"
-              fill="none"
-              stroke={status === 'speaking' || isBusy || status === 'ending' ? '#dc2626' : '#a3a3a3'}
-              strokeWidth="1.6"
-              strokeDasharray="12 5 4 5"
-              strokeLinecap="round"
-            />
-          </svg>
-          <svg
-            viewBox="0 0 64 64"
-            className={`absolute inset-1 w-[calc(100%-8px)] h-[calc(100%-8px)] pointer-events-none ${
-              isBusy
-                ? 'animate-[spin_3.6s_linear_infinite_reverse]'
-                : status === 'speaking' || status === 'ending'
-                  ? 'animate-[spin_12s_linear_infinite_reverse]'
-                  : 'opacity-40'
-            }`}
-            aria-hidden="true"
-          >
-            <circle
-              cx="32"
-              cy="32"
-              r="28"
-              fill="none"
-              stroke={status === 'speaking' || isBusy || status === 'ending' ? '#fca5a5' : '#d4d4d4'}
-              strokeWidth="1.1"
-              strokeDasharray="6 6"
-            />
-          </svg>
+      {/* Optional Expanded Video-Call Portrait Stage */}
+      {expandedAvatar && (
+        <div className="measure mb-3 flex flex-col items-center justify-center relative py-2 bg-gradient-to-b from-neutral-50 to-white rounded-2xl border border-neutral-200/80">
           <button
             type="button"
+            onClick={() => setExpandedAvatar(false)}
+            title={isDe ? 'Verkleinern' : 'Minimize'}
+            className="absolute top-2 right-2 w-7 h-7 rounded-lg bg-white border border-neutral-200 hover:border-red-300 text-neutral-600 hover:text-red-600 flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <Minimize2 size={13} />
+          </button>
+          <FredAvatar
+            mood={fredMood}
+            analyser={analyserNode}
+            speakLevel={status === 'speaking' || status === 'ending' ? level : 0}
+            userLevel={status === 'listening' ? level : 0}
+            size={320}
+            shape="rounded"
             onClick={handleOrbClick}
-            style={{ transform: `scale(${coreScale})` }}
             title={
               status === 'speaking'
                 ? (isDe ? 'Tippen zum Unterbrechen' : 'Tap to interrupt')
                 : (muted ? (isDe ? 'Mikrofon einschalten' : 'Unmute') : (isDe ? 'Stummschalten' : 'Mute'))
             }
-            className={`relative w-12 h-12 rounded-full flex items-center justify-center border-2 transition-all duration-150 cursor-pointer shadow-md active:scale-90 ${
-              status === 'speaking' || status === 'ending'
-                ? 'bg-gradient-to-br from-red-600 to-red-700 border-red-300 text-white shadow-red-600/35'
-                : isBusy
-                  ? 'bg-white border-red-500 text-red-600 shadow-red-500/20'
-                  : status === 'muted'
-                    ? 'bg-neutral-100 border-neutral-300 text-neutral-400 shadow-none'
-                    : 'bg-white border-neutral-200 hover:border-red-400 text-red-600'
-            }`}
-          >
-            <ColletMark size={25} className={isBusy ? 'animate-[spin_2.8s_linear_infinite]' : ''} />
+          />
+          <div className="mt-2 flex items-center gap-2 text-xs font-bold text-neutral-900">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                fredMood === 'speaking'
+                  ? 'bg-red-600 animate-pulse'
+                  : fredMood === 'listening'
+                    ? 'bg-emerald-500 animate-pulse'
+                    : fredMood === 'thinking'
+                      ? 'bg-amber-500 animate-pulse'
+                      : 'bg-neutral-400'
+              }`}
+            />
+            <span>Fred · HAINBUCH Technical Advisor</span>
+          </div>
+        </div>
+      )}
+
+      <div className="measure flex items-center gap-3 sm:gap-4">
+        {/* Living Human-Like Lip-Syncing Fred Avatar */}
+        {!expandedAvatar && (
+          <div className="relative shrink-0 select-none">
+            {ripplePulse && (
+              <span className="absolute -inset-1 rounded-2xl bg-red-600/20 animate-ping pointer-events-none" />
+            )}
+            <div className={pressed ? 'scale-95 transition-transform' : 'transition-transform'}>
+              <FredAvatar
+                mood={fredMood}
+                analyser={analyserNode}
+                speakLevel={status === 'speaking' || status === 'ending' ? level : 0}
+                userLevel={status === 'listening' ? level : 0}
+                size={148}
+                shape="rounded"
+                onClick={handleOrbClick}
+                title={
+                  status === 'speaking'
+                    ? (isDe ? 'Tippen zum Unterbrechen' : 'Tap to interrupt')
+                    : (muted ? (isDe ? 'Mikrofon einschalten' : 'Unmute') : (isDe ? 'Stummschalten' : 'Mute'))
+                }
+              />
+            </div>
             {muted && (
-              <span className="absolute -bottom-1 -right-1 w-4.5 h-4.5 rounded-full bg-amber-500 text-white border border-white flex items-center justify-center">
-                <MicOff size={9} />
+              <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-amber-500 text-white border-2 border-white flex items-center justify-center shadow-xs pointer-events-none">
+                <MicOff size={10} />
               </span>
             )}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setExpandedAvatar(true)}
+              title={isDe ? 'Fred größer anzeigen' : 'Enlarge Fred'}
+              aria-label={isDe ? 'Fred vergrößern' : 'Enlarge Fred'}
+              className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-white/95 border border-neutral-200 hover:border-red-400 text-neutral-600 hover:text-red-600 shadow-xs flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <Maximize2 size={10} />
+            </button>
+          </div>
+        )}
 
         {/* Status, Live 1-line Caption & Reactive Equalizer */}
         <div className="flex-1 min-w-0">

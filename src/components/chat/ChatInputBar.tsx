@@ -15,6 +15,7 @@ import {
   LogIn,
 } from 'lucide-react';
 import { T, type UiLang } from '../../i18n';
+import { SantaHatIcon } from '../ChristmasSnow';
 
 export interface ChatInputBarProps {
   t: (typeof T)[keyof typeof T];
@@ -39,6 +40,7 @@ export interface ChatInputBarProps {
   onPasteFile?: (file: File) => void;
   dragging: boolean;
   setDragging: (d: boolean) => void;
+  christmasMode?: boolean;
 }
 
 export function ChatInputBar({
@@ -64,9 +66,18 @@ export function ChatInputBar({
   onPasteFile,
   dragging,
   setDragging,
+  christmasMode = true,
 }: ChatInputBarProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
+  const [snowBurstId, setSnowBurstId] = useState(0);
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    if (christmasMode && (inputValue.trim() || (!uploadsDisabled && attachedFile))) {
+      setSnowBurstId((n) => n + 1);
+    }
+    onSubmit(e);
+  };
 
   // Auto-grow textarea up to CSS max-height
   useEffect(() => {
@@ -242,14 +253,33 @@ export function ChatInputBar({
       )}
 
       <form
-        onSubmit={onSubmit}
+        onSubmit={handleFormSubmit}
         onDragOver={(e) => {
           e.preventDefault();
           if (!uploadsDisabled && !dragging) setDragging(true);
         }}
         onDragLeave={() => setDragging(false)}
-        className={`composer measure no-print relative flex items-end gap-1 px-2 py-1.5 ${!uploadsDisabled && dragging ? 'dragging' : ''}`}
+        className={`composer measure no-print relative flex items-end gap-1.5 px-2.5 py-2 ${christmasMode ? 'xmas-composer-snow' : ''} ${!uploadsDisabled && dragging ? 'dragging' : ''}`}
       >
+        {christmasMode && (
+          <svg
+            viewBox="0 0 600 18"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-2.5 left-4 right-4 w-[calc(100%-2rem)] h-3.5 drop-shadow-[0_1px_1px_rgba(148,163,184,0.35)]"
+          >
+            <path
+              d="M0 14 Q28 2 62 10 T132 9 T210 11 T295 7 T385 11 T468 8 T542 10 Q575 4 600 14 L600 18 L0 18 Z"
+              fill="#FFFFFF"
+            />
+            <path
+              d="M0 14 Q28 2 62 10 T132 9 T210 11 T295 7 T385 11 T468 8 T542 10 Q575 4 600 14"
+              fill="none"
+              stroke="#DBEAFE"
+              strokeWidth="1.6"
+            />
+          </svg>
+        )}
         <button
           type="button"
           onClick={onAttachClick}
@@ -278,7 +308,7 @@ export function ChatInputBar({
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
-              void onSubmit(e);
+              void handleFormSubmit(e);
             }
           }}
           placeholder={
@@ -288,7 +318,7 @@ export function ChatInputBar({
                 ? t.queuePlaceholder
                 : t.inputPlaceholder
           }
-          className="composer-input flex-1 bg-transparent text-sm placeholder:text-neutral-400 focus:outline-none px-2 py-2 mobile-input overflow-y-auto scroll-thin"
+          className="composer-input flex-1 bg-transparent text-[13.5px] sm:text-sm leading-snug placeholder:text-neutral-400 focus:outline-none px-1.5 sm:px-2 py-2 mobile-input overflow-y-auto scroll-thin"
         />
         {isLoading && (
           <button
@@ -296,9 +326,9 @@ export function ChatInputBar({
             onClick={onStopGeneration}
             title={t.stopGen}
             aria-label={t.stopGen}
-            className="flex items-center justify-center w-9 h-9 rounded-full bg-neutral-100 text-neutral-600 hover:bg-red-50 hover:text-red-600 transition-colors shrink-0 mb-0.5 cursor-pointer"
+            className="flex items-center justify-center w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-neutral-100 border border-neutral-200/90 text-neutral-700 hover:bg-red-50 hover:text-red-600 transition-colors shrink-0 mb-0.5 cursor-pointer"
           >
-            <Square size={13} className="fill-current" />
+            <Square size={14} className="fill-current" />
           </button>
         )}
         {onOpenVoice && (
@@ -307,20 +337,43 @@ export function ChatInputBar({
             onClick={onOpenVoice}
             title={uiLang === 'de' ? 'Mit Fred sprechen (Live-Sprachmodus)' : 'Talk to Fred (Live Voice Mode)'}
             aria-label={uiLang === 'de' ? 'Mit Fred sprechen' : 'Talk to Fred'}
-            className="flex items-center justify-center w-9 h-9 rounded-full bg-neutral-100 text-neutral-700 hover:bg-red-50 hover:text-red-600 transition-colors shrink-0 mb-0.5 cursor-pointer"
+            className="flex items-center justify-center w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-neutral-100 border border-neutral-200/90 text-neutral-800 hover:bg-red-50 hover:border-red-200 hover:text-red-600 active:scale-95 transition-all shrink-0 mb-0.5 cursor-pointer shadow-2xs"
           >
-            <Mic size={16} />
+            <Mic size={17} />
           </button>
         )}
-        <button
-          type="submit"
-          disabled={!inputValue.trim() && (uploadsDisabled || !attachedFile)}
-          aria-label={isLoading ? t.enqueue : t.send}
-          title={isLoading ? t.enqueue : t.send}
-          className="send-btn flex items-center justify-center w-9 h-9 rounded-full bg-red-600 text-white hover:bg-red-700 disabled:opacity-30 transition-colors shrink-0 mb-0.5 cursor-pointer"
-        >
-          {isLoading ? <ListPlus size={16} /> : <Send size={16} className="ml-0.5" />}
-        </button>
+        <div className="relative shrink-0 mb-0.5">
+          {christmasMode && (
+            <SantaHatIcon className="w-6 h-4 absolute -top-2.5 right-0 rotate-6 pointer-events-none z-10 drop-shadow-xs" />
+          )}
+          {christmasMode && snowBurstId > 0 && (
+            <span key={snowBurstId} aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              {[
+                { tx: '-18px', ty: '-26px' },
+                { tx: '-8px', ty: '-32px' },
+                { tx: '6px', ty: '-30px' },
+                { tx: '20px', ty: '-22px' },
+                { tx: '-22px', ty: '-12px' },
+                { tx: '18px', ty: '-10px' },
+              ].map((p, idx) => (
+                <span
+                  key={idx}
+                  className="xmas-burst-dot"
+                  style={{ '--tx': p.tx, '--ty': p.ty } as React.CSSProperties}
+                />
+              ))}
+            </span>
+          )}
+          <button
+            type="submit"
+            disabled={!inputValue.trim() && (uploadsDisabled || !attachedFile)}
+            aria-label={isLoading ? t.enqueue : t.send}
+            title={isLoading ? t.enqueue : t.send}
+            className={`send-btn relative flex items-center justify-center w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-red-600 text-white hover:bg-red-700 active:scale-95 disabled:opacity-45 transition-all cursor-pointer shadow-sm ${christmasMode ? 'xmas-send-btn' : ''}`}
+          >
+            {isLoading ? <ListPlus size={17} /> : <Send size={17} className="ml-0.5" />}
+          </button>
+        </div>
       </form>
 
       {/* Trust + legal footer (accessible on both mobile & desktop for DE Impressum/Datenschutz compliance) */}

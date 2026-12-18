@@ -19,6 +19,8 @@ import ThinkingIndicator from './components/chat/ThinkingIndicator';
 import ChatMessageItem from './components/chat/ChatMessageItem';
 import ChatHeader from './components/chat/ChatHeader';
 import AppInstallBanner from './components/AppInstallBanner';
+import ChristmasSnow from './components/ChristmasSnow';
+import FredAvatar from './components/FredAvatar';
 import ChatInputBar from './components/chat/ChatInputBar';
 import EmptyChatView from './components/chat/EmptyChatView';
 import MessageText from './components/chat/MessageText';
@@ -52,6 +54,22 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [adminInitialTab, setAdminInitialTab] = useState<'chats' | 'reports' | 'users' | 'system'>('chats');
+  const [justFinished, setJustFinished] = useState(false);
+  const wasLoadingRef = useRef(false);
+  const [christmasMode, setChristmasMode] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('hb_christmas_mode_v1') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const toggleChristmasMode = () => {
+    setChristmasMode((prev) => {
+      const next = !prev;
+      try { window.localStorage.setItem('hb_christmas_mode_v1', next ? '1' : '0'); } catch {}
+      return next;
+    });
+  };
   const [previewDoc, setPreviewDoc] = useState<PreviewDoc | null>(null);
   const [inputValue, setInputValue] = useState('');
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
@@ -114,6 +132,38 @@ export default function App() {
   }, showToast);
 
   const isLoggedIn = Boolean(profile.token);
+
+  // Tauri native desktop listeners: global hotkey focus + external links via system browser
+  useEffect(() => {
+    if (typeof window === 'undefined' || !(window as any).__TAURI_INTERNALS__) return;
+    let unlisten: (() => void) | null = null;
+    void import('@tauri-apps/api/event')
+      .then(({ listen }) =>
+        listen('fred-focus-input', () => {
+          const el = document.querySelector<HTMLTextAreaElement>('textarea.composer-input');
+          el?.focus();
+        })
+      )
+      .then((fn) => { unlisten = fn; })
+      .catch(() => {});
+
+    const onExternalLinkClick = (e: MouseEvent) => {
+      const target = (e.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!target) return;
+      const href = target.getAttribute('href') || '';
+      if (/^https?:\/\//i.test(href) || /^mailto:/i.test(href)) {
+        e.preventDefault();
+        void import('@tauri-apps/plugin-opener')
+          .then(({ openUrl }) => openUrl(href))
+          .catch(() => { window.open(href, '_blank', 'noopener,noreferrer'); });
+      }
+    };
+    document.addEventListener('click', onExternalLinkClick);
+    return () => {
+      document.removeEventListener('click', onExternalLinkClick);
+      if (unlisten) unlisten();
+    };
+  }, []);
 
   // Check server-verified admin privilege (button remains hidden for all regular users)
   useEffect(() => {
@@ -188,6 +238,17 @@ export default function App() {
   });
 
   const isEmpty = messages.length === 1;
+
+  // Brief celebratory proud nod on Fred's avatar right after he finishes a text reply
+  useEffect(() => {
+    if (wasLoadingRef.current && !isLoading && messages.length > 1) {
+      setJustFinished(true);
+      const tmr = window.setTimeout(() => setJustFinished(false), 3200);
+      wasLoadingRef.current = isLoading;
+      return () => window.clearTimeout(tmr);
+    }
+    wasLoadingRef.current = isLoading;
+  }, [isLoading, messages.length]);
 
   const resetChat = () => {
     hookResetChat();
@@ -443,6 +504,8 @@ export default function App() {
         </div>
       )}
 
+      <ChristmasSnow enabled={christmasMode} />
+
       <div
         className="chat-column w-full flex flex-col flex-1 min-h-0 mobile-chat relative"
         onDragOver={e => {
@@ -487,6 +550,8 @@ export default function App() {
           onOpenRoiModal={() => setShowRoiModal(true)}
           isAdmin={isAdmin}
           onOpenAdmin={() => { setAdminInitialTab('chats'); setShowAdmin(true); }}
+          christmasMode={christmasMode}
+          onToggleChristmas={toggleChristmasMode}
         />
 
         <AppInstallBanner uiLang={uiLang} />
@@ -530,6 +595,8 @@ export default function App() {
                   index={index}
                   isLastModel={index === lastModelIdx}
                   isLoading={isLoading}
+                  userTyping={inputValue.trim().length > 0}
+                  justFinished={justFinished}
                   t={t}
                   uiLang={uiLang}
                   conversationId={conversationId}
@@ -545,15 +612,27 @@ export default function App() {
                 t={t}
                 uiLang={uiLang}
                 uploadsDisabled={!FILE_UPLOADS_ENABLED}
+                christmasMode={christmasMode}
+                userTyping={inputValue.trim().length > 0}
                 onUploadClick={handleTriggerFile}
                 onQuickSubmit={(prompt) => { void executeSubmit(prompt, null); }}
               />
             )}
 
             {isLoading && pipeline && (
-              <div className="animate-fade-in flex gap-3">
-                <div className="hidden sm:flex w-8 h-8 rounded-full bg-red-600 items-center justify-center shrink-0 text-white shadow-sm">
-                  <ColletMark size={17} />
+              <div className="animate-fade-in flex gap-3 sm:gap-4 items-start">
+                <div className="flex flex-col items-center gap-1.5 mt-0.5 shrink-0">
+                  <FredAvatar
+                    mood={streamingText ? 'explaining' : 'thinking'}
+                    streamText={streamingText}
+                    size={108}
+                    shape="rounded"
+                  />
+                  <span className="text-[11px] font-bold text-neutral-500">
+                    {streamingText
+                      ? (uiLang === 'de' ? 'Fred spricht…' : 'Fred explaining…')
+                      : (uiLang === 'de' ? 'Fred überlegt…' : 'Fred thinking…')}
+                  </span>
                 </div>
                 {streamingText ? (
                   <div className="flex-1 min-w-0 bg-white border border-neutral-200/90 border-t-2 border-t-red-600 rounded-2xl px-4 sm:px-6 py-4 shadow-xs space-y-2.5">
@@ -619,6 +698,7 @@ export default function App() {
             onPasteFile={acceptDrop}
             dragging={dragging}
             setDragging={setDragging}
+            christmasMode={christmasMode}
           />
         )}
       </div>

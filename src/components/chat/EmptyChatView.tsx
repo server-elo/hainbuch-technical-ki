@@ -13,11 +13,15 @@ import {
 } from 'lucide-react';
 import { T, type UiLang } from '../../i18n';
 import ColletMark from './ColletMark';
+import { SantaHatIcon } from '../ChristmasSnow';
+import FredAvatar from '../FredAvatar';
 
 export interface EmptyChatViewProps {
   t: (typeof T)[keyof typeof T];
   uiLang: UiLang;
   uploadsDisabled?: boolean;
+  christmasMode?: boolean;
+  userTyping?: boolean;
   onUploadClick: () => void;
   /** Immediately submit a selected example prompt. */
   onQuickSubmit?: (prompt: string) => void;
@@ -127,6 +131,8 @@ export function EmptyChatView({
   t,
   uiLang,
   uploadsDisabled = false,
+  christmasMode = true,
+  userTyping = false,
   onUploadClick,
   onQuickSubmit,
 }: EmptyChatViewProps) {
@@ -137,8 +143,28 @@ export function EmptyChatView({
     <div className="animate-slide-up my-auto w-full max-w-3xl mx-auto py-4 sm:py-6 flex flex-col items-center text-center px-1 sm:px-4">
       {/* Hero */}
       <div className="hero-grid w-full flex flex-col items-center">
+        {christmasMode && (
+          <span className="xmas-hero-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold text-red-700 mb-2">
+            <span aria-hidden="true">🎄</span>
+            <span>
+              {isDe ? 'Frohe Weihnachten' : 'Merry Christmas'}
+            </span>
+            <span aria-hidden="true">❄️</span>
+          </span>
+        )}
+        <div className="relative mt-5 mb-3">
+          <FredAvatar mood={userTyping ? 'typing' : 'idle'} size={144} shape="circle" />
+          {christmasMode && (
+            <SantaHatIcon className="w-[108px] h-[76px] absolute -top-[34px] left-1/2 -translate-x-[44%] rotate-[4deg] pointer-events-none drop-shadow-[0_4px_7px_rgba(0,0,0,0.25)] z-10" />
+          )}
+          {userTyping && (
+            <span className="animate-fade-in absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold shadow-xs">
+              {isDe ? 'Ich höre zu…' : 'Listening…'}
+            </span>
+          )}
+        </div>
         <span className="hero-badge mb-2 sm:mb-2.5">
-          <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-red-600 text-white flex items-center justify-center">
+          <span className="relative w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-red-600 text-white flex items-center justify-center">
             <ColletMark size={11} />
           </span>
           {t.heroBadge}

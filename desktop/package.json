@@ -1,7 +1,7 @@
 {
   "name": "hainbuch-technical-advisor-desktop",
   "desktopName": "hainbuch-technical-advisor.desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "HAINBUCH Technical Advisor (Frag den Fred) — Desktop App",
   "main": "main.cjs",
   "homepage": "https://hainbuchki.web.app",

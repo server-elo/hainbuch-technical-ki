@@ -1,0 +1,107 @@
+name: Build HAINBUCH Desktop Apps (Tauri 2)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            os_name: windows
+            tauri_args: "--bundles nsis,msi"
+          - platform: macos-latest
+            os_name: macos
+            tauri_args: "--target universal-apple-darwin --bundles app"
+          - platform: ubuntu-22.04
+            os_name: linux
+            tauri_args: "--bundles deb,appimage"
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os_name == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install Linux Tauri dependencies
+        if: matrix.os_name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build production frontend bundle
+        env:
+          VITE_API_BASE: https://34-141-114-133.sslip.io
+          VITE_APP_KEY: ${{ secrets.APP_KEY }}
+        run: npx vite build
+
+      - name: Build native Tauri 2 installers
+        env:
+          NO_STRIP: "true"
+        run: npx tauri build ${{ matrix.tauri_args }}
+
+      - name: Collect and standardize installer filenames
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out-installers
+          if [ "${{ matrix.os_name }}" = "windows" ]; then
+            cp src-tauri/target/release/bundle/nsis/*-setup.exe out-installers/HAINBUCH-Technical-Advisor-Setup.exe
+            cp src-tauri/target/release/bundle/msi/*.msi out-installers/HAINBUCH-Technical-Advisor.msi
+          elif [ "${{ matrix.os_name }}" = "macos" ]; then
+            rm -rf tmp-dmg
+            mkdir -p tmp-dmg
+            cp -R "src-tauri/target/universal-apple-darwin/release/bundle/macos/HAINBUCH Technical Advisor.app" tmp-dmg/
+            ln -s /Applications tmp-dmg/Applications
+            hdiutil create \
+              -volname "HAINBUCH Technical Advisor" \
+              -srcfolder tmp-dmg \
+              -ov -format UDZO \
+              out-installers/HAINBUCH-Technical-Advisor.dmg
+            rm -rf tmp-dmg
+          elif [ "${{ matrix.os_name }}" = "linux" ]; then
+            cp src-tauri/target/release/bundle/appimage/*.AppImage out-installers/HAINBUCH-Technical-Advisor.AppImage
+            cp src-tauri/target/release/bundle/deb/*.deb out-installers/HAINBUCH-Technical-Advisor.deb
+          fi
+          ls -lh out-installers/
+
+      - name: Upload built installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: hainbuch-desktop-${{ matrix.os_name }}
+          path: out-installers/*
+          retention-days: 30

@@ -40,3 +40,4 @@ ios/DerivedData/
 ios/App/Pods/
 ios/App/App/public/
 desktop/node_modules/
+src-tauri/target/

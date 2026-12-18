@@ -15,7 +15,10 @@ import {
   Bell,
   BellRing,
   ShieldCheck,
+  Snowflake,
+  Pin,
 } from 'lucide-react';
+import { SantaHatIcon } from '../ChristmasSnow';
 import { enableNotifications, getNotificationPermission, getNotificationPermissionAsync, type NotifState } from '../../lib/notifications';
 import { T, type UiLang } from '../../i18n';
 import type { Profile } from '../../lib/profile';
@@ -66,6 +69,8 @@ export interface ChatHeaderProps {
   onOpenRoiModal: () => void;
   isAdmin?: boolean;
   onOpenAdmin?: () => void;
+  christmasMode?: boolean;
+  onToggleChristmas?: () => void;
 }
 
 const GHOST_BTN =
@@ -94,6 +99,8 @@ export function ChatHeader({
   onOpenRoiModal,
   isAdmin,
   onOpenAdmin,
+  christmasMode = true,
+  onToggleChristmas,
 }: ChatHeaderProps) {
   const [showAccount, setShowAccount] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -175,9 +182,20 @@ export function ChatHeader({
   }, [showAccount]);
 
   const [notifState, setNotifState] = useState<NotifState>(() => getNotificationPermission());
+  const [pinnedOnTop, setPinnedOnTop] = useState(false);
+  const isTauriApp = typeof window !== 'undefined' && Boolean((window as any).__TAURI_INTERNALS__);
   const isNativeWrapper =
     typeof window !== 'undefined' &&
-    (Boolean((window as any).hainbuchDesktop?.isDesktop) || Boolean((window as any).Capacitor?.isNativePlatform?.()));
+    (isTauriApp || Boolean((window as any).hainbuchDesktop?.isDesktop) || Boolean((window as any).Capacitor?.isNativePlatform?.()));
+
+  const handleTogglePin = async () => {
+    if (!isTauriApp) return;
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const next = await invoke<boolean>('set_always_on_top', { onTop: !pinnedOnTop });
+      setPinnedOnTop(Boolean(next));
+    } catch {}
+  };
 
   useEffect(() => {
     let alive = true;
@@ -194,6 +212,23 @@ export function ChatHeader({
 
   return (
     <>
+      {christmasMode && (
+        <div className="xmas-lights-strip no-print shrink-0" aria-hidden="true">
+          <div className="xmas-lights-wire">
+            {Array.from({ length: 18 }).map((_, i) => {
+              const cls =
+                i % 4 === 0
+                  ? 'xmas-bulb-red'
+                  : i % 4 === 1
+                    ? 'xmas-bulb-gold'
+                    : i % 4 === 2
+                      ? 'xmas-bulb-green'
+                      : 'xmas-bulb-ice';
+              return <span key={i} className={`xmas-bulb ${cls}`} />;
+            })}
+          </div>
+        </div>
+      )}
       <header className="app-header header-compact border-t-2 border-t-red-600 px-2.5 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between z-40 shrink-0 sticky top-0">
         <button
           type="button"
@@ -201,30 +236,45 @@ export function ChatHeader({
           title={isEmpty ? 'Fred · HAINBUCH Technical Advisor' : t.newChat}
           className={`flex items-center gap-2 sm:gap-2.5 min-w-0 text-left ${!isEmpty && !isLoading ? 'cursor-pointer hover:opacity-85 transition-opacity' : 'cursor-default'}`}
         >
-          <ColletMark size={22} className="text-red-600 shrink-0" />
+          <span className="relative shrink-0 inline-flex items-center justify-center">
+            <ColletMark size={22} className="text-red-600 shrink-0" />
+            {christmasMode && (
+              <SantaHatIcon className="w-5 h-3.5 absolute -top-2.5 -right-1.5 rotate-12 pointer-events-none drop-shadow-2xs" />
+            )}
+          </span>
           <span className="flex flex-col sm:flex-row sm:items-center sm:gap-2.5 min-w-0 leading-none">
-            <span className="hainbuch-brand text-[17px] sm:text-xl font-black tracking-tight text-red-600 leading-none">HAINBUCH</span>
+            <span className="flex items-center gap-1.5 shrink-0">
+              <span className="hainbuch-brand text-[17px] sm:text-xl font-black tracking-tight text-red-600 leading-none whitespace-nowrap">HAINBUCH</span>
+              {llmOnline !== null && (
+                <span
+                  className={`sm:hidden status-dot ${llmOnline ? 'online' : 'limited'}`}
+                  title={llmOnline ? t.online : t.limited}
+                />
+              )}
+            </span>
             <span className="hidden sm:inline h-4 sm:h-5 w-px bg-neutral-200 shrink-0" />
             <span className="subtitle text-[10px] sm:text-sm font-medium text-neutral-500 truncate mt-0.5 sm:mt-0">{t.subtitle}</span>
           </span>
         </button>
 
-        <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-          <StatusDot online={llmOnline} onlineLabel={t.online} limitedLabel={t.limited} />
+        <div className="flex items-center gap-1 shrink-0">
+          <div className="hidden sm:flex items-center">
+            <StatusDot online={llmOnline} onlineLabel={t.online} limitedLabel={t.limited} />
+          </div>
           {isAdmin && onOpenAdmin && (
             <button
               type="button"
               onClick={onOpenAdmin}
               title="Admin Live-Monitor & Tagesberichte"
               aria-label="Admin Live-Monitor"
-              className={`${GHOST_BTN} text-neutral-900 bg-neutral-100 hover:bg-neutral-200/90 font-semibold`}
+              className={`${GHOST_BTN} text-neutral-900 bg-neutral-100 hover:bg-neutral-200/90 font-semibold border border-neutral-200/80`}
             >
               <ShieldCheck size={15} className="text-red-600 shrink-0" />
               <span className="hidden sm:inline">Admin</span>
             </button>
           )}
           {!isNativeWrapper && (
-            <div className="relative">
+            <div className="hidden sm:block relative">
               <a
                 href="/downloads/"
                 title={isDe ? 'App herunterladen (Windows .exe & Android .apk)' : 'Download App (Windows .exe & Android .apk)'}
@@ -235,6 +285,36 @@ export function ChatHeader({
                 <span className="hidden sm:inline font-semibold">App</span>
               </a>
             </div>
+          )}
+          {isTauriApp && (
+            <button
+              type="button"
+              onClick={handleTogglePin}
+              title={
+                pinnedOnTop
+                  ? (isDe ? 'Immer im Vordergrund deaktivieren' : 'Unpin window')
+                  : (isDe ? 'Fenster über CAD/CAM anheften (Immer im Vordergrund)' : 'Pin window above CAD/CAM (Always on top)')
+              }
+              aria-label={isDe ? 'Immer im Vordergrund' : 'Always on top'}
+              className={`${GHOST_BTN} ${pinnedOnTop ? 'text-red-600 bg-red-50 border border-red-200/80' : ''}`}
+            >
+              <Pin size={14} className={`shrink-0 ${pinnedOnTop ? 'fill-current' : ''}`} />
+            </button>
+          )}
+          {onToggleChristmas && (
+            <button
+              type="button"
+              onClick={onToggleChristmas}
+              title={
+                christmasMode
+                  ? (isDe ? 'Weihnachts-Schnee ausschalten' : 'Turn off Christmas snow')
+                  : (isDe ? 'Weihnachts-Schnee einschalten' : 'Turn on Christmas snow')
+              }
+              aria-label={isDe ? 'Weihnachtsthema umschalten' : 'Toggle Christmas theme'}
+              className={`hidden sm:flex ${GHOST_BTN} ${christmasMode ? 'text-sky-600 bg-sky-50/90 hover:bg-sky-100/90 hover:text-sky-700' : ''}`}
+            >
+              <Snowflake size={15} className={`shrink-0 ${christmasMode ? 'animate-spin [animation-duration:12s]' : ''}`} />
+            </button>
           )}
           {notifState !== 'unsupported' && (
             <button
@@ -248,7 +328,7 @@ export function ChatHeader({
                     : (isDe ? 'Benachrichtigung aktivieren, wenn Fred fertig ist' : 'Notify me when Fred finishes')
               }
               aria-label={isDe ? 'Benachrichtigungen' : 'Notifications'}
-              className={`${GHOST_BTN} relative ${notifState === 'granted' ? 'text-emerald-700 hover:text-emerald-800' : ''}`}
+              className={`hidden sm:flex ${GHOST_BTN} relative ${notifState === 'granted' ? 'text-emerald-700 hover:text-emerald-800' : ''}`}
             >
               {notifState === 'granted' ? (
                 <BellRing size={15} className="shrink-0" />
@@ -264,7 +344,7 @@ export function ChatHeader({
             onClick={onOpenHistory}
             title={t.history}
             aria-label={t.history}
-            className={GHOST_BTN}
+            className={`${GHOST_BTN} w-9 px-0 sm:w-auto sm:px-2.5 border border-neutral-200/70 sm:border-transparent bg-white sm:bg-transparent`}
           >
             <History size={15} className="shrink-0" />
           </button>
@@ -272,7 +352,7 @@ export function ChatHeader({
             onClick={onOpenCountry}
             title={`${t.country} / ${t.language}`}
             aria-label={`${t.country} / ${t.language}`}
-            className={GHOST_BTN}
+            className={`hidden sm:flex ${GHOST_BTN}`}
           >
             <Globe size={15} className="shrink-0" />
             {profile.country && <span className="font-mono text-[11px] font-bold">{profile.country}</span>}
@@ -441,6 +521,74 @@ export function ChatHeader({
               <Clock size={13} className="text-red-600 group-hover:rotate-45 transition-transform shrink-0" />
               <span>{t.timeCalc}</span>
             </button>
+
+            {/* Mobile-only clean pill buttons (keeps top header uncluttered so HAINBUCH never clips) */}
+            <button
+              type="button"
+              onClick={onOpenCountry}
+              title={`${t.country} / ${t.language}`}
+              aria-label={`${t.country} / ${t.language}`}
+              className="sm:hidden flex items-center gap-1 px-2.5 rounded-xl bg-white border border-neutral-200/90 shadow-2xs text-[11px] font-bold text-neutral-700 h-8 shrink-0 whitespace-nowrap cursor-pointer"
+            >
+              <Globe size={13} className="text-neutral-600 shrink-0" />
+              <span className="font-mono">{profile.country || uiLang.toUpperCase()}</span>
+            </button>
+
+            {notifState !== 'unsupported' && (
+              <button
+                type="button"
+                onClick={handleToggleNotif}
+                aria-label={isDe ? 'Benachrichtigungen' : 'Notifications'}
+                className={`sm:hidden relative flex items-center justify-center w-8 h-8 rounded-xl border shadow-2xs shrink-0 cursor-pointer ${
+                  notifState === 'granted'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    : 'bg-white border-neutral-200/90 text-neutral-600'
+                }`}
+              >
+                {notifState === 'granted' ? <BellRing size={13} /> : <Bell size={13} />}
+              </button>
+            )}
+
+            {isTauriApp && (
+            <button
+              type="button"
+              onClick={handleTogglePin}
+              title={
+                pinnedOnTop
+                  ? (isDe ? 'Immer im Vordergrund deaktivieren' : 'Unpin window')
+                  : (isDe ? 'Fenster über CAD/CAM anheften (Immer im Vordergrund)' : 'Pin window above CAD/CAM (Always on top)')
+              }
+              aria-label={isDe ? 'Immer im Vordergrund' : 'Always on top'}
+              className={`${GHOST_BTN} ${pinnedOnTop ? 'text-red-600 bg-red-50 border border-red-200/80' : ''}`}
+            >
+              <Pin size={14} className={`shrink-0 ${pinnedOnTop ? 'fill-current' : ''}`} />
+            </button>
+          )}
+          {onToggleChristmas && (
+              <button
+                type="button"
+                onClick={onToggleChristmas}
+                aria-label={isDe ? 'Weihnachtsthema umschalten' : 'Toggle Christmas theme'}
+                className={`sm:hidden flex items-center justify-center w-8 h-8 rounded-xl border shadow-2xs shrink-0 cursor-pointer ${
+                  christmasMode
+                    ? 'bg-sky-50 border-sky-200 text-sky-600'
+                    : 'bg-white border-neutral-200/90 text-neutral-500'
+                }`}
+              >
+                <Snowflake size={13} className={christmasMode ? 'animate-spin [animation-duration:12s]' : ''} />
+              </button>
+            )}
+
+            {!isNativeWrapper && (
+              <a
+                href="/downloads/"
+                aria-label={isDe ? 'App Downloads' : 'App Downloads'}
+                className="sm:hidden flex items-center gap-1 px-2.5 rounded-xl bg-red-50 border border-red-200/80 shadow-2xs text-[11px] font-bold text-red-700 h-8 shrink-0 whitespace-nowrap no-underline"
+              >
+                <Download size={12} className="shrink-0" />
+                <span>App</span>
+              </a>
+            )}
           </div>
         </div>
       </div>

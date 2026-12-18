@@ -14,6 +14,11 @@ function getDesktopBridge(): DesktopBridge | null {
   return b && b.isDesktop ? b : null;
 }
 
+export function isTauriDesktop(): boolean {
+  if (typeof window === 'undefined') return false;
+  return Boolean((window as any).__TAURI_INTERNALS__);
+}
+
 function isCapacitorNative(): boolean {
   if (typeof window === 'undefined') return false;
   try {
@@ -62,6 +67,7 @@ async function ensureCapacitorChannel(): Promise<void> {
 
 export function isNotificationSupported(): boolean {
   if (typeof window === 'undefined') return false;
+  if (isTauriDesktop()) return true;
   if (getDesktopBridge()) return true;
   if (isCapacitorNative()) return true;
   return 'Notification' in window;
@@ -69,6 +75,7 @@ export function isNotificationSupported(): boolean {
 
 export function getNotificationPermission(): NotifState {
   if (typeof window === 'undefined') return 'unsupported';
+  if (isTauriDesktop()) return 'granted';
   if (getDesktopBridge()) return 'granted';
   if (isCapacitorNative()) return 'default';
   if (!('Notification' in window)) return 'unsupported';
@@ -77,6 +84,15 @@ export function getNotificationPermission(): NotifState {
 
 export async function getNotificationPermissionAsync(): Promise<NotifState> {
   if (typeof window === 'undefined') return 'unsupported';
+  if (isTauriDesktop()) {
+    try {
+      const mod = await import('@tauri-apps/plugin-notification');
+      const ok = await mod.isPermissionGranted();
+      return ok ? 'granted' : 'default';
+    } catch {
+      return 'granted';
+    }
+  }
   if (getDesktopBridge()) return 'granted';
   if (isCapacitorNative()) {
     try {
@@ -146,6 +162,30 @@ async function fireNativeOrWebNotification(
   opts: { force?: boolean; conversationId?: string | null } = {}
 ): Promise<void> {
   const force = Boolean(opts.force);
+
+  // 0. Native Tauri 2 Desktop (Windows / macOS / Linux)
+  if (isTauriDesktop()) {
+    if (!force && !isAppBackgrounded()) return;
+    try {
+      const notif = await import('@tauri-apps/plugin-notification');
+      let granted = await notif.isPermissionGranted();
+      if (!granted) {
+        const res = await notif.requestPermission();
+        granted = res === 'granted';
+      }
+      if (granted) {
+        notif.sendNotification({ title, body });
+      }
+      if (!force) {
+        const core = await import('@tauri-apps/api/core');
+        void core.invoke('request_window_attention').catch(() => {});
+      }
+    } catch (err) {
+      console.warn('[tauri-notif] failed:', err);
+    }
+    return;
+  }
+
   const desktop = getDesktopBridge();
 
   // 1. Native Desktop (Windows / macOS / Linux via Electron)
@@ -241,6 +281,24 @@ export async function enableNotifications(
     ? 'Du wirst automatisch benachrichtigt, sobald Fred eine Antwort im Hintergrund fertigstellt.'
     : 'You will be notified automatically whenever Fred finishes an answer in the background.';
 
+  // 0. Tauri 2 Desktop (Windows / macOS / Linux)
+  if (isTauriDesktop()) {
+    try {
+      const notif = await import('@tauri-apps/plugin-notification');
+      let granted = await notif.isPermissionGranted();
+      if (!granted) {
+        const res = await notif.requestPermission();
+        granted = res === 'granted';
+      }
+      if (granted && sendTest) {
+        await fireNativeOrWebNotification(testTitle, testBody, { force: true });
+      }
+      return granted ? 'granted' : 'denied';
+    } catch {
+      return 'granted';
+    }
+  }
+
   // 1. Electron Desktop (Windows / macOS / Linux)
   if (getDesktopBridge()) {
     if (sendTest) {
@@ -293,7 +351,7 @@ export async function enableNotifications(
 }
 
 export async function syncPushSubscriptionIfGranted(isAuthenticated: boolean): Promise<void> {
-  if (getDesktopBridge() || isCapacitorNative()) return;
+  if (isTauriDesktop() || getDesktopBridge() || isCapacitorNative()) return;
   if (!isAuthenticated || !isNotificationSupported()) return;
   if (Notification.permission !== 'granted') return;
   await subscribeWebPushIfPossible();

@@ -4,10 +4,10 @@ import type { ChatMessage, ClampingDossier } from '../../types';
 import { T, type UiLang } from '../../i18n';
 import { resolveSetupSheet } from '../../utils';
 import type { SetupSheetData } from '../SetupSheetModal';
-import ColletMark from './ColletMark';
 import MessageText from './MessageText';
 import AnalysisBlock from './AnalysisBlock';
 import ErrorBubble from './ErrorBubble';
+import FredAvatar from '../FredAvatar';
 import { FeedbackButtons, PdfButton, CopyButton, messageToText } from './MessageActions';
 
 export interface ChatMessageItemProps {
@@ -15,6 +15,8 @@ export interface ChatMessageItemProps {
   index: number;
   isLastModel?: boolean;
   isLoading?: boolean;
+  userTyping?: boolean;
+  justFinished?: boolean;
   t: (typeof T)[keyof typeof T];
   uiLang: UiLang;
   conversationId?: string | null;
@@ -64,6 +66,8 @@ export function ChatMessageItem({
   index,
   isLastModel,
   isLoading,
+  userTyping = false,
+  justFinished = false,
   t,
   uiLang,
   conversationId,
@@ -185,9 +189,31 @@ export function ChatMessageItem({
   // Model responses: open Engineering Dossier layout for full-width readability
   return (
     <div className="animate-slide-up msg-group flex gap-3 items-start">
-      <div className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center shrink-0 bg-red-600 text-white shadow-sm mt-0.5">
-        <ColletMark size={17} />
-      </div>
+      {isLastModel && !isLoading ? (
+        <div className="shrink-0 mt-0.5">
+          <FredAvatar
+            mood={
+              msg.error && !hasPartialError
+                ? 'thinking'
+                : justFinished
+                  ? 'happy'
+                  : userTyping
+                    ? 'typing'
+                    : 'idle'
+            }
+            size={88}
+            shape="rounded"
+          />
+        </div>
+      ) : (
+        <div className="hidden sm:flex w-14 h-14 rounded-xl overflow-hidden shrink-0 ring-2 ring-red-600/20 shadow-sm mt-0.5 bg-neutral-900">
+          <img
+            src="/avatar/fred_thumb.webp"
+            alt="Fred"
+            className="w-full h-full object-cover object-top"
+          />
+        </div>
+      )}
       <div
         className={`flex-1 min-w-0 rounded-2xl transition-all ${
           msg.error && !hasPartialError

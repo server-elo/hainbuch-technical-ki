@@ -13,7 +13,7 @@
     de: {
       navTitle: 'App Downloads',
       navOpen: 'Web-App öffnen →',
-      livePill: 'v1.0 · 24/7 Cloud Live · Windows, macOS, Linux, Android & iOS',
+      livePill: 'v1.1 · 24/7 Cloud Live · Windows, macOS, Linux, Android & iOS',
       heroSub: 'Installieren Sie Fred direkt auf Windows, Mac, Linux, Android oder iPhone – für blitzschnelle Spannmittel-Empfehlungen, Zerspanungsdaten und Voice Live.',
       allPlatforms: 'Alle Plattformen ↓',
       metaUpdates: '· Automatische Cloud-Updates',
@@ -86,7 +86,7 @@
     en: {
       navTitle: 'App Downloads',
       navOpen: 'Open Web App →',
-      livePill: 'v1.0 · 24/7 Cloud Live · Windows, macOS, Linux, Android & iOS',
+      livePill: 'v1.1 · 24/7 Cloud Live · Windows, macOS, Linux, Android & iOS',
       heroSub: 'Install Fred directly on Windows, Mac, Linux, Android, or iPhone for instant workholding recommendations, machining data, and Voice Live.',
       allPlatforms: 'All platforms ↓',
       metaUpdates: '· Automatic cloud updates',

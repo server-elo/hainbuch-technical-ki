@@ -23,6 +23,7 @@ function detectPlatform(): PlatformKind {
 
 function isRunningAsApp(): boolean {
   if (typeof window === 'undefined') return true;
+  if ((window as any).__TAURI_INTERNALS__) return true;
   if ((window as any).hainbuchDesktop?.isDesktop) return true;
   if ((window as any).Capacitor?.isNativePlatform?.()) return true;
   if (window.matchMedia?.('(display-mode: standalone)')?.matches) return true;
@@ -57,10 +58,12 @@ export default function AppInstallBanner({ uiLang }: { uiLang: UiLang }) {
   let headline = isDe
     ? 'HAINBUCH Technical Advisor als App verfügbar'
     : 'HAINBUCH Technical Advisor App available';
+  let shortHeadline = isDe ? 'HAINBUCH App' : 'HAINBUCH App';
   let sub = isDe
     ? 'Für Windows (.exe), macOS (.dmg), Linux (.AppImage/.deb), Android (.apk) und iPhone.'
     : 'Available for Windows (.exe), macOS (.dmg), Linux (.AppImage/.deb), Android (.apk), and iPhone.';
   let primaryLabel = isDe ? 'Downloads öffnen' : 'Open Downloads';
+  let shortPrimaryLabel = isDe ? 'Downloads' : 'Downloads';
   let primaryHref = '/downloads/';
   let primaryDownload = false;
   let showSecondary = false;
@@ -95,10 +98,12 @@ export default function AppInstallBanner({ uiLang }: { uiLang: UiLang }) {
     headline = isDe
       ? 'Android-App verfügbar — HAINBUCH Technical Advisor (.apk)'
       : 'Android App available — HAINBUCH Technical Advisor (.apk)';
+    shortHeadline = isDe ? 'Android-App (.apk)' : 'Android App (.apk)';
     sub = isDe
       ? 'Direkt auf deinem Android-Smartphone installieren inkl. Voice Live.'
       : 'Install directly on your Android phone including Voice Live.';
     primaryLabel = isDe ? 'Android .apk laden' : 'Download Android .apk';
+    shortPrimaryLabel = isDe ? 'APK laden' : 'Get APK';
     primaryHref = `${DOWNLOAD_BASE}/HAINBUCH-Technical-Advisor.apk`;
     primaryDownload = true;
     showSecondary = true;
@@ -107,10 +112,12 @@ export default function AppInstallBanner({ uiLang }: { uiLang: UiLang }) {
     headline = isDe
       ? 'Als iPhone-App installieren'
       : 'Install as iPhone App';
+    shortHeadline = isDe ? 'Als iPhone-App nutzen' : 'Use as iPhone App';
     sub = isDe
       ? 'Tippe in Safari unten auf Teilen (↑) → „Zum Home-Bildschirm“.'
       : 'In Safari, tap Share (↑) at the bottom → “Add to Home Screen”.';
     primaryLabel = isDe ? 'Alle Downloads' : 'All Downloads';
+    shortPrimaryLabel = isDe ? 'Anleitung' : 'Guide';
     primaryHref = '/downloads/';
     primaryDownload = false;
     showSecondary = false;
@@ -138,7 +145,8 @@ export default function AppInstallBanner({ uiLang }: { uiLang: UiLang }) {
           <Icon size={15} />
         </span>
         <div className="min-w-0 leading-snug">
-          <div className="font-semibold text-neutral-900 truncate">{headline}</div>
+          <div className="font-semibold text-neutral-900 truncate sm:hidden">{shortHeadline}</div>
+          <div className="font-semibold text-neutral-900 truncate hidden sm:block">{headline}</div>
           <div className="text-[11px] text-neutral-500 hidden sm:block truncate">{sub}</div>
         </div>
       </div>
@@ -147,10 +155,11 @@ export default function AppInstallBanner({ uiLang }: { uiLang: UiLang }) {
         <a
           href={primaryHref}
           {...(primaryDownload ? { download: '' } : {})}
-          className="inline-flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white font-semibold text-[11px] sm:text-xs px-2.5 sm:px-3 py-1.5 rounded-lg transition-colors no-underline whitespace-nowrap shadow-xs"
+          className="inline-flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white font-semibold text-xs px-3 py-1.5 rounded-xl transition-colors no-underline whitespace-nowrap shadow-xs"
         >
           <Download size={13} className="shrink-0" />
-          <span>{primaryLabel}</span>
+          <span className="sm:hidden">{shortPrimaryLabel}</span>
+          <span className="hidden sm:inline">{primaryLabel}</span>
         </a>
         {showSecondary && (
           <a
