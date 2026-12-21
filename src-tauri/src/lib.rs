@@ -138,8 +138,8 @@ pub fn run() {
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.with_webview(|platform_webview| {
                     use webkit2gtk::{
-                        glib::Cast, PermissionRequestExt, SettingsExt, UserMediaPermissionRequest,
-                        UserMediaPermissionRequestExt, WebViewExt,
+                        glib::object::Cast, PermissionRequestExt, SettingsExt,
+                        UserMediaPermissionRequest, UserMediaPermissionRequestExt, WebViewExt,
                     };
                     let wv = platform_webview.inner();
                     if let Some(settings) = WebViewExt::settings(&wv) {
