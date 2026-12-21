@@ -75,8 +75,6 @@ jobs:
             libssl-dev \
             libgtk-3-dev \
             libxdo-dev \
-            libgstreamer1.0-dev \
-            libgstreamer-plugins-base1.0-dev \
             gstreamer1.0-plugins-good \
             xdg-utils
 
