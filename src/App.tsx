@@ -142,6 +142,7 @@ export default function App() {
   // Tauri native desktop listeners: global hotkey focus + external links via system browser
   useEffect(() => {
     if (typeof window === 'undefined' || !(window as any).__TAURI_INTERNALS__) return;
+    let cancelled = false;
     let unlisten: (() => void) | null = null;
     void import('@tauri-apps/api/event')
       .then(({ listen }) =>
@@ -150,7 +151,10 @@ export default function App() {
           el?.focus();
         })
       )
-      .then((fn) => { unlisten = fn; })
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlisten = fn;
+      })
       .catch(() => {});
 
     const onExternalLinkClick = (e: MouseEvent) => {
@@ -166,6 +170,7 @@ export default function App() {
     };
     document.addEventListener('click', onExternalLinkClick);
     return () => {
+      cancelled = true;
       document.removeEventListener('click', onExternalLinkClick);
       if (unlisten) unlisten();
     };
@@ -190,6 +195,9 @@ export default function App() {
           if (p.get('admin') === 'reports') {
             setAdminInitialTab('reports');
             setShowAdmin(true);
+            p.delete('admin');
+            const qs = p.toString();
+            window.history.replaceState({}, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
           }
         }
       })
@@ -268,7 +276,6 @@ export default function App() {
     setShowVoice(false);
     authLogout();
     setHistItems([]);
-    resetChat();
   };
 
   const handleDeleteAccount = async () => {
@@ -276,7 +283,6 @@ export default function App() {
     if (ok) {
       setShowVoice(false);
       setHistItems([]);
-      resetChat();
     }
     return ok;
   };
@@ -385,13 +391,58 @@ export default function App() {
     return false;
   };
 
+  // Handle ?conv=<id> deep-links on boot & live notification taps (Web SW / Capacitor Android & iOS)
+  const openConversationRef = useRef(openConversation);
+  openConversationRef.current = openConversation;
+  const isAdminRef = useRef(isAdmin);
+  isAdminRef.current = isAdmin;
+
+  useEffect(() => {
+    if (!profile.token || typeof window === 'undefined') return;
+    const p = new URLSearchParams(window.location.search);
+    const convParam = p.get('conv');
+    if (convParam) {
+      p.delete('conv');
+      const qs = p.toString();
+      window.history.replaceState({}, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+      void openConversationRef.current(convParam);
+    }
+  }, [profile.token]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onNotifNav = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ url?: string; conversationId?: string | null }>).detail;
+      if (!detail) return;
+      let convId = detail.conversationId || '';
+      if (!convId && detail.url) {
+        try {
+          const u = new URL(detail.url, window.location.origin);
+          if (u.searchParams.get('admin') === 'reports' && isAdminRef.current) {
+            setAdminInitialTab('reports');
+            setShowAdmin(true);
+            return;
+          }
+          convId = u.searchParams.get('conv') || '';
+        } catch {}
+      }
+      if (convId) {
+        void openConversationRef.current(convId);
+      }
+    };
+    window.addEventListener('hb-open-notification-url', onNotifNav);
+    return () => window.removeEventListener('hb-open-notification-url', onNotifNav);
+  }, []);
+
   // Native mobile (Capacitor Android/iOS): status bar, hardware back button & Chrome Custom Tabs
   useEffect(() => {
     if (!isNativeMobile()) return;
     void configureNativeStatusBar();
+    let cancelled = false;
     let cleanupBack: (() => void) | null = null;
     void registerAndroidBackHandler(() => handleBackRef.current()).then((fn) => {
-      cleanupBack = fn;
+      if (cancelled) fn();
+      else cleanupBack = fn;
     });
 
     const onNativeLinkClick = (e: MouseEvent) => {
@@ -407,6 +458,7 @@ export default function App() {
     };
     document.addEventListener('click', onNativeLinkClick);
     return () => {
+      cancelled = true;
       document.removeEventListener('click', onNativeLinkClick);
       if (cleanupBack) cleanupBack();
     };
@@ -444,12 +496,16 @@ export default function App() {
     return (await sendChat(nextMsgs, machineForRequest)) ?? null;
   };
 
-  // Queue runner
+  // Queue runner (guarded against concurrent File-to-base64 double-dequeue)
+  const submittingQueueRef = useRef(false);
   useEffect(() => {
-    if (!isLoading && queuedMessages.length > 0) {
+    if (!isLoading && !submittingQueueRef.current && queuedMessages.length > 0) {
       const nextItem = queuedMessages[0];
+      submittingQueueRef.current = true;
       setQueuedMessages(prev => prev.slice(1));
-      void executeSubmit(nextItem.text, nextItem.file);
+      void executeSubmit(nextItem.text, nextItem.file).finally(() => {
+        submittingQueueRef.current = false;
+      });
     }
   }, [isLoading, queuedMessages, setQueuedMessages]);
 
@@ -477,7 +533,7 @@ export default function App() {
 
   const onAuthSaved = (r: { email: string; displayName: string; country: string; token: string }) => {
     handleAuthSaved(r);
-    void refreshHistList();
+    void refreshHistList('', true);
   };
 
   const acceptDrop = (f: File | undefined) => {
@@ -720,7 +776,10 @@ export default function App() {
                 .join('\n')
                 .slice(-9500)}
               onClose={() => setShowVoice(false)}
-              onDispatchToChat={(prompt) => executeSubmit(prompt, null)}
+              onDispatchToChat={(prompt) => {
+                if (isLoading) stopGeneration();
+                return executeSubmit(prompt, null);
+              }}
             />
           </Suspense>
         ) : (

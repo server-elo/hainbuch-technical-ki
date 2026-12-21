@@ -65,11 +65,22 @@ function sendError(req, res, statusCode, code, extraHeaders = {}, message) {
 }
 
 function requireAppKey(req, res, appKey) {
-  if (appKey && req.headers?.["x-app-key"] !== appKey) {
+  if (!appKey) return true;
+  const provided = String(req.headers?.["x-app-key"] || "");
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(String(appKey), "utf8");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     sendError(req, res, 401, "unauthorized");
     return false;
   }
   return true;
+}
+
+function timingSafeMatch(provided, expected) {
+  const a = Buffer.from(String(provided || ""), "utf8");
+  const b = Buffer.from(String(expected || ""), "utf8");
+  if (!b.length || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
 }
 
 /**
@@ -81,6 +92,7 @@ function readJsonBody(req, limitBytes = 256 * 1024) {
     const chunks = [];
     let totalBytes = 0;
     let done = false;
+    let ended = false;
     const finish = (v) => {
       if (!done) {
         done = true;
@@ -93,7 +105,7 @@ function readJsonBody(req, limitBytes = 256 * 1024) {
       const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), "utf8");
       totalBytes += buf.length;
       if (totalBytes > limitBytes) {
-        try { req.destroy(); } catch {}
+        try { req.pause(); } catch {}
         finish({ __tooLarge: true });
         return;
       }
@@ -101,6 +113,7 @@ function readJsonBody(req, limitBytes = 256 * 1024) {
     });
 
     req.on("end", () => {
+      ended = true;
       if (done) return;
       try {
         const raw = chunks.length ? Buffer.concat(chunks, totalBytes).toString("utf8") : "";
@@ -110,6 +123,10 @@ function readJsonBody(req, limitBytes = 256 * 1024) {
       }
     });
 
+    req.on("aborted", () => finish({ __invalid: true }));
+    req.on("close", () => {
+      if (!ended) finish({ __invalid: true });
+    });
     req.on("error", () => finish({ __invalid: true }));
   });
 }
@@ -119,5 +136,6 @@ module.exports = {
   sendJson,
   sendError,
   requireAppKey,
+  timingSafeMatch,
   readJsonBody,
 };

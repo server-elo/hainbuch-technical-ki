@@ -1,6 +1,28 @@
-import { apiFetch, apiJson } from './apiClient';
+import { apiFetch, apiHeaders, apiJson } from './apiClient';
 
 export type NotifState = 'granted' | 'denied' | 'default' | 'unsupported';
+export const ANDROID_PUSH_CHANNEL_ID = 'fred-replies-v2';
+
+function notifyPermissionChanged(state: NotifState) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent('hb-notif-permission-changed', { detail: state }));
+  } catch {}
+}
+
+function dispatchNotificationNavigation(url?: string | null, conversationId?: string | null) {
+  if (typeof window === 'undefined') return;
+  const cleanUrl = (url && url.startsWith('/'))
+    ? url
+    : (conversationId ? `/?conv=${encodeURIComponent(conversationId)}` : '/');
+  try {
+    window.dispatchEvent(
+      new CustomEvent('hb-open-notification-url', {
+        detail: { url: cleanUrl, conversationId: conversationId || null },
+      })
+    );
+  } catch {}
+}
 
 interface DesktopBridge {
   isDesktop?: boolean;
@@ -46,8 +68,11 @@ function isAppBackgrounded(): boolean {
 
 let capChannelCreated = false;
 let capPushListenersAttached = false;
+let swMessageListenerAttached = false;
 let cachedFcmToken: string | null = null;
 let lastRegisteredFcmToken: string | null = null;
+let fcmUploadInFlight: Promise<boolean> | null = null;
+let fcmTokenWaiters: Array<() => void> = [];
 let isCurrentlyAuthenticated = false;
 
 async function getCapLocalNotifications() {
@@ -71,28 +96,27 @@ async function getCapPushNotifications() {
 async function ensureCapacitorChannel(): Promise<void> {
   if (capChannelCreated || !isCapacitorNative()) return;
   try {
+    // Omit `sound` so Android uses the system default notification sound (passing 'default' resolves to missing res/raw/default!)
     const ln = await getCapLocalNotifications();
     if (ln && typeof ln.createChannel === 'function') {
       await ln.createChannel({
-        id: 'fred-replies',
+        id: ANDROID_PUSH_CHANNEL_ID,
         name: 'HAINBUCH Fred',
         description: 'Push-Benachrichtigungen für Antworten & Berichte von Fred',
         importance: 4,
         visibility: 1,
         vibration: true,
-        sound: 'default',
       });
     }
     const pn = await getCapPushNotifications();
     if (pn && typeof pn.createChannel === 'function') {
       await pn.createChannel({
-        id: 'fred-replies',
+        id: ANDROID_PUSH_CHANNEL_ID,
         name: 'HAINBUCH Fred',
         description: 'Push-Benachrichtigungen für Antworten & Berichte von Fred',
         importance: 4,
         visibility: 1,
         vibration: true,
-        sound: 'default',
       });
     }
     capChannelCreated = true;
@@ -104,60 +128,79 @@ async function ensureCapacitorChannel(): Promise<void> {
 async function uploadFcmTokenToServer(token: string): Promise<boolean> {
   const clean = String(token || '').trim();
   if (!clean || !isCurrentlyAuthenticated) return false;
+  const p = (async () => {
+    try {
+      await apiJson('/api/push/register-device', {
+        method: 'POST',
+        body: JSON.stringify({ token: clean, platform: getCapacitorPlatform() }),
+        timeoutMs: 8000,
+        retryTransient: true,
+      });
+      lastRegisteredFcmToken = clean;
+      return true;
+    } catch (err) {
+      console.warn('[push/fcm] register-device failed:', err);
+      return false;
+    }
+  })();
+  fcmUploadInFlight = p;
   try {
-    await apiJson('/api/push/register-device', {
-      method: 'POST',
-      body: JSON.stringify({ token: clean, platform: getCapacitorPlatform() }),
-      timeoutMs: 8000,
-      retryTransient: true,
-    });
-    lastRegisteredFcmToken = clean;
-    return true;
-  } catch (err) {
-    console.warn('[push/fcm] register-device failed:', err);
-    return false;
+    return await p;
+  } finally {
+    if (fcmUploadInFlight === p) fcmUploadInFlight = null;
+    const waiters = fcmTokenWaiters.splice(0);
+    for (const w of waiters) {
+      try { w(); } catch {}
+    }
   }
+}
+
+function attachSwNotificationBridge(): void {
+  if (swMessageListenerAttached || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  swMessageListenerAttached = true;
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    const data = event.data as { type?: string; url?: string; conversationId?: string | null } | null;
+    if (data && data.type === 'OPEN_NOTIFICATION_URL') {
+      dispatchNotificationNavigation(data.url, data.conversationId);
+    }
+  });
 }
 
 async function attachCapacitorPushListeners(): Promise<void> {
   if (capPushListenersAttached || !isCapacitorNative()) return;
-  const pn = await getCapPushNotifications();
-  if (!pn) return;
   capPushListenersAttached = true;
 
   try {
-    await pn.addListener('registration', (token) => {
-      if (token?.value) {
-        cachedFcmToken = token.value;
-        void uploadFcmTokenToServer(token.value);
-      }
-    });
+    const pn = await getCapPushNotifications();
+    if (pn) {
+      await pn.addListener('registration', (token) => {
+        if (token?.value) {
+          cachedFcmToken = token.value;
+          void uploadFcmTokenToServer(token.value);
+        }
+      });
 
-    await pn.addListener('registrationError', (err) => {
-      console.warn('[push/fcm] registrationError:', err);
-    });
+      await pn.addListener('registrationError', (err) => {
+        console.warn('[push/fcm] registrationError:', err);
+      });
 
-    await pn.addListener('pushNotificationReceived', (notification) => {
-      // Show a crisp local banner even when user has the app open in foreground
-      const title = notification?.title || 'HAINBUCH Fred';
-      const body = notification?.body || '';
-      const convId = (notification?.data as any)?.conversationId || null;
-      if (body) {
-        void fireNativeOrWebNotification(title, body, { force: true, conversationId: convId });
-      }
-    });
+      // Foreground presentation is handled natively by Capacitor PushNotifications.presentationOptions
+      // (['badge', 'sound', 'banner', 'list']) on both Android & iOS — never double-post via LocalNotifications.
+      await pn.addListener('pushNotificationReceived', () => {});
 
-    await pn.addListener('pushNotificationActionPerformed', (action) => {
-      const data = (action?.notification?.data || {}) as Record<string, string>;
-      const url = data.url || (data.conversationId ? `/?conv=${encodeURIComponent(data.conversationId)}` : '');
-      if (url && typeof window !== 'undefined' && url.startsWith('/')) {
-        try {
-          if (window.location.pathname + window.location.search !== url) {
-            window.location.href = url;
-          }
-        } catch {}
-      }
-    });
+      await pn.addListener('pushNotificationActionPerformed', (action) => {
+        const data = (action?.notification?.data || {}) as Record<string, string>;
+        dispatchNotificationNavigation(data.url || null, data.conversationId || null);
+      });
+    }
+
+    const ln = await getCapLocalNotifications();
+    if (ln) {
+      await ln.addListener('localNotificationActionPerformed', (action) => {
+        const extra = (action?.notification?.extra || {}) as Record<string, string>;
+        dispatchNotificationNavigation(extra.url || null, extra.conversationId || null);
+      });
+    }
   } catch (err) {
     console.warn('[push/fcm] listener setup error:', err);
   }
@@ -217,9 +260,11 @@ async function registerCapacitorPush(requestPermission: boolean): Promise<NotifS
 let desktopSseAbort: AbortController | null = null;
 let desktopSseTimer: number | null = null;
 let desktopSseRunning = false;
+let desktopSseGen = 0;
 
 export function stopDesktopPushStream(): void {
   desktopSseRunning = false;
+  desktopSseGen += 1;
   if (desktopSseTimer !== null && typeof window !== 'undefined') {
     window.clearTimeout(desktopSseTimer);
     desktopSseTimer = null;
@@ -230,25 +275,36 @@ export function stopDesktopPushStream(): void {
   }
 }
 
-export function startDesktopPushStream(): void {
+export function startDesktopPushStream(forceRestart = false): void {
   if (!isTauriDesktop() && !getDesktopBridge()) return;
-  if (desktopSseRunning || !isCurrentlyAuthenticated) return;
+  if (!isCurrentlyAuthenticated) return;
+  if (desktopSseRunning && !forceRestart) return;
+  stopDesktopPushStream();
   desktopSseRunning = true;
+  const gen = ++desktopSseGen;
 
   let backoffMs = 3000;
 
   const connect = async () => {
-    if (!desktopSseRunning || !isCurrentlyAuthenticated) return;
+    if (!desktopSseRunning || !isCurrentlyAuthenticated || gen !== desktopSseGen) return;
     const ac = new AbortController();
     desktopSseAbort = ac;
+    let authRejected = false;
     try {
+      // Attach x-app-key + Authorization: Bearer <token> via apiHeaders() on every connect
+      const headers = apiHeaders({ Accept: 'text/event-stream' });
+      delete headers['Content-Type'];
       const resp = await apiFetch('/api/push/stream', {
         method: 'GET',
-        headers: { Accept: 'text/event-stream' },
+        headers,
         timeoutMs: 0,
         retryTransient: false,
         signal: ac.signal,
       });
+      if (resp.status === 401 || resp.status === 403) {
+        authRejected = true;
+        return;
+      }
       if (!resp.ok || !resp.body) {
         throw new Error(`HTTP ${resp.status}`);
       }
@@ -258,7 +314,7 @@ export function startDesktopPushStream(): void {
       let buf = '';
       let currentEvent = 'message';
 
-      while (desktopSseRunning && !ac.signal.aborted) {
+      while (desktopSseRunning && gen === desktopSseGen && !ac.signal.aborted) {
         const { done, value } = await reader.read();
         if (done) break;
         buf += decoder.decode(value, { stream: true });
@@ -291,7 +347,18 @@ export function startDesktopPushStream(): void {
       // Transient drop / sleep / reconnect
     } finally {
       if (desktopSseAbort === ac) desktopSseAbort = null;
-      if (desktopSseRunning && isCurrentlyAuthenticated && typeof window !== 'undefined') {
+      if (authRejected) {
+        if (gen === desktopSseGen) desktopSseRunning = false;
+        return;
+      }
+      if (
+        desktopSseRunning &&
+        isCurrentlyAuthenticated &&
+        gen === desktopSseGen &&
+        !ac.signal.aborted &&
+        typeof window !== 'undefined'
+      ) {
+        if (desktopSseTimer !== null) window.clearTimeout(desktopSseTimer);
         desktopSseTimer = window.setTimeout(() => {
           desktopSseTimer = null;
           void connect();
@@ -467,9 +534,12 @@ async function fireNativeOrWebNotification(
             id,
             title,
             body,
-            channelId: 'fred-replies',
+            channelId: ANDROID_PUSH_CHANNEL_ID,
             autoCancel: true,
-            extra: { conversationId: opts.conversationId || null },
+            extra: {
+              conversationId: opts.conversationId || null,
+              url: opts.conversationId ? `/?conv=${encodeURIComponent(opts.conversationId)}` : '/',
+            },
           },
         ],
       });
@@ -560,8 +630,11 @@ export async function enableNotifications(
           }
         }
       }
-      return granted ? 'granted' : 'denied';
+      const st: NotifState = granted ? 'granted' : 'denied';
+      notifyPermissionChanged(st);
+      return st;
     } catch {
+      notifyPermissionChanged('granted');
       return 'granted';
     }
   }
@@ -572,15 +645,24 @@ export async function enableNotifications(
     if (sendTest) {
       await fireNativeOrWebNotification(testTitle, testBody, { force: true });
     }
+    notifyPermissionChanged('granted');
     return 'granted';
   }
 
   // 2. Capacitor Native (Android FCM / iOS APNs)
   if (isCapacitorNative()) {
     const state = await registerCapacitorPush(true);
+    notifyPermissionChanged(state);
     if (state === 'granted' && sendTest) {
-      // Wait briefly for FCM registration token callback on very first enable
-      if (!cachedFcmToken) await new Promise((r) => setTimeout(r, 900));
+      // Await in-flight FCM registration + token upload (up to 3s) before triggering server test push
+      if (fcmUploadInFlight) {
+        await Promise.race([fcmUploadInFlight, new Promise((r) => setTimeout(r, 3000))]);
+      } else if (!lastRegisteredFcmToken) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 2500);
+          fcmTokenWaiters.push(() => { clearTimeout(timer); resolve(); });
+        });
+      }
       const serverSent = await triggerServerTestPush(options?.lang);
       if (!serverSent) {
         await fireNativeOrWebNotification(testTitle, testBody, { force: true });
@@ -599,6 +681,7 @@ export async function enableNotifications(
       return getNotificationPermission();
     }
   }
+  notifyPermissionChanged(perm as NotifState);
   if (perm === 'granted') {
     if (isAuthenticated) {
       await subscribeWebPushIfPossible();
@@ -613,14 +696,53 @@ export async function enableNotifications(
   return perm as NotifState;
 }
 
+/**
+ * Unregister Web Push / Capacitor FCM device tokens from the server while Bearer token is still valid,
+ * and stop Desktop SSE push streams (called before logoutSession() / clearProfile()).
+ */
+export async function unregisterPushOnLogout(): Promise<void> {
+  stopDesktopPushStream();
+  try {
+    if (isCapacitorNative() && cachedFcmToken) {
+      await apiJson('/api/push/unregister-device', {
+        method: 'POST',
+        body: JSON.stringify({ token: cachedFcmToken }),
+        timeoutMs: 4000,
+        retryTransient: false,
+      }).catch(() => {});
+      lastRegisteredFcmToken = null;
+    } else if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg?.pushManager ? await reg.pushManager.getSubscription() : null;
+      if (sub?.endpoint) {
+        await apiJson('/api/push/unsubscribe', {
+          method: 'POST',
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+          timeoutMs: 4000,
+          retryTransient: false,
+        }).catch(() => {});
+      }
+    }
+  } catch {
+    // Best-effort cleanup on logout
+  } finally {
+    isCurrentlyAuthenticated = false;
+  }
+}
+
 export async function syncPushSubscriptionIfGranted(isAuthenticated: boolean): Promise<void> {
+  attachSwNotificationBridge();
+  if (isCapacitorNative()) {
+    void attachCapacitorPushListeners();
+  }
   isCurrentlyAuthenticated = Boolean(isAuthenticated);
   if (!isAuthenticated) {
     stopDesktopPushStream();
     return;
   }
   if (isTauriDesktop() || getDesktopBridge()) {
-    startDesktopPushStream();
+    // Force restart so token rotation / account switch always re-authenticates SSE
+    startDesktopPushStream(true);
     return;
   }
   if (isCapacitorNative()) {
@@ -631,7 +753,8 @@ export async function syncPushSubscriptionIfGranted(isAuthenticated: boolean): P
         shouldRequest = true;
       }
     } catch {}
-    await registerCapacitorPush(shouldRequest);
+    const st = await registerCapacitorPush(shouldRequest);
+    notifyPermissionChanged(st);
     return;
   }
   if (!isNotificationSupported()) return;

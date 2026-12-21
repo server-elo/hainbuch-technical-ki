@@ -144,15 +144,29 @@ function rotateJsonlLog(filePath, prefix) {
   if (size < JSONL_ROTATE_MAX_BYTES) return `${base} ${mb(size)} < 5MB, kept`;
   const destGz = path.join(LOGS, `${prefix}-${stamp()}.jsonl.gz`);
   if (!DRY) {
-    const raw = fs.readFileSync(filePath);
-    const gzBuf = zlib.gzipSync(raw, { level: 9 });
-    fs.writeFileSync(destGz, gzBuf, { mode: 0o600 });
-    // Verify gzip integrity before truncating live file
-    if (sha256(zlib.gunzipSync(fs.readFileSync(destGz))) !== sha256(raw)) {
-      fs.rmSync(destGz, { force: true });
-      throw new Error(`${base} archive verification failed`);
+    // Atomically move the live log aside first so concurrent appends go to a fresh file with zero data loss
+    const stagingPath = `${filePath}.rotating.${process.pid}.${Date.now()}`;
+    fs.renameSync(filePath, stagingPath);
+    try {
+      const raw = fs.readFileSync(stagingPath);
+      const gzBuf = zlib.gzipSync(raw, { level: 9 });
+      const tmpGz = `${destGz}.tmp`;
+      fs.writeFileSync(tmpGz, gzBuf, { mode: 0o600 });
+      if (sha256(zlib.gunzipSync(fs.readFileSync(tmpGz))) !== sha256(raw)) {
+        fs.rmSync(tmpGz, { force: true });
+        throw new Error(`${base} archive verification failed`);
+      }
+      fs.renameSync(tmpGz, destGz);
+      fs.rmSync(stagingPath, { force: true });
+    } catch (err) {
+      // Restore staging file if archiving failed and live file wasn't recreated yet
+      try {
+        if (fs.existsSync(stagingPath) && !fs.existsSync(filePath)) {
+          fs.renameSync(stagingPath, filePath);
+        }
+      } catch {}
+      throw err;
     }
-    fs.truncateSync(filePath, 0);
   }
   const archivedCount = fs.readdirSync(LOGS).filter((f) => new RegExp(`^${prefix}-.*\\.jsonl(\\.gz)?$`).test(f)).length;
   return `archived ${base} ${mb(size)} -> ${path.basename(destGz)} (${archivedCount} total archives, zero deletion)`;

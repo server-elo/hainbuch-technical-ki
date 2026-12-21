@@ -19,10 +19,11 @@ function normalizeQuestion(q) {
     .trim();
 }
 
-function buildKey({ questionText, uiLang, machineId, modelId, intent }) {
+function buildKey({ questionText, uiLang, machineId, machineFingerprint, modelId, intent }) {
   const norm = normalizeQuestion(questionText);
   if (!norm || norm.length < 4 || norm.length > 1200) return null;
-  const raw = `${modelId || ""}|${intent || ""}|${(uiLang || "de").toLowerCase().slice(0, 2)}|${machineId || "none"}|${norm}`;
+  const machKey = machineFingerprint || machineId || "none";
+  const raw = `${modelId || ""}|${intent || ""}|${(uiLang || "de").toLowerCase().slice(0, 2)}|${machKey}|${norm}`;
   return crypto.createHash("sha256").update(raw).digest("hex");
 }
 

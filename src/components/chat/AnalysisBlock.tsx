@@ -3,6 +3,14 @@ import { ChevronDown, Ruler, ExternalLink, ShoppingCart, Copy, Check, FileText, 
 import type { ChatMessage } from '../../types';
 import { T, type UiLang } from '../../i18n';
 import FitDiagram from '../FitDiagram';
+import { copyTextSafe } from '../../lib/clipboard';
+
+function safeHainbuchShopUrl(rawUrl: string | undefined, fallbackQuery: string): string {
+  if (typeof rawUrl === 'string' && /^https:\/\/(shop|www)\.hainbuch\.com\//i.test(rawUrl.trim())) {
+    return rawUrl.trim();
+  }
+  return `https://shop.hainbuch.com/search?q=${encodeURIComponent(fallbackQuery)}`;
+}
 
 /**
  * Clean non-redundant structured panel below a model answer:
@@ -55,9 +63,12 @@ export function AnalysisBlock({
       `${heading}${dossier?.title ? ` — ${dossier.title}` : ''}`,
       ...bom.map((b, idx) => `- Pos ${idx + 1}: ${b.matNr ? `[${b.matNr}] ` : ''}${b.name} (${b.category}) ×${b.qty}`),
     ];
-    navigator.clipboard.writeText(lines.join('\n'));
-    setCopiedBom(true);
-    setTimeout(() => setCopiedBom(false), 1800);
+    void copyTextSafe(lines.join('\n')).then((ok) => {
+      if (ok) {
+        setCopiedBom(true);
+        setTimeout(() => setCopiedBom(false), 1800);
+      }
+    });
   };
 
   return (
@@ -184,7 +195,7 @@ export function AnalysisBlock({
               {bom.map((b, idx) => (
                 <a
                   key={`${idx}-${b.matNr || b.name}`}
-                  href={b.shopUrl || `https://shop.hainbuch.com/search?q=${encodeURIComponent(b.matNr || b.name)}`}
+                  href={safeHainbuchShopUrl(b.shopUrl, b.matNr || b.name)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="group flex items-center justify-between gap-2 px-3 py-1.5 hover:bg-red-50/40 transition-colors"

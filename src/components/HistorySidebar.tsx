@@ -68,7 +68,7 @@ export default function HistorySidebar({
   return (
     <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={t.history}>
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <aside className="absolute left-0 top-0 bottom-0 w-[300px] max-w-[85vw] bg-white border-r border-neutral-200 shadow-2xl flex flex-col">
+      <aside className="absolute left-0 top-0 bottom-0 w-[300px] max-w-[85vw] bg-white border-r border-neutral-200 shadow-2xl flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-200">
           <h2 className="text-sm font-bold flex items-center gap-2">
             <History size={15} className="text-red-600" /> {t.history}

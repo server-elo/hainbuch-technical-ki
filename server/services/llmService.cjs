@@ -226,6 +226,19 @@ function extractGeminiDelta(ev) {
   return out;
 }
 
+function hasGeminiThought(ev) {
+  const parts = ev?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return false;
+  return parts.some((p) => p && p.thought === true);
+}
+
+function isCircuitTrippingError(err) {
+  const status = Number(err?.httpStatus || 0);
+  // 4xx client errors (except 429 rate-limit / 408 timeout) are request-specific and must not trip global circuit breaker
+  if (status >= 400 && status < 500 && status !== 429 && status !== 408) return false;
+  return true;
+}
+
 function mapGeminiUsage(meta) {
   if (!meta) return null;
   return {
@@ -247,7 +260,10 @@ function buildLlmBody(url, payload, model, stream) {
   return body;
 }
 
-function modelOrderFor(_requested) {
+function modelOrderFor(requested) {
+  if (requested && (requested === MODEL_QA || requested === MODEL_FALLBACK) && requested !== MODEL_ID) {
+    return [requested, MODEL_ID];
+  }
   return [MODEL_ID];
 }
 
@@ -278,7 +294,11 @@ async function llmFetch(payload, signal, kind) {
             body: JSON.stringify(buildLlmBody(u, payload, m, false)),
             signal: attemptSig,
           });
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          if (!r.ok) {
+            const err = new Error(`HTTP ${r.status}`);
+            err.httpStatus = r.status;
+            throw err;
+          }
           const raw = await r.json();
           const j = nativeGoogle
             ? {
@@ -293,7 +313,7 @@ async function llmFetch(payload, signal, kind) {
           lastErr = e;
           statLlm(kind, m, Date.now() - started, null, String((e && e.message) || e).slice(0, 120));
           if (signal && signal.aborted) throw e;
-          if (isPrimary && getFailoverTargets().length > 0) {
+          if (isPrimary && getFailoverTargets().length > 0 && isCircuitTrippingError(e)) {
             primaryCooldownUntil = Date.now() + CIRCUIT_COOLDOWN_MS;
             console.warn(`[llm] Primary ${m} failed (${e && e.message}); failing over (cooldown ${CIRCUIT_COOLDOWN_MS / 1000}s)`);
             break;
@@ -350,7 +370,11 @@ async function llmFetchStream(payload, signal, kind, onDelta) {
             body: JSON.stringify(buildLlmBody(u, payload, m, true)),
             signal: attemptAborter.signal,
           });
-          if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
+          if (!r.ok || !r.body) {
+            const err = new Error(`HTTP ${r.status}`);
+            err.httpStatus = r.status;
+            throw err;
+          }
           const ct = String(r.headers.get("content-type") || "").toLowerCase();
           if (ct.includes("application/json") && !ct.includes("event-stream")) {
             const j = await r.json();
@@ -371,45 +395,53 @@ async function llmFetchStream(payload, signal, kind, onDelta) {
           let full = "";
           let usage = null;
 
+          const processSseLine = (rawLine) => {
+            const line = rawLine.trim();
+            if (!line || !line.startsWith("data:")) return;
+            const data = line.slice(5).trim();
+            if (!data || data === "[DONE]") return;
+            let ev;
+            try { ev = JSON.parse(data); } catch { return; }
+            if (nativeGoogle) {
+              if (ev.usageMetadata) usage = mapGeminiUsage(ev.usageMetadata);
+            } else if (ev.usage) {
+              usage = ev.usage;
+            }
+            const hasReasoning = nativeGoogle
+              ? hasGeminiThought(ev)
+              : Boolean(ev.choices?.[0]?.delta?.reasoning_content ?? ev.choices?.[0]?.delta?.reasoning);
+            if (hasReasoning) {
+              clearTimeout(firstTokenTimer);
+              resetChunkWatchdog();
+            }
+            const delta = nativeGoogle
+              ? extractGeminiDelta(ev)
+              : (ev.choices?.[0]?.delta?.content ?? ev.choices?.[0]?.message?.content ?? "");
+            if (delta) {
+              if (!emittedAny) {
+                emittedAny = true;
+                clearTimeout(firstTokenTimer);
+              }
+              resetChunkWatchdog();
+              full += delta;
+              if (onDelta) onDelta(delta);
+            }
+          };
+
           for (;;) {
             const { done, value } = await reader.read();
-            if (done) break;
+            if (done) {
+              buf += decoder.decode();
+              if (buf.trim()) {
+                for (const rawLine of buf.split("\n")) processSseLine(rawLine);
+              }
+              break;
+            }
             if (emittedAny) resetChunkWatchdog();
             buf += decoder.decode(value, { stream: true });
             const lines = buf.split("\n");
             buf = lines.pop() || "";
-            for (const rawLine of lines) {
-              const line = rawLine.trim();
-              if (!line || !line.startsWith("data:")) continue;
-              const data = line.slice(5).trim();
-              if (!data || data === "[DONE]") continue;
-              let ev;
-              try { ev = JSON.parse(data); } catch { continue; }
-              if (nativeGoogle) {
-                if (ev.usageMetadata) usage = mapGeminiUsage(ev.usageMetadata);
-              } else if (ev.usage) {
-                usage = ev.usage;
-              }
-              const reasoningDelta = !nativeGoogle
-                ? (ev.choices?.[0]?.delta?.reasoning_content ?? ev.choices?.[0]?.delta?.reasoning ?? "")
-                : "";
-              if (reasoningDelta) {
-                clearTimeout(firstTokenTimer);
-                resetChunkWatchdog();
-              }
-              const delta = nativeGoogle
-                ? extractGeminiDelta(ev)
-                : (ev.choices?.[0]?.delta?.content ?? ev.choices?.[0]?.message?.content ?? "");
-              if (delta) {
-                if (!emittedAny) {
-                  emittedAny = true;
-                  clearTimeout(firstTokenTimer);
-                }
-                resetChunkWatchdog();
-                full += delta;
-                if (onDelta) onDelta(delta);
-              }
-            }
+            for (const rawLine of lines) processSseLine(rawLine);
           }
           clearTimeout(firstTokenTimer);
           if (chunkIdleTimer) clearTimeout(chunkIdleTimer);
@@ -427,7 +459,7 @@ async function llmFetchStream(payload, signal, kind, onDelta) {
           statLlm(kind, m, Date.now() - started, null, String((lastErr && lastErr.message) || lastErr).slice(0, 120));
           if (signal && signal.aborted) throw e;
           if (emittedAny) throw lastErr; // Never retry mid-stream after sending partial tokens
-          if (isPrimary && getFailoverTargets().length > 0) {
+          if (isPrimary && getFailoverTargets().length > 0 && isCircuitTrippingError(lastErr)) {
             primaryCooldownUntil = Date.now() + CIRCUIT_COOLDOWN_MS;
             console.warn(`[llm] Primary ${m} stream failed (${lastErr && lastErr.message}); failing over (cooldown ${CIRCUIT_COOLDOWN_MS / 1000}s)`);
             break;

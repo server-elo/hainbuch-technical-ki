@@ -189,10 +189,14 @@ async function embedQuery(text, timeoutMs = 2000) {
   let timer;
   try {
     const run = async () => {
-      const pipe = await getExtractor();
-      if (!pipe) return null;
-      const out = await pipe(clean, { pooling: "mean", normalize: true });
-      return out && out.data ? new Float32Array(out.data) : null;
+      try {
+        const pipe = await getExtractor();
+        if (!pipe) return null;
+        const out = await pipe(clean, { pooling: "mean", normalize: true });
+        return out && out.data ? new Float32Array(out.data) : null;
+      } catch {
+        return null;
+      }
     };
     const vec = await Promise.race([
       run(),

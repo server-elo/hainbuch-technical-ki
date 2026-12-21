@@ -106,56 +106,8 @@ export function ChatHeader({
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [installPrompt, setInstallPrompt] = useState<any>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
-  const [showIosInstallTip, setShowIosInstallTip] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
   const isDe = uiLang === 'de';
-  const isIosSafari =
-    typeof navigator !== 'undefined' &&
-    /iPad|iPhone|iPod/i.test(navigator.userAgent) &&
-    !/CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const standalone =
-      window.matchMedia?.('(display-mode: standalone)')?.matches ||
-      (window.navigator as any)?.standalone === true;
-    if (standalone) {
-      setIsInstalled(true);
-      return;
-    }
-    const onBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setInstallPrompt(e);
-    };
-    const onInstalled = () => {
-      setIsInstalled(true);
-      setInstallPrompt(null);
-      setShowIosInstallTip(false);
-    };
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    window.addEventListener('appinstalled', onInstalled);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-      window.removeEventListener('appinstalled', onInstalled);
-    };
-  }, []);
-
-  const handleInstallClick = async () => {
-    if (installPrompt) {
-      try {
-        installPrompt.prompt();
-        const choice = await installPrompt.userChoice;
-        if (choice?.outcome === 'accepted') {
-          setIsInstalled(true);
-          setInstallPrompt(null);
-        }
-      } catch {}
-    } else if (isIosSafari) {
-      setShowIosInstallTip((v) => !v);
-    }
-  };
 
   useEffect(() => {
     if (!showAccount) return;
@@ -197,12 +149,58 @@ export function ChatHeader({
     } catch {}
   };
 
+  // Keep Tauri Always-on-Top state synced with tray menu & initial desktop info
+  useEffect(() => {
+    if (!isTauriApp) return;
+    let cancelled = false;
+    let unlisten: (() => void) | null = null;
+    void import('@tauri-apps/api/core')
+      .then(({ invoke }) => invoke<{ alwaysOnTop?: boolean }>('get_desktop_info'))
+      .then((info) => {
+        if (!cancelled && typeof info?.alwaysOnTop === 'boolean') {
+          setPinnedOnTop(info.alwaysOnTop);
+        }
+      })
+      .catch(() => {});
+    void import('@tauri-apps/api/event')
+      .then(({ listen }) =>
+        listen<boolean>('always-on-top-changed', (ev) => {
+          if (!cancelled) setPinnedOnTop(Boolean(ev.payload));
+        })
+      )
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      if (unlisten) unlisten();
+    };
+  }, [isTauriApp]);
+
   useEffect(() => {
     let alive = true;
-    void getNotificationPermissionAsync().then((st) => {
-      if (alive) setNotifState(st);
-    });
-    return () => { alive = false; };
+    const refresh = () => {
+      void getNotificationPermissionAsync().then((st) => {
+        if (alive) setNotifState(st);
+      });
+    };
+    refresh();
+    const onChanged = (ev: Event) => {
+      const next = (ev as CustomEvent<NotifState>).detail;
+      if (alive && next) setNotifState(next);
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    window.addEventListener('hb-notif-permission-changed', onChanged);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      alive = false;
+      window.removeEventListener('hb-notif-permission-changed', onChanged);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, []);
 
   const handleToggleNotif = async () => {
@@ -212,6 +210,7 @@ export function ChatHeader({
 
   return (
     <>
+      <div className="shrink-0 sticky top-0 z-40 pt-[env(safe-area-inset-top)] bg-white/95 backdrop-blur-md">
       {christmasMode && (
         <div className="xmas-lights-strip no-print shrink-0" aria-hidden="true">
           <div className="xmas-lights-wire">
@@ -229,7 +228,7 @@ export function ChatHeader({
           </div>
         </div>
       )}
-      <header className="app-header header-compact border-t-2 border-t-red-600 px-2.5 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between z-40 shrink-0 sticky top-0">
+      <header className="app-header header-compact border-t-2 border-t-red-600 px-2.5 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between shrink-0">
         <button
           type="button"
           onClick={() => { if (!isEmpty && !isLoading) onResetChat(); }}
@@ -481,6 +480,7 @@ export function ChatHeader({
           )}
         </div>
       </header>
+      </div>
 
       {/* Context Engineering Toolbar: overflow-visible keeps MachineSelector popover unclipped while utility pills scroll horizontally on narrow phones */}
       <div className="no-print shrink-0 border-b border-neutral-200/80 bg-neutral-50/70 backdrop-blur relative z-30 overflow-visible">
@@ -549,22 +549,7 @@ export function ChatHeader({
               </button>
             )}
 
-            {isTauriApp && (
-            <button
-              type="button"
-              onClick={handleTogglePin}
-              title={
-                pinnedOnTop
-                  ? (isDe ? 'Immer im Vordergrund deaktivieren' : 'Unpin window')
-                  : (isDe ? 'Fenster über CAD/CAM anheften (Immer im Vordergrund)' : 'Pin window above CAD/CAM (Always on top)')
-              }
-              aria-label={isDe ? 'Immer im Vordergrund' : 'Always on top'}
-              className={`${GHOST_BTN} ${pinnedOnTop ? 'text-red-600 bg-red-50 border border-red-200/80' : ''}`}
-            >
-              <Pin size={14} className={`shrink-0 ${pinnedOnTop ? 'fill-current' : ''}`} />
-            </button>
-          )}
-          {onToggleChristmas && (
+            {onToggleChristmas && (
               <button
                 type="button"
                 onClick={onToggleChristmas}

@@ -39,7 +39,20 @@ setInterval(() => {
   }
 }, 10 * 60 * 1000).unref?.();
 
+function hasProxyHeaders(req) {
+  const h = (req && req.headers) || {};
+  return Boolean(
+    h["x-forwarded-for"] ||
+    h["x-forwarded-host"] ||
+    h["x-real-ip"] ||
+    h["cf-ray"] ||
+    h["cf-connecting-ip"] ||
+    h["forwarded"]
+  );
+}
+
 function isLoopback(req) {
+  if (hasProxyHeaders(req)) return false;
   const raw = (req.socket && req.socket.remoteAddress) || "";
   return (
     raw === "127.0.0.1" ||
@@ -50,12 +63,26 @@ function isLoopback(req) {
 }
 
 function clientIp(req) {
-  const cf = req.headers["cf-connecting-ip"];
-  if (typeof cf === "string" && cf.trim()) return cf.trim().slice(0, 64);
-  const xff = req.headers["x-forwarded-for"];
-  if (typeof xff === "string" && xff.trim()) return xff.split(",")[0].trim().slice(0, 64);
-  const xr = req.headers["x-real-ip"];
+  const h = (req && req.headers) || {};
+  // Only trust CF-Connecting-IP when Cloudflare proxying is explicitly enabled (or cf-ray is present with TRUST_CF_HEADERS=1)
+  const trustCf = process.env.TRUST_CF_HEADERS === "1";
+  const cf = h["cf-connecting-ip"];
+  if (trustCf && typeof cf === "string" && cf.trim()) {
+    return cf.trim().slice(0, 64);
+  }
+  // Behind local Caddy, Caddy appends the true TCP peer IP to the rightmost slot of X-Forwarded-For.
+  // Reading the rightmost hop prevents client-side XFF spoofing.
+  const xff = h["x-forwarded-for"];
+  if (typeof xff === "string" && xff.trim()) {
+    const parts = xff.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1].slice(0, 64);
+  }
+  const xr = h["x-real-ip"];
   if (typeof xr === "string" && xr.trim()) return xr.trim().slice(0, 64);
+  // Allow cf-connecting-ip only when no proxy XFF/real-ip is present (e.g. direct tunnel or unit tests)
+  if (typeof cf === "string" && cf.trim() && process.env.TRUST_CF_HEADERS !== "0") {
+    return cf.trim().slice(0, 64);
+  }
   return (req.socket && req.socket.remoteAddress) || "unknown";
 }
 
@@ -171,11 +198,40 @@ function checkAuthLimit(req, res) {
   return false;
 }
 
+// Push test & SSE stream rate limit (per user / IP)
+const pushBuckets = new Map();
+const PUSH_TEST_MAX_PER_10MIN = Number(process.env.PUSH_TEST_MAX_PER_10MIN || 12);
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, hits] of pushBuckets) {
+    const fresh = hits.filter((t) => now - t < 600_000);
+    if (fresh.length === 0) pushBuckets.delete(k);
+    else pushBuckets.set(k, fresh);
+  }
+}, 10 * 60 * 1000).unref?.();
+
+function checkPushLimit(req, res, scopeKey = "") {
+  if (TRUST_LOOPBACK && isLoopback(req)) return false;
+  const key = scopeKey || clientIp(req);
+  const now = Date.now();
+  const hits = (pushBuckets.get(key) || []).filter((t) => now - t < 600_000);
+  if (hits.length >= PUSH_TEST_MAX_PER_10MIN) {
+    const retryAfter = Math.max(1, Math.ceil((hits[0] + 600_000 - now) / 1000));
+    sendError(req, res, 429, "rate limited", { "Retry-After": String(retryAfter) });
+    return true;
+  }
+  hits.push(now);
+  pushBuckets.set(key, hits);
+  return false;
+}
+
 module.exports = {
+  hasProxyHeaders,
   isLoopback,
   clientIp,
   hashIp,
   checkRateLimit,
   checkFeedbackLimit,
   checkAuthLimit,
+  checkPushLimit,
 };

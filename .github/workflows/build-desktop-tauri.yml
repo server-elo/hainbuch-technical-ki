@@ -75,16 +75,25 @@ jobs:
             libssl-dev \
             libgtk-3-dev \
             libxdo-dev \
+            libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev \
+            gstreamer1.0-plugins-good \
             xdg-utils
 
       - name: Install frontend dependencies
         run: npm ci
 
       - name: Build production frontend bundle
+        shell: bash
         env:
           VITE_API_BASE: https://34-141-114-133.sslip.io
           VITE_APP_KEY: ${{ secrets.APP_KEY }}
-        run: npx vite build
+        run: |
+          if [ -z "$VITE_APP_KEY" ]; then
+            echo "ERROR: GitHub Actions secret APP_KEY is empty — refusing to build broken installers."
+            exit 1
+          fi
+          npx vite build
 
       - name: Build native Tauri 2 installers
         env:

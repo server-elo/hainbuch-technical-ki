@@ -155,15 +155,36 @@ export default function VoiceLiveModal({
     mutedRef.current = muted;
   }, [muted]);
 
+  const selectedMachineRef = useRef(selectedMachine);
+  const liveCaptionRoleRef = useRef<'user' | 'model' | null>(null);
+  const dropAudioUntilNextTurnRef = useRef(false);
+
+  useEffect(() => {
+    selectedMachineRef.current = selectedMachine;
+  }, [selectedMachine]);
+
   useEffect(() => {
     onDispatchRef.current = onDispatchToChat;
     onCloseRef.current = onClose;
     recentCtxRef.current = recentChatContext || '';
   }, [onDispatchToChat, onClose, recentChatContext]);
 
+  const createSafeAudioContext = useCallback((preferredRate?: number): AudioContext => {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (preferredRate) {
+      try {
+        return new AudioCtx({ sampleRate: preferredRate });
+      } catch {
+        // Browser / OS audio backend rejected non-native sample rate; fall back to default
+      }
+    }
+    return new AudioCtx();
+  }, []);
+
   const stopPlaybackQueue = useCallback(() => {
     for (const src of activeSourcesRef.current) {
       try {
+        src.onended = null;
         src.stop();
         src.disconnect();
       } catch {
@@ -266,9 +287,9 @@ export default function VoiceLiveModal({
   }, []);
 
   const enqueueAudioChunk = useCallback((b64: string, mimeType?: string) => {
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (dropAudioUntilNextTurnRef.current) return;
     if (!playCtxRef.current) {
-      playCtxRef.current = new AudioCtx({ sampleRate: 24000 });
+      playCtxRef.current = createSafeAudioContext(24000);
       nextPlayTimeRef.current = playCtxRef.current.currentTime;
     }
     const ctx = playCtxRef.current;
@@ -317,7 +338,7 @@ export default function VoiceLiveModal({
       }
     };
     src.start(startAt);
-  }, [scheduleGracefulClose, ensurePlayAnalyser]);
+  }, [scheduleGracefulClose, ensurePlayAnalyser, createSafeAudioContext]);
 
   const startSession = useCallback(async (selectedVoice: VoiceName) => {
     teardownSession();
@@ -327,14 +348,17 @@ export default function VoiceLiveModal({
     setStatus('connecting');
     setErrorMsg(null);
     setLiveCaption('');
+    liveCaptionRoleRef.current = null;
     setLiveCaptionRole(null);
+    dropAudioUntilNextTurnRef.current = false;
 
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         throw new Error(isDe ? 'Mikrofon wird von diesem Browser nicht unterstützt.' : 'Microphone is not supported in this browser.');
       }
 
-      const [stream, session] = await Promise.all([
+      // Use allSettled so a rejected requestVoiceSession() NEVER leaks an open hardware MediaStream
+      const [micRes, sessRes] = await Promise.allSettled([
         navigator.mediaDevices.getUserMedia({
           audio: {
             channelCount: 1,
@@ -346,11 +370,27 @@ export default function VoiceLiveModal({
         requestVoiceSession(),
       ]);
 
+      const stream = micRes.status === 'fulfilled' ? micRes.value : null;
+      if (micRes.status === 'rejected') {
+        throw micRes.reason;
+      }
+      if (sessRes.status === 'rejected') {
+        if (stream) {
+          for (const track of stream.getTracks()) {
+            try { track.stop(); } catch {}
+          }
+        }
+        throw sessRes.reason;
+      }
+      const session = sessRes.value;
+
       // Critical guard: if teardown/remount/voice-switch happened while awaiting mic/ticket,
       // stop the newly acquired stream immediately and NEVER open an orphaned WebSocket!
-      if (isStale()) {
-        for (const track of stream.getTracks()) {
-          try { track.stop(); } catch { /* ignore */ }
+      if (!stream || isStale()) {
+        if (stream) {
+          for (const track of stream.getTracks()) {
+            try { track.stop(); } catch { /* ignore */ }
+          }
         }
         return;
       }
@@ -361,8 +401,7 @@ export default function VoiceLiveModal({
         throw new Error(isDe ? 'Live-Sprachsession konnte nicht autorisiert werden.' : 'Could not authorize live voice session.');
       }
 
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      const playCtx = new AudioCtx({ sampleRate: 24000 });
+      const playCtx = createSafeAudioContext(24000);
       if (playCtx.state === 'suspended') await playCtx.resume();
       if (isStale()) {
         try { void playCtx.close(); } catch { /* ignore */ }
@@ -375,18 +414,19 @@ export default function VoiceLiveModal({
       nextPlayTimeRef.current = playCtx.currentTime;
       ensurePlayAnalyser(playCtx);
 
+      const curMachine = selectedMachineRef.current;
       const isGenericUniversal =
-        !selectedMachine ||
-        selectedMachine.id === 'univ-all' ||
-        selectedMachine.category === 'universal' ||
-        /^universal\b/i.test(selectedMachine.name || '');
+        !curMachine ||
+        curMachine.id === 'univ-all' ||
+        curMachine.category === 'universal' ||
+        /^universal\b/i.test(curMachine.name || '');
 
       const wsUrl = await buildVoiceWsUrl({
         token: session.voiceToken,
         lang: uiLang,
         voice: selectedVoice,
         machine: !isGenericUniversal
-          ? `${selectedMachine.name} (${selectedMachine.spindle})`
+          ? `${curMachine.name} (${curMachine.spindle})`
           : '',
       });
 
@@ -425,8 +465,21 @@ export default function VoiceLiveModal({
             ws.send(JSON.stringify({ type: 'chat_context', summary: recentCtxRef.current }));
           }
 
-          const capCtx = new AudioCtx();
+          // Clean up any prior capture nodes if a duplicate 'ready' event arrives
+          if (processorRef.current) {
+            try { processorRef.current.onaudioprocess = null; processorRef.current.disconnect(); } catch {}
+            processorRef.current = null;
+          }
+          if (captureCtxRef.current) {
+            try { void captureCtxRef.current.close(); } catch {}
+            captureCtxRef.current = null;
+          }
+
+          const capCtx = createSafeAudioContext();
           captureCtxRef.current = capCtx;
+          if (capCtx.state === 'suspended') {
+            void capCtx.resume().catch(() => {});
+          }
           const source = capCtx.createMediaStreamSource(stream);
           const processor = capCtx.createScriptProcessor(2048, 1, 1);
           processorRef.current = processor;
@@ -507,21 +560,23 @@ export default function VoiceLiveModal({
           enqueueAudioChunk(msg.data, msg.mimeType);
         } else if (msg.type === 'transcript' && msg.text) {
           const role = msg.role === 'user' ? 'user' : 'model';
-          setLiveCaptionRole((prevRole) => {
-            if (prevRole !== role) {
-              setLiveCaption(String(msg.text).trimStart());
-            } else {
-              setLiveCaption((prev) => (prev + String(msg.text)).slice(-180));
-            }
-            return role;
-          });
+          if (role === 'user') dropAudioUntilNextTurnRef.current = false;
+          if (liveCaptionRoleRef.current !== role) {
+            liveCaptionRoleRef.current = role;
+            setLiveCaptionRole(role);
+            setLiveCaption(String(msg.text).trimStart());
+          } else {
+            setLiveCaption((prev) => (prev + String(msg.text)).slice(-180));
+          }
         } else if (msg.type === 'interrupted') {
+          dropAudioUntilNextTurnRef.current = false;
           stopPlaybackQueue();
           if (!pendingHangupRef.current) {
             setStatus(mutedRef.current ? 'muted' : 'listening');
           }
           setLevel(0);
         } else if (msg.type === 'turnComplete') {
+          dropAudioUntilNextTurnRef.current = false;
           if (pendingHangupRef.current && activeSourcesRef.current.size === 0) {
             scheduleGracefulClose(hangupAudioStartedRef.current ? 650 : 1800);
           }
@@ -553,7 +608,7 @@ export default function VoiceLiveModal({
       setErrorMsg(msg);
       setStatus('error');
     }
-  }, [uiLang, selectedMachine, isDe, teardownSession, enqueueAudioChunk, stopPlaybackQueue, scheduleGracefulClose]);
+  }, [uiLang, isDe, teardownSession, enqueueAudioChunk, stopPlaybackQueue, scheduleGracefulClose, createSafeAudioContext, ensurePlayAnalyser]);
 
   useEffect(() => {
     void startSession(voice);
@@ -600,7 +655,11 @@ export default function VoiceLiveModal({
     window.setTimeout(() => setPressed(false), 180);
     window.setTimeout(() => setRipplePulse(false), 550);
     if (status === 'speaking') {
+      dropAudioUntilNextTurnRef.current = true;
       stopPlaybackQueue();
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'interrupt' }));
+      }
       if (!pendingHangupRef.current) setStatus(mutedRef.current ? 'muted' : 'listening');
     } else if (status === 'listening' || status === 'muted') {
       toggleMute();

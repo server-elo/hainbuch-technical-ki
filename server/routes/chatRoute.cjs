@@ -373,7 +373,7 @@ async function handleChat(req, res) {
   // Only start NDJSON stream once request payload is validated
   res.writeHead(200, {
     "Content-Type": "application/x-ndjson; charset=utf-8",
-    "Cache-Control": "no-cache",
+    "Cache-Control": "no-cache, no-transform",
     "X-Accel-Buffering": "no",
   });
 
@@ -417,24 +417,28 @@ async function handleChat(req, res) {
 
   const aborter = new AbortController();
   const jobId = String(req.requestId || "");
-  if (jobId) {
-    res._hbJobId = jobId;
-    chatJobs.createJob({ requestId: jobId, userId: authUserId, questionText, aborter });
+  const createdJob = jobId
+    ? chatJobs.createJob({ requestId: jobId, userId: authUserId, questionText, aborter })
+    : null;
+  const jobKey = createdJob ? createdJob.key : "";
+  if (jobKey) {
+    res._hbJobId = jobKey;
   }
   if (typeof res.on === "function") {
     res.on("close", () => {
       // Do NOT abort generation when the client backgrounds/closes the app —
       // keep running to completion, persist to SQLite, and push-notify when ready!
       // Explicit cancellation happens via POST /api/chat/cancel.
-      if (!res.writableEnded && jobId) {
-        chatJobs.markClientDisconnected(jobId);
+      if (!res.writableEnded && jobKey) {
+        chatJobs.markClientDisconnected(jobKey);
       }
     });
   }
   const llmSignal = () => AbortSignal.any([AbortSignal.timeout(600000), aborter.signal]);
 
   const notifyIfDetached = (replyText, convId) => {
-    if (!jobId || !authUserId || !chatJobs.isClientDisconnected(jobId)) return;
+    if (aborter.signal.aborted) return;
+    if (!jobKey || !authUserId || !chatJobs.isClientDisconnected(jobKey)) return;
     pushService.notifyUser(authUserId, {
       title: isDe ? "HAINBUCH Fred — Antwort fertig" : "HAINBUCH Fred — Answer ready",
       body: replyText,
@@ -532,7 +536,9 @@ async function handleChat(req, res) {
         stage: "success",
         fastPath: true,
       });
+      if (aborter.signal.aborted) return;
       const convIdFast = await persistChatTurn(req, parsed, questionText, sText, Date.now() - startTime, fastModel, null, authUserId);
+      if (aborter.signal.aborted) return;
       emit(res, { type: "result", data: { message: sText, conversationId: convIdFast, requestId: req.requestId } });
       notifyIfDetached(sText, convIdFast);
       return;
@@ -545,11 +551,22 @@ async function handleChat(req, res) {
       (userMessages.length === 1 || topicSwitched) &&
       (!prevPlan || topicSwitched) &&
       route.intent !== "smalltalk";
+    const parsedMachine = parsed && parsed.machine && typeof parsed.machine === "object" ? parsed.machine : null;
+    const machineFingerprint = parsedMachine
+      ? [
+          parsedMachine.id || "univ-all",
+          parsedMachine.name || "",
+          parsedMachine.spindle || "",
+          parsedMachine.drawtube || "",
+          parsedMachine.table || "",
+        ].join("|")
+      : "univ-all";
     const cacheKeyParams = cacheableTurn
       ? {
           questionText,
           uiLang,
-          machineId: String((parsed && parsed.machine && parsed.machine.id) || "univ-all"),
+          machineId: String((parsedMachine && parsedMachine.id) || "univ-all"),
+          machineFingerprint,
           modelId: MODEL_ID,
           intent: route.intent,
         }
@@ -599,6 +616,7 @@ async function handleChat(req, res) {
     if (hasImages) {
       emit(res, { type: "status", stage: "retrieval-material", label: getStatusLabel("transcribing", uiLang) });
       const ocrRes = await transcribeDrawingStructured(messages, llmSignal());
+      if (aborter.signal.aborted) return;
       structuredOcr = ocrRes.structured;
       ocrDimensions = ocrRes.dimensions || [];
       if (ocrRes.transcript) {
@@ -643,6 +661,7 @@ async function handleChat(req, res) {
     emit(res, { type: "status", stage: "retrieval-catalog", label: getStatusLabel("searching", uiLang) });
 
     const queryVec = await embedQuery(semanticQueryText, 1200);
+    if (aborter.signal.aborted) return;
     const hybridActive = Boolean(queryVec);
 
     const kbContext = route.topKb > 0 ? buildKbContextHybrid(combinedQuery, queryVec, route.topKb) : "";
@@ -770,6 +789,7 @@ async function handleChat(req, res) {
     }, llmSignal(), route.intent === "engineering" || route.intent === "followup" ? "main" : route.intent, (delta) => {
       emit(res, { type: "delta", text: delta });
     });
+    if (aborter.signal.aborted) return;
 
     let finalAnswer = cleanLaTeX(
       rawStreamText || "Es ist ein Fehler bei der Modellabfrage aufgetreten. Bitte versuche es erneut.",
@@ -792,8 +812,11 @@ async function handleChat(req, res) {
         }, llmSignal(), "qa");
         const fixed = qj.choices?.[0]?.message?.content;
         if (fixed && fixed.length > 500) finalAnswer = cleanLaTeX(fixed, "");
-      } catch {}
+      } catch (qaErr) {
+        if (aborter.signal.aborted) throw qaErr;
+      }
     }
+    if (aborter.signal.aborted) return;
 
     // Stage 5: Fast (< 5 ms) Deterministic Post-Verifier (Mat.-Nr., Disk Images, Guaranteed Photos, ISO 286, G-Code)
     const verified = postVerifyResponse(finalAnswer, { uiLang, catalogHits, shopHits });
@@ -864,6 +887,7 @@ async function handleChat(req, res) {
       durationMs: Date.now() - startTime,
       stage: "success",
     });
+    if (aborter.signal.aborted) return;
     const convId = await persistChatTurn(
       req,
       parsed,
@@ -874,6 +898,7 @@ async function handleChat(req, res) {
       analysisPayload,
       authUserId
     );
+    if (aborter.signal.aborted) return;
     if (cacheKeyParams && cleaned && cleaned.length >= 40) {
       responseCache.setCachedResponse(cacheKeyParams, {
         message: cleaned,
@@ -911,7 +936,7 @@ async function handleChat(req, res) {
         country: req.headers["cf-ipcountry"] || null,
         messages: redactMessages(messages),
         question: questionText,
-        error: String(e.message || "LLM-Fehler").slice(0, 300),
+        error: String(e?.message || e || "LLM-Fehler").slice(0, 300),
         durationMs: Date.now() - startTime,
         stage: isTimeout ? "timeout" : "error",
       });

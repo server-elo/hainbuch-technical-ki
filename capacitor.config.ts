@@ -18,11 +18,12 @@ const config: CapacitorConfig = {
   },
   plugins: {
     LocalNotifications: {
-      iconColor: '#E30613',
+      smallIcon: 'ic_stat_hainbuch',
+      iconColor: '#D40511',
       presentationOptions: ['badge', 'sound', 'banner', 'list'],
     },
     PushNotifications: {
-      presentationOptions: ['badge', 'sound', 'alert'],
+      presentationOptions: ['badge', 'sound', 'banner', 'list'],
     },
   },
 };

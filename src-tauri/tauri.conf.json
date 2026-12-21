@@ -1,14 +1,14 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "HAINBUCH Technical Advisor",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "identifier": "de.hainbuch.technicaladvisor",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173"
   },
   "app": {
-    "withGlobalTauri": true,
+    "withGlobalTauri": false,
     "windows": [
       {
         "label": "main",
@@ -24,7 +24,7 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self' tauri: http://tauri.localhost https://tauri.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' asset: https://asset.localhost data: blob: https://34-141-114-133.sslip.io https://www.hainbuch.com https://shop.hainbuch.com; connect-src 'self' ipc: http://ipc.localhost https://34-141-114-133.sslip.io wss://34-141-114-133.sslip.io ws://localhost:* ws://127.0.0.1:* https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; media-src 'self' blob: mediastream:; object-src 'none'; base-uri 'self'"
     }
   },
   "bundle": {
@@ -66,7 +66,7 @@
         "section": "utils"
       },
       "appimage": {
-        "bundleMediaFramework": false
+        "bundleMediaFramework": true
       }
     }
   }

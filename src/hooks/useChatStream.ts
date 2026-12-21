@@ -2,7 +2,8 @@ import { useState, useRef, useEffect } from 'react';
 import type { ChatMessage, PipelineStatus } from '../types';
 import { T, type UiLang } from '../i18n';
 import { ApiError, apiJson, generateRequestId, streamNdjson, type ApiErrorKind } from '../lib/apiClient';
-import { enableNotifications, getNotificationPermissionAsync, showLocalReplyNotification, syncPushSubscriptionIfGranted } from '../lib/notifications';
+import { enableNotifications, getNotificationPermission, showLocalReplyNotification, stopDesktopPushStream, syncPushSubscriptionIfGranted } from '../lib/notifications';
+import { getHist } from '../lib/historyApi';
 import type { MachineProfile } from '../components/MachineSelector';
 import type { Profile } from '../lib/profile';
 
@@ -170,10 +171,13 @@ export function useChatStream({
   }, [messages, isAuthenticated]);
   const lastRequestRef = useRef<ChatMessage[] | null>(null);
 
-  // Sync Web Push, Native Android FCM, or Desktop Tray SSE stream with auth state
+  // Sync Web Push, Native Android FCM, or Desktop Tray SSE stream whenever auth token changes
   useEffect(() => {
-    void syncPushSubscriptionIfGranted(isAuthenticated);
-  }, [isAuthenticated]);
+    void syncPushSubscriptionIfGranted(Boolean(profile.token));
+    return () => {
+      if (!profile.token) stopDesktopPushStream();
+    };
+  }, [profile.token]);
 
   const appendResultMessage = (result: any) => {
     if (result.conversationId) setConversationId(result.conversationId);
@@ -216,6 +220,7 @@ export function useChatStream({
         const snap = await apiJson<ServerJobSnapshot>(`/api/chat/job/${encodeURIComponent(jobId)}`, {
           timeoutMs: 10_000,
           retryTransient: true,
+          signal,
         });
         if (signal.aborted) return null;
         if (snap.status === 'done' && snap.result) {
@@ -278,6 +283,7 @@ export function useChatStream({
     if (!pending || activeJobIdRef.current) return;
 
     let alive = true;
+    let shouldClearPending = false;
     const controller = new AbortController();
     abortControllerRef.current = controller;
     activeJobIdRef.current = pending.requestId;
@@ -288,11 +294,46 @@ export function useChatStream({
         const snap = await apiJson<ServerJobSnapshot>(`/api/chat/job/${encodeURIComponent(pending.requestId)}`, {
           timeoutMs: 10_000,
           retryTransient: true,
+          signal: controller.signal,
         });
-        if (!alive || !snap || snap.status === 'not_found' || snap.status === 'cancelled') {
-          writePendingJob(null);
+        if (!alive) return;
+        if (!snap || snap.status === 'not_found' || snap.status === 'cancelled') {
+          shouldClearPending = true;
           return;
         }
+
+        // Restore full prior conversation history when reopening mid-thread so previous turns stay visible
+        if (pending.conversationId && messagesRef.current.length <= 1) {
+          try {
+            const hist = await getHist(pending.conversationId);
+            if (!alive) return;
+            if (hist && Array.isArray(hist.messages) && hist.messages.length > 0) {
+              const restored: ChatMessage[] = [{ role: 'model', parts: [{ text: '' }] }];
+              for (const m of hist.messages) {
+                if (m.role === 'user') {
+                  restored.push({ role: 'user', parts: [{ text: m.content }] });
+                } else {
+                  let parsedAnalysis: ChatMessage['analysis'] | undefined;
+                  if (m.analysis) {
+                    try {
+                      const a = JSON.parse(m.analysis);
+                      if (a && typeof a === 'object') parsedAnalysis = a;
+                    } catch {}
+                  }
+                  restored.push({
+                    role: 'model',
+                    parts: [{ text: m.content }],
+                    ...(parsedAnalysis ? { analysis: parsedAnalysis } : {}),
+                  });
+                }
+              }
+              setConversationId(pending.conversationId);
+              messagesRef.current = restored;
+              setMessages(restored);
+            }
+          } catch {}
+        }
+
         // Ensure the user's question is visible if app reopened to a fresh screen
         setMessages(prev => {
           const alreadyHasQ = pending.userText && prev.some(m => m.role === 'user' && m.parts.some(p => p.text === pending.userText));
@@ -302,11 +343,19 @@ export function useChatStream({
 
         if (snap.status === 'done' && snap.result) {
           appendResultMessage(snap.result);
-          writePendingJob(null);
+          shouldClearPending = true;
           return;
         }
         if (snap.status === 'error') {
-          writePendingJob(null);
+          setMessages(prev => [...prev, {
+            role: 'model',
+            parts: [{ text: '' }],
+            error: {
+              kind: snap.errorCode === 'timeout' ? 'timeout' : 'server',
+              requestId: pending.requestId,
+            },
+          }]);
+          shouldClearPending = true;
           return;
         }
 
@@ -324,17 +373,31 @@ export function useChatStream({
         if (!alive) return;
         if (outcome?.result) {
           appendResultMessage(outcome.result);
+        } else if (outcome?.error) {
+          setMessages(prev => [...prev, {
+            role: 'model',
+            parts: [{ text: '' }],
+            error: {
+              kind: outcome.error?.code === 'timeout' ? 'timeout' : 'server',
+              requestId: pending.requestId,
+            },
+          }]);
         }
+        shouldClearPending = true;
       } catch {
-        // Ignore transient errors on cold resume
+        // Ignore transient errors / StrictMode unmount aborts without wiping pending job
       } finally {
-        writePendingJob(null);
-        if (alive) {
-          setIsLoading(false);
-          setStreamingText('');
-          setPipeline(null);
+        if (shouldClearPending) {
+          writePendingJob(null);
+        }
+        if (abortControllerRef.current === controller) {
           abortControllerRef.current = null;
           activeJobIdRef.current = null;
+          if (alive) {
+            setIsLoading(false);
+            setStreamingText('');
+            setPipeline(null);
+          }
         }
       }
     };
@@ -343,6 +406,10 @@ export function useChatStream({
     return () => {
       alive = false;
       controller.abort();
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+        activeJobIdRef.current = null;
+      }
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
@@ -352,6 +419,7 @@ export function useChatStream({
     const activeId = activeJobIdRef.current;
     activeJobIdRef.current = null;
     writePendingJob(null);
+    setQueuedMessages([]);
     if (activeId) {
       void apiJson('/api/chat/cancel', {
         method: 'POST',
@@ -377,15 +445,11 @@ export function useChatStream({
     abortControllerRef.current = controller;
     setPipeline({ stage: 'intent', label: '', infos: [], log: [], startedAt: Date.now() });
 
-    // Softly request notification permission once on user send gesture so background replies notify reliably
+    // Softly request notification permission synchronously within user send gesture (Safari/iOS PWA compatible)
     const askedKey = 'hb_notif_prompted_v1';
-    if (!safeGetItem(askedKey)) {
-      void getNotificationPermissionAsync().then((st) => {
-        if (st === 'default') {
-          safeSetItem(askedKey, '1');
-          void enableNotifications(isAuthenticated, { sendTest: false, lang: uiLang });
-        }
-      });
+    if (!safeGetItem(askedKey) && getNotificationPermission() === 'default') {
+      safeSetItem(askedKey, '1');
+      void enableNotifications(isAuthenticated, { sendTest: false, lang: uiLang });
     }
 
     const reqId = generateRequestId();
@@ -427,6 +491,7 @@ export function useChatStream({
           {
             idleTimeoutMs: 120_000,
             onEvent: (ev) => {
+              if (abortControllerRef.current !== controller) return;
               if (ev.type === 'status') {
                 const label = ev.label || stageLabelFor(ev.stage || '', t);
                 setPipeline(p => p ? { ...p, stage: ev.stage || p.stage, label, log: p.log[p.log.length - 1] === label ? p.log : [...p.log, label] } : p);
@@ -489,13 +554,14 @@ export function useChatStream({
         }
       }
 
+      if (abortControllerRef.current !== controller) return null;
       appendResultMessage(result);
       writePendingJob(null);
       return String(result.message || '');
     } catch (error: unknown) {
       const errObj = error as { name?: string; status?: number; message?: string; retryAfterSec?: number; requestId?: string; kind?: ApiErrorKind } | null;
-      if (manualStopRef.current || errObj?.name === 'AbortError' || controller.signal.aborted) {
-        writePendingJob(null);
+      if (abortControllerRef.current !== controller || manualStopRef.current || errObj?.name === 'AbortError' || controller.signal.aborted) {
+        if (abortControllerRef.current === controller) writePendingJob(null);
         return null;
       }
       console.error('Chat API Error:', error);
@@ -521,11 +587,13 @@ export function useChatStream({
         },
       }]);
     } finally {
-      setIsLoading(false);
-      setStreamingText('');
-      setPipeline(null);
-      abortControllerRef.current = null;
-      activeJobIdRef.current = null;
+      if (abortControllerRef.current === controller) {
+        setIsLoading(false);
+        setStreamingText('');
+        setPipeline(null);
+        abortControllerRef.current = null;
+        activeJobIdRef.current = null;
+      }
     }
   };
 

@@ -174,7 +174,10 @@ export function MessageText({
       const img = chunk.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
       if (img) {
         const rawSrc = img[2].trim();
-        const imgSafe = /^(https?:\/\/|\/|data:image\/)/i.test(rawSrc);
+        const imgSafe =
+          !rawSrc.startsWith('//') &&
+          !/^data:image\/svg/i.test(rawSrc) &&
+          /^(https?:\/\/|\/|data:image\/)/i.test(rawSrc);
         if (imgSafe) {
           const src = resolveImgUrl(rawSrc, img[1]);
           if (insideTable) {
@@ -208,7 +211,7 @@ export function MessageText({
         const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
         if (link) {
           const href = link[2].trim();
-          const safe = /^(https?:\/\/|\/|#)/i.test(href);
+          const safe = !href.startsWith('//') && /^(https?:\/\/|\/|#)/i.test(href);
           out.push(
             safe ? (
               <a
@@ -284,11 +287,16 @@ export function MessageText({
         while (i < slice.length) {
           const cur = slice[i].trim();
           if (i > start && (/^#{1,4}\s+/.test(cur) || /^(-{3,}|\*{3,}|_{3,})$/.test(cur))) break;
-          if (/^(?:\*\*)?Quellen|📚/i.test(cur)) break;
+          if (i > start && /^(?:\*\*)?(?:Quellen|📚)/i.test(cur)) break;
           innerLines.push(slice[i]);
           if (cur) nonEmptyRoi++;
           i++;
           if (nonEmptyRoi >= 12) break;
+        }
+        // Failsafe: guarantee forward progress so malformed lines can never infinite-loop
+        if (i === start) {
+          innerLines.push(slice[i]);
+          i++;
         }
         const roiTitle = roiHeaderMatch ? roiHeaderMatch[1] : null;
         blocks.push(

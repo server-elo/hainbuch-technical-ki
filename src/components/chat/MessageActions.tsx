@@ -4,6 +4,7 @@ import type { ChatMessage } from '../../types';
 import { T } from '../../i18n';
 import { sendFeedback } from '../../lib/apiClient';
 import { resolveImgUrl } from '../../utils';
+import { copyTextSafe } from '../../lib/clipboard';
 
 export const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -121,9 +122,12 @@ export function FeedbackButtons({ getText, conversationId }: { getText: () => st
 export function CopyButton({ getText, labels }: { getText: () => string; labels: { copy: string; copied: string } }) {
   const [copied, setCopied] = useState(false);
   const handle = () => {
-    navigator.clipboard.writeText(getText());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    void copyTextSafe(getText()).then((ok) => {
+      if (ok) {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1800);
+      }
+    });
   };
   return (
     <button

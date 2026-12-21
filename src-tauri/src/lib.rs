@@ -8,6 +8,10 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 
 static IS_QUITTING: AtomicBool = AtomicBool::new(false);
 static ALWAYS_ON_TOP: AtomicBool = AtomicBool::new(false);
+static HAS_TRAY: AtomicBool = AtomicBool::new(false);
+static SHORTCUT_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+struct PinMenuState(CheckMenuItem<tauri::Wry>);
 
 fn show_and_focus(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
@@ -18,7 +22,7 @@ fn show_and_focus(app: &AppHandle) {
     }
 }
 
-fn toggle_window(app: &AppHandle) {
+fn toggle_window_from_hotkey(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
         let visible = win.is_visible().unwrap_or(false);
         let minimized = win.is_minimized().unwrap_or(false);
@@ -28,6 +32,31 @@ fn toggle_window(app: &AppHandle) {
         } else {
             show_and_focus(app);
         }
+    }
+}
+
+fn toggle_window_from_tray(app: &AppHandle) {
+    // Clicking the tray icon on Windows/Linux moves focus to the taskbar before MouseButtonState::Up,
+    // so toggle based on visibility + minimized state rather than requiring window focus.
+    if let Some(win) = app.get_webview_window("main") {
+        let visible = win.is_visible().unwrap_or(false);
+        let minimized = win.is_minimized().unwrap_or(false);
+        if visible && !minimized {
+            let _ = win.hide();
+        } else {
+            show_and_focus(app);
+        }
+    }
+}
+
+fn apply_always_on_top(app: &AppHandle, on_top: bool) {
+    ALWAYS_ON_TOP.store(on_top, Ordering::SeqCst);
+    if let Some(pin_state) = app.try_state::<PinMenuState>() {
+        let _ = pin_state.0.set_checked(on_top);
+    }
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_always_on_top(on_top);
+        let _ = win.emit("always-on-top-changed", on_top);
     }
 }
 
@@ -49,30 +78,37 @@ fn request_window_attention(app: AppHandle) {
 
 #[tauri::command]
 fn set_always_on_top(app: AppHandle, on_top: bool) -> bool {
-    ALWAYS_ON_TOP.store(on_top, Ordering::SeqCst);
-    if let Some(win) = app.get_webview_window("main") {
-        let _ = win.set_always_on_top(on_top);
-    }
+    apply_always_on_top(&app, on_top);
     on_top
 }
 
 #[tauri::command]
 fn get_desktop_info() -> serde_json::Value {
+    let shortcut_active = SHORTCUT_ACTIVE.load(Ordering::SeqCst);
     serde_json::json!({
         "engine": "tauri",
         "version": env!("CARGO_PKG_VERSION"),
         "platform": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
-        "shortcut": if cfg!(target_os = "macos") { "Cmd+Shift+F" } else { "Ctrl+Shift+F" },
+        "shortcut": if !shortcut_active {
+            ""
+        } else if cfg!(target_os = "macos") {
+            "Cmd+Option+F"
+        } else {
+            "Ctrl+Alt+F"
+        },
+        "shortcutActive": shortcut_active,
+        "hasTray": HAS_TRAY.load(Ordering::SeqCst),
         "alwaysOnTop": ALWAYS_ON_TOP.load(Ordering::SeqCst)
     })
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let shortcut = Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::KeyF);
+    #[cfg(target_os = "macos")]
+    let shortcut = Shortcut::new(Some(Modifiers::SUPER | Modifiers::ALT), Code::KeyF);
     #[cfg(not(target_os = "macos"))]
-    let shortcut = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyF);
+    let shortcut = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyF);
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -85,7 +121,7 @@ pub fn run() {
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, triggered, event| {
                     if triggered == &shortcut && event.state() == ShortcutState::Pressed {
-                        toggle_window(app);
+                        toggle_window_from_hotkey(app);
                     }
                 })
                 .build(),
@@ -97,22 +133,45 @@ pub fn run() {
             get_desktop_info
         ])
         .setup(move |app| {
-            // Register global hotkey Ctrl+Shift+F (Win/Linux) or Cmd+Shift+F (macOS)
-            let _ = app.global_shortcut().register(shortcut);
+            // Enable WebKitGTK MediaStream + audio-only microphone permission on Linux for Voice Live
+            #[cfg(target_os = "linux")]
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.with_webview(|platform_webview| {
+                    use webkit2gtk::{
+                        glib::Cast, PermissionRequestExt, SettingsExt, UserMediaPermissionRequest,
+                        UserMediaPermissionRequestExt, WebViewExt,
+                    };
+                    let wv = platform_webview.inner();
+                    if let Some(settings) = WebViewExt::settings(&wv) {
+                        settings.set_enable_media_stream(true);
+                        settings.set_enable_webaudio(true);
+                    }
+                    wv.connect_permission_request(|_wv, request| {
+                        if let Some(media_req) = request.downcast_ref::<UserMediaPermissionRequest>() {
+                            if media_req.is_for_audio_device() && !media_req.is_for_video_device() {
+                                request.allow();
+                                return true;
+                            }
+                        }
+                        false
+                    });
+                });
+            }
 
-            // Build native System Tray menu
+            // Register non-conflicting global hotkey: Ctrl+Alt+F (Win/Linux) or Cmd+Option+F (macOS)
+            let shortcut_ok = app.global_shortcut().register(shortcut).is_ok();
+            SHORTCUT_ACTIVE.store(shortcut_ok, Ordering::SeqCst);
+
+            // Build native System Tray menu (degrade gracefully on minimal Linux desktops without tray)
             let open_item = MenuItem::with_id(app, "open", "HAINBUCH Fred öffnen", true, None::<&str>)?;
-            let shortcut_hint = MenuItem::with_id(
-                app,
-                "hint",
-                if cfg!(target_os = "macos") {
-                    "Schnellstart: ⌘ + Shift + F"
-                } else {
-                    "Schnellstart: Strg + Shift + F"
-                },
-                false,
-                None::<&str>,
-            )?;
+            let shortcut_label = if !shortcut_ok {
+                "Schnellstart-Taste nicht verfügbar"
+            } else if cfg!(target_os = "macos") {
+                "Schnellstart: ⌘ + ⌥ + F"
+            } else {
+                "Schnellstart: Strg + Alt + F"
+            };
+            let shortcut_hint = MenuItem::with_id(app, "hint", shortcut_label, false, None::<&str>)?;
             let pin_item = CheckMenuItem::with_id(
                 app,
                 "pin",
@@ -121,6 +180,8 @@ pub fn run() {
                 false,
                 None::<&str>,
             )?;
+            app.manage(PinMenuState(pin_item.clone()));
+
             let sep1 = PredefinedMenuItem::separator(app)?;
             let sep2 = PredefinedMenuItem::separator(app)?;
             let quit_item = MenuItem::with_id(app, "quit", "Beenden", true, None::<&str>)?;
@@ -130,7 +191,6 @@ pub fn run() {
                 &[&open_item, &shortcut_hint, &sep1, &pin_item, &sep2, &quit_item],
             )?;
 
-            let pin_clone = pin_item.clone();
             let mut tray_builder = TrayIconBuilder::with_id("hainbuch-tray")
                 .menu(&tray_menu)
                 .tooltip("HAINBUCH Technical Advisor (Fred)")
@@ -139,11 +199,7 @@ pub fn run() {
                     "open" => show_and_focus(app),
                     "pin" => {
                         let next = !ALWAYS_ON_TOP.load(Ordering::SeqCst);
-                        ALWAYS_ON_TOP.store(next, Ordering::SeqCst);
-                        let _ = pin_clone.set_checked(next);
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.set_always_on_top(next);
-                        }
+                        apply_always_on_top(app, next);
                     }
                     "quit" => {
                         IS_QUITTING.store(true, Ordering::SeqCst);
@@ -158,21 +214,29 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        toggle_window(tray.app_handle());
+                        toggle_window_from_tray(tray.app_handle());
                     }
                 });
 
             if let Some(icon) = app.default_window_icon().cloned() {
                 tray_builder = tray_builder.icon(icon);
             }
-            let _ = tray_builder.build(app)?;
+            match tray_builder.build(app) {
+                Ok(_) => {
+                    HAS_TRAY.store(true, Ordering::SeqCst);
+                }
+                Err(e) => {
+                    HAS_TRAY.store(false, Ordering::SeqCst);
+                    eprintln!("[tray] system tray unavailable, running without tray icon: {e}");
+                }
+            }
 
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Keep Fred alive in the System Tray when clicking the close button
+            // Keep Fred alive in the System Tray only when a tray icon actually exists
             if let WindowEvent::CloseRequested { api, .. } = event {
-                if !IS_QUITTING.load(Ordering::SeqCst) {
+                if !IS_QUITTING.load(Ordering::SeqCst) && HAS_TRAY.load(Ordering::SeqCst) {
                     api.prevent_close();
                     let _ = window.hide();
                 }

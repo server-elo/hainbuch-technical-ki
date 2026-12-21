@@ -14,8 +14,8 @@ const {
   DIST_DIR,
 } = require("./config.cjs");
 
-const { checkRateLimit } = require("./middleware/rateLimiter.cjs");
-const { attachRequestId, sendError, requireAppKey, readJsonBody } = require("./utils/http.cjs");
+const { checkRateLimit, checkPushLimit, isLoopback } = require("./middleware/rateLimiter.cjs");
+const { attachRequestId, sendError, requireAppKey, timingSafeMatch, readJsonBody } = require("./utils/http.cjs");
 const { handleStatus } = require("./routes/statusRoute.cjs");
 const { handleChat } = require("./routes/chatRoute.cjs");
 const { handleFeedback } = require("./routes/feedbackRoute.cjs");
@@ -30,6 +30,8 @@ const pushService = require("./services/pushService.cjs");
 let histAuth = null;
 try { histAuth = require("../lib/auth.cjs"); } catch {}
 
+const ALLOWED_IMG_EXTS = new Set([".jpg", ".jpeg", ".png", ".webp", ".svg"]);
+
 function isOriginAllowed(origin) {
   if (!origin) return false;
   if (ALLOWED_ORIGINS.includes("*")) return true;
@@ -37,8 +39,10 @@ function isOriginAllowed(origin) {
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
   if (origin === "capacitor://localhost" || origin === "ionic://localhost") return true;
   if (origin === "tauri://localhost" || origin === "http://tauri.localhost" || origin === "https://tauri.localhost") return true;
-  if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin)) return true;
-  if (/^https:\/\/[a-z0-9.-]+\.ts\.net$/i.test(origin)) return true;
+  if (process.env.ALLOW_TUNNEL_ORIGINS === "1") {
+    if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin)) return true;
+    if (/^https:\/\/[a-z0-9.-]+\.ts\.net$/i.test(origin)) return true;
+  }
   if (/^https:\/\/34-141-114-133\.sslip\.io$/i.test(origin)) return true;
   return false;
 }
@@ -46,8 +50,8 @@ function isOriginAllowed(origin) {
 function isMutationOriginAllowed(req) {
   const origin = req.headers.origin;
   if (origin) return isOriginAllowed(origin);
-  // Public traffic routed through Cloudflare must carry a valid browser Origin or Referer
-  if (req.headers["cf-ray"]) {
+  // Public traffic arriving via reverse proxy (Cloudflare or Caddy) must carry Origin or valid Referer
+  if (req.headers["cf-ray"] || req.headers["x-forwarded-for"]) {
     const ref = req.headers.referer;
     if (typeof ref === "string" && ref) {
       try {
@@ -63,6 +67,7 @@ function isMutationOriginAllowed(req) {
 
 function createServer() {
   const server = http.createServer(async (req, res) => {
+    try {
     attachRequestId(req, res);
 
     const origin = req.headers.origin;
@@ -107,25 +112,36 @@ function createServer() {
         res.writeHead(400);
         return res.end();
       }
-      if (file.includes("..") || file.includes("/") || file.includes("\\")) {
+      if (!file || file.includes("..") || file.includes("/") || file.includes("\\")) {
         res.writeHead(400);
         return res.end();
       }
-      const heroFull = path.join(HERO_DIR, file);
-      const shopFull = path.join(SHOP_DIR, file);
-      const resolved = fs.existsSync(heroFull) ? heroFull : (fs.existsSync(shopFull) ? shopFull : null);
-      if (!resolved) {
+      const ext = path.extname(file).toLowerCase();
+      if (!ALLOWED_IMG_EXTS.has(ext)) {
         res.writeHead(404);
         return res.end();
       }
-      let stat;
-      try {
-        stat = fs.statSync(resolved);
-      } catch {
+      const isShopRoute = rawUrl.startsWith("/shop-img/");
+      const primaryDir = isShopRoute ? SHOP_DIR : HERO_DIR;
+      const fallbackDir = isShopRoute ? HERO_DIR : SHOP_DIR;
+      const primaryFull = path.join(primaryDir, file);
+      const fallbackFull = path.join(fallbackDir, file);
+      let resolved = null;
+      let stat = null;
+      for (const candidate of [primaryFull, fallbackFull]) {
+        try {
+          const s = fs.statSync(candidate);
+          if (s.isFile()) {
+            resolved = candidate;
+            stat = s;
+            break;
+          }
+        } catch {}
+      }
+      if (!resolved || !stat) {
         res.writeHead(404);
         return res.end();
       }
-      const ext = path.extname(resolved).toLowerCase();
       const imgType = ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : ext === ".svg" ? "image/svg+xml" : "image/jpeg";
       const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
       const lastModified = stat.mtime.toUTCString();
@@ -179,7 +195,12 @@ function createServer() {
       if (process.env.REQUIRE_LOGIN_FOR_CHAT !== "0" && (!auth || !auth.uid)) {
         return sendError(req, res, 401, "login required");
       }
-      const jobId = decodeURIComponent(rawUrl.slice("/api/chat/job/".length)).trim();
+      let jobId;
+      try {
+        jobId = decodeURIComponent(rawUrl.slice("/api/chat/job/".length)).trim();
+      } catch {
+        return sendError(req, res, 400, "invalid job id");
+      }
       const snap = chatJobs.getJobSnapshot(jobId, auth?.uid || "");
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
       return res.end(JSON.stringify(snap || { requestId: jobId, status: "not_found" }));
@@ -192,6 +213,9 @@ function createServer() {
         return sendError(req, res, 401, "login required");
       }
       const body = await readJsonBody(req, 16 * 1024);
+      if (body.__tooLarge || body.__invalid) {
+        return sendError(req, res, body.__tooLarge ? 413 : 400, body.__tooLarge ? "payload too large" : "invalid body");
+      }
       const cancelled = chatJobs.cancelJob(String(body?.requestId || ""), auth?.uid || "");
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
       return res.end(JSON.stringify({ ok: true, cancelled }));
@@ -211,6 +235,9 @@ function createServer() {
         return sendError(req, res, 401, "login required");
       }
       const body = await readJsonBody(req, 32 * 1024);
+      if (body.__tooLarge || body.__invalid) {
+        return sendError(req, res, body.__tooLarge ? 413 : 400, body.__tooLarge ? "payload too large" : "invalid body");
+      }
       const ok = rawUrl.endsWith("/subscribe")
         ? pushService.saveSubscription(auth.uid, body?.subscription || body)
         : pushService.removeSubscription(auth.uid, body?.endpoint || body?.subscription?.endpoint);
@@ -225,6 +252,9 @@ function createServer() {
         return sendError(req, res, 401, "login required");
       }
       const body = await readJsonBody(req, 16 * 1024);
+      if (body.__tooLarge || body.__invalid) {
+        return sendError(req, res, body.__tooLarge ? 413 : 400, body.__tooLarge ? "payload too large" : "invalid body");
+      }
       const ok = rawUrl.endsWith("/register-device")
         ? pushService.saveDeviceToken(auth.uid, body?.token, body?.platform || "android")
         : pushService.removeDeviceToken(auth.uid, body?.token);
@@ -238,7 +268,11 @@ function createServer() {
       if (!auth || !auth.uid) {
         return sendError(req, res, 401, "login required");
       }
+      if (checkPushLimit(req, res, `push-test:${auth.uid}`)) return;
       const body = await readJsonBody(req, 8 * 1024).catch(() => ({}));
+      if (body.__tooLarge || body.__invalid) {
+        return sendError(req, res, body.__tooLarge ? 413 : 400, body.__tooLarge ? "payload too large" : "invalid body");
+      }
       const isDe = !body?.lang || String(body.lang).toLowerCase().startsWith("de");
       const sent = await pushService.notifyUser(auth.uid, {
         title: isDe ? "HAINBUCH Fred — Push aktiv" : "HAINBUCH Fred — Push active",
@@ -258,6 +292,10 @@ function createServer() {
       if (!auth || !auth.uid) {
         return sendError(req, res, 401, "login required");
       }
+      const unregister = pushService.registerSseClient(auth.uid, res);
+      if (!unregister) {
+        return sendError(req, res, 503, "too many push streams");
+      }
       res.writeHead(200, {
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
@@ -265,32 +303,43 @@ function createServer() {
         "X-Accel-Buffering": "no",
       });
       res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, ts: Date.now() })}\n\n`);
-      const unregister = pushService.registerSseClient(auth.uid, res);
-      const keepalive = setInterval(() => {
-        try {
-          if (!res.writableEnded && !res.destroyed) res.write(": ping\n\n");
-        } catch {}
-      }, 25_000);
-      keepalive.unref?.();
+      let cleanedUp = false;
+      let keepalive = null;
       const cleanup = () => {
-        clearInterval(keepalive);
+        if (cleanedUp) return;
+        cleanedUp = true;
+        if (keepalive) clearInterval(keepalive);
         unregister();
       };
+      keepalive = setInterval(() => {
+        if (res.writableEnded || res.destroyed) {
+          cleanup();
+          return;
+        }
+        try {
+          res.write(": ping\n\n");
+        } catch {
+          cleanup();
+        }
+      }, 25_000);
+      keepalive.unref?.();
       req.on("close", cleanup);
       req.on("aborted", cleanup);
       res.on("close", cleanup);
+      res.on("error", cleanup);
       return;
     }
 
     if (req.method === "POST" && rawUrl === "/api/push/internal-sse") {
-      const ra = String(req.socket?.remoteAddress || "");
-      const isLoopback = ra === "127.0.0.1" || ra === "::1" || ra === "::ffff:127.0.0.1";
       const key = String(req.headers["x-internal-key"] || "");
-      const expected = String(process.env.ADMIN_KEY || APP_KEY || "");
-      if (!isLoopback || !expected || key !== expected) {
+      const expected = String(process.env.INTERNAL_KEY || process.env.ADMIN_KEY || ADMIN_KEY || "").trim();
+      if (!isLoopback(req) || !expected || !timingSafeMatch(key, expected)) {
         return sendError(req, res, 403, "forbidden");
       }
       const body = await readJsonBody(req, 16 * 1024);
+      if (body.__tooLarge || body.__invalid) {
+        return sendError(req, res, body.__tooLarge ? 413 : 400, body.__tooLarge ? "payload too large" : "invalid body");
+      }
       const sent = pushService.emitSseToUser(body?.userId, {
         title: body?.title || "HAINBUCH Fred",
         body: body?.body || "",
@@ -395,6 +444,14 @@ function createServer() {
 
     res.writeHead(404);
     res.end();
+    } catch (err) {
+      console.error("[http] unhandled route error:", err && err.stack ? err.stack : err);
+      if (!res.headersSent && !res.writableEnded && !res.destroyed) {
+        sendError(req, res, 500, "internal server error");
+      } else {
+        try { res.end(); } catch {}
+      }
+    }
   });
 
   attachVoiceWebSocket(server, isOriginAllowed);

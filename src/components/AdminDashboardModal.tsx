@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X,
   ShieldCheck,
@@ -171,6 +171,7 @@ export default function AdminDashboardModal({
   const [onlyColleagues, setOnlyColleagues] = useState(true);
   const [search, setSearch] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const convSeqRef = useRef(0);
 
   const loadData = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -198,6 +199,7 @@ export default function AdminDashboardModal({
   useEffect(() => {
     if (!isOpen || !autoRefresh) return;
     const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       void loadData(true);
     }, 30_000);
     return () => window.clearInterval(id);
@@ -216,6 +218,7 @@ export default function AdminDashboardModal({
   }, [isOpen, convDetail, onClose]);
 
   const openConversation = async (id: string) => {
+    const seq = ++convSeqRef.current;
     setDetailLoading(true);
     setError(null);
     try {
@@ -223,11 +226,11 @@ export default function AdminDashboardModal({
         timeoutMs: 12000,
         retryTransient: true,
       });
-      setConvDetail(detail);
+      if (seq === convSeqRef.current) setConvDetail(detail);
     } catch (err: any) {
-      setError(err?.message || 'Chat konnte nicht geladen werden.');
+      if (seq === convSeqRef.current) setError(err?.message || 'Chat konnte nicht geladen werden.');
     } finally {
-      setDetailLoading(false);
+      if (seq === convSeqRef.current) setDetailLoading(false);
     }
   };
 
@@ -472,7 +475,7 @@ export default function AdminDashboardModal({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 mb-1.5 text-[10px] font-semibold uppercase tracking-wider opacity-70">
-                        <span>{m.role === 'user' ? `Frage (${convDetail.conversation.email.split('@')[0]})` : 'Fred Antwort'}</span>
+                        <span>{m.role === 'user' ? `Frage (${String(convDetail.conversation.email || 'Unbekannt').split('@')[0]})` : 'Fred Antwort'}</span>
                         <span>
                           {formatBerlinDateTime(m.created_at)}
                           {m.model ? ` · ${m.model}` : ''}
@@ -540,7 +543,7 @@ export default function AdminDashboardModal({
                         <div className="flex items-center justify-between gap-2 mb-1">
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="text-xs font-bold text-neutral-900 truncate">{c.email || 'Unbekannt'}</span>
-                            {c.email.toLowerCase().endsWith('@hainbuch.de') && (
+                            {String(c.email || '').toLowerCase().endsWith('@hainbuch.de') && (
                               <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-50 text-red-700 border border-red-200 shrink-0">
                                 HAINBUCH
                               </span>
@@ -601,9 +604,9 @@ export default function AdminDashboardModal({
                 {reports?.liveToday && (
                   <button
                     type="button"
-                    onClick={() => setSelectedReport(reports.liveToday)}
+                    onClick={() => setSelectedReport(null)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold border whitespace-nowrap cursor-pointer ${
-                      activeReport?.date === reports.liveToday.date
+                      (!selectedReport || activeReport?.date === reports.liveToday.date)
                         ? 'bg-red-600 text-white border-red-600'
                         : 'bg-white text-neutral-700 border-neutral-200 hover:border-red-300'
                     }`}
@@ -738,8 +741,8 @@ export default function AdminDashboardModal({
                       <tr key={u.id} className="hover:bg-neutral-50">
                         <td className="px-4 py-2.5 font-semibold text-neutral-900">
                           <div className="flex items-center gap-1.5">
-                            <span>{u.email}</span>
-                            {u.email.toLowerCase().endsWith('@hainbuch.de') && (
+                            <span>{u.email || 'Unbekannt'}</span>
+                            {String(u.email || '').toLowerCase().endsWith('@hainbuch.de') && (
                               <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">
                                 HAINBUCH
                               </span>

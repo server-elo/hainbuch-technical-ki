@@ -308,7 +308,11 @@ export default function AuthModal({ t, initialCountry, onClose, onSaved }: {
               ? (isDe ? 'Bitte geben Sie den Zugangscode / die PIN für die Registrierung ein.' : 'Please enter the registration access code / PIN.')
               : error === '!BADINVITE!'
                 ? (isDe ? 'Ungültiger Zugangscode — Registrierung nicht erlaubt.' : 'Invalid access code — registration denied.')
-                : error === '!WRONGPWD!'
+                : error === '!OAUTHONLY!'
+                  ? (isDe
+                      ? 'Dieses Konto wurde ohne Passwort erstellt. Bitte mit Google anmelden oder beim Administrator ein Passwort setzen lassen.'
+                      : 'This account has no password set. Please sign in with Google or ask an administrator to set a password.')
+                  : error === '!WRONGPWD!'
                           ? t.wrongPwd
                           : error === '!PWDLEN!'
                             ? t.pwdShort

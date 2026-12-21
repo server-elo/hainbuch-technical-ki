@@ -231,8 +231,9 @@ body {
     min-height: 0;
   }
 
-  /* Prevent iOS zoom on inputs */
-  input[type="text"],
+  /* Prevent iOS auto-zoom on all text/email/password/search/select inputs */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
   textarea {
     font-size: 16px !important;
   }

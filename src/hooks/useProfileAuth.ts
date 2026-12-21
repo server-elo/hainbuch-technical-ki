@@ -4,7 +4,7 @@ import { fetchStatus, refreshApiBase, onSessionExpired, onApiBaseChange } from '
 import { loadProfile, saveProfile, saveEffectiveLang, clearProfile, suggestedLangFor, type Profile } from '../lib/profile';
 import { STORAGE_KEYS, safeRemoveItem } from '../lib/storage';
 import { logoutSession, deleteAccount } from '../lib/historyApi';
-import { takePendingMicrosoftRedirect, syncWithMicrosoft, type MicrosoftAuthConfig } from '../lib/microsoftAuth';
+import { unregisterPushOnLogout } from '../lib/notifications';
 
 /** Country (via Cloudflare CF-IPCountry) → UI language */
 export const COUNTRY_LANG: Record<string, UiLang> = {
@@ -24,11 +24,6 @@ export function useProfileAuth(
   const [uiLang, setUiLang] = useState<UiLang>(() => profile.uiLangOverride || profile.lastLang || 'de');
   const [geoCountry, setGeoCountry] = useState('');
   const [llmOnline, setLlmOnline] = useState<boolean | null>(null);
-  const [microsoftConfig, setMicrosoftConfig] = useState<MicrosoftAuthConfig>({
-    enabled: false,
-    clientId: '',
-    tenant: 'common',
-  });
   const [apiBaseVersion, setApiBaseVersion] = useState(0);
   const [showAuth, setShowAuth] = useState(false);
   const [showCountry, setShowCountry] = useState(false);
@@ -88,76 +83,6 @@ export function useProfileAuth(
     });
   }, []);
 
-  // Complete mobile full-page redirect Microsoft OAuth flow if returning from /auth/microsoft/callback
-  useEffect(() => {
-    const item = takePendingMicrosoftRedirect();
-    if (!item) return;
-    const { pending, callback } = item;
-    const isDe = uiLangRef.current === 'de';
-    if (callback.error || !callback.code || (callback.state && callback.state !== pending.state)) {
-      if (callback.error !== 'access_denied') {
-        onNotifyRef.current?.(
-          isDe
-            ? 'Microsoft-Anmeldung abgebrochen oder fehlgeschlagen.'
-            : 'Microsoft sign-in cancelled or failed.'
-        );
-      }
-      return;
-    }
-    void (async () => {
-      try {
-        await refreshApiBase();
-        const j = await syncWithMicrosoft({
-          code: callback.code!,
-          codeVerifier: pending.codeVerifier,
-          redirectUri: pending.redirectUri,
-          loginOnly: pending.mode === 'login',
-          displayName: pending.displayName,
-          country: pending.country,
-          uiLang: uiLangRef.current,
-          consentTerms: pending.mode === 'register' ? Boolean(pending.consentTerms) : undefined,
-          consentMarketing: pending.consentMarketing,
-          inviteCode: pending.mode === 'register' ? pending.inviteCode : undefined,
-        });
-        handleAuthSaved({
-          email: j.user.email,
-          displayName: j.user.displayName,
-          country: j.user.country,
-          token: j.token,
-        });
-        onNotifyRef.current?.(
-          isDe
-            ? 'Mit Microsoft / Outlook angemeldet.'
-            : 'Signed in with Microsoft / Outlook.'
-        );
-      } catch (err: unknown) {
-        const status = (err as { status?: number }).status;
-        const code = (err as { code?: string }).code;
-        setShowAuth(true);
-        if (status === 403 || code === 'invalid-invite-code') {
-          onNotifyRef.current?.(
-            isDe
-              ? 'Ungültiger Zugangscode — Registrierung nicht erlaubt.'
-              : 'Invalid access code — registration denied.'
-          );
-        } else if (status === 404 || code === 'not-registered') {
-          onNotifyRef.current?.(
-            isDe
-              ? 'Dieses Microsoft-Konto ist noch nicht registriert — bitte im Tab „Registrieren“ mit Zugangscode anmelden.'
-              : 'This Microsoft account is not registered yet — please register with the access code first.'
-          );
-        } else {
-          onNotifyRef.current?.(
-            isDe
-              ? 'Microsoft-Anmeldung fehlgeschlagen. Bitte erneut versuchen.'
-              : 'Microsoft sign-in failed. Please try again.'
-          );
-        }
-      }
-    })();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // Deduplicated /api/status poll + instant online/offline & foreground tab recovery
   useEffect(() => {
     let first = true;
@@ -170,13 +95,6 @@ export function useProfileAuth(
         await refreshApiBase();
         const s = await fetchStatus();
         setLlmOnline(!!s.llmOnline);
-        if (typeof s.microsoftAuth === 'boolean') {
-          setMicrosoftConfig({
-            enabled: Boolean(s.microsoftAuth && s.microsoftClientId),
-            clientId: s.microsoftClientId || '',
-            tenant: s.microsoftTenant || 'common',
-          });
-        }
         if (!first) return;
         first = false;
         const cc = typeof s.country === 'string' ? s.country : '';
@@ -248,18 +166,31 @@ export function useProfileAuth(
   };
 
   const handleLogout = () => {
-    void logoutSession();
-    clearProfile();
-    setProfile(loadProfile());
-    if (onResetChat) onResetChat();
+    // 1. Cancel any running chat job while Bearer token is still valid
+    if (onResetChatRef.current) onResetChatRef.current();
+    // 2. Unregister push / FCM device tokens while Bearer token is still valid, then revoke session
+    void (async () => {
+      try {
+        await unregisterPushOnLogout();
+        await logoutSession();
+      } catch {}
+    })().finally(() => {
+      clearProfile();
+      const empty = loadProfile();
+      profileRef.current = empty;
+      setProfile(empty);
+    });
   };
 
   const handleDeleteAccount = async (): Promise<boolean> => {
+    if (onResetChatRef.current) onResetChatRef.current();
+    await unregisterPushOnLogout().catch(() => {});
     const ok = await deleteAccount();
     if (ok) {
       clearProfile();
-      setProfile(loadProfile());
-      if (onResetChat) onResetChat();
+      const empty = loadProfile();
+      profileRef.current = empty;
+      setProfile(empty);
     }
     return ok;
   };
@@ -278,7 +209,6 @@ export function useProfileAuth(
     setUiLang,
     geoCountry,
     llmOnline,
-    microsoftConfig,
     apiBaseVersion,
     t,
     showAuth,

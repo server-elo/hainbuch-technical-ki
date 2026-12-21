@@ -2,9 +2,13 @@
 // closes or backgrounds the app, and seamlessly delivers the finished answer on return.
 
 const JOB_TTL_MS = 10 * 60 * 1000; // Keep finished jobs 10 minutes for reconnect recovery
-const MAX_JOBS = 40;
+const MAX_JOBS = 80;
 const MAX_PARTIAL_CHARS = 64 * 1024;
 const jobs = new Map();
+
+function makeJobKey(userId, requestId) {
+  return `${String(userId || "__anon__")}:${String(requestId || "")}`;
+}
 
 function pruneOldJobs() {
   const now = Date.now();
@@ -23,10 +27,13 @@ cleanupTimer.unref?.();
 
 function createJob({ requestId, userId, questionText, aborter }) {
   if (!requestId) return null;
+  const uid = String(userId || "");
+  const key = makeJobKey(uid, requestId);
   const now = Date.now();
   const job = {
+    key,
     requestId: String(requestId),
-    userId: String(userId || ""),
+    userId: uid,
     questionText: String(questionText || "").slice(0, 500),
     status: "running",
     stage: "intent",
@@ -44,31 +51,47 @@ function createJob({ requestId, userId, questionText, aborter }) {
   if (jobs.size >= MAX_JOBS) {
     pruneOldJobs();
     if (jobs.size >= MAX_JOBS) {
-      const oldest = jobs.keys().next().value;
-      if (oldest) jobs.delete(oldest);
+      // Prefer evicting oldest completed/errored/cancelled job before touching active jobs
+      let victimKey = null;
+      for (const [k, existing] of jobs.entries()) {
+        if (existing.status !== "running") {
+          victimKey = k;
+          break;
+        }
+      }
+      if (!victimKey) {
+        victimKey = jobs.keys().next().value;
+        const victim = victimKey ? jobs.get(victimKey) : null;
+        if (victim && victim.status === "running") {
+          victim.status = "cancelled";
+          try { victim.aborter?.abort(); } catch {}
+          victim.aborter = null;
+        }
+      }
+      if (victimKey) jobs.delete(victimKey);
     }
   }
-  jobs.set(job.requestId, job);
+  jobs.set(key, job);
   return job;
 }
 
-function updateJobStage(requestId, stage, label) {
-  const job = jobs.get(requestId);
+function updateJobStage(jobKey, stage, label) {
+  const job = jobs.get(jobKey);
   if (!job || job.status !== "running") return;
   if (stage) job.stage = stage;
   if (label) job.label = label;
   job.updatedAt = Date.now();
 }
 
-function appendJobInfo(requestId, label) {
-  const job = jobs.get(requestId);
+function appendJobInfo(jobKey, label) {
+  const job = jobs.get(jobKey);
   if (!job || job.status !== "running" || !label) return;
   if (job.infos.length < 24) job.infos.push(label);
   job.updatedAt = Date.now();
 }
 
-function appendJobDelta(requestId, text) {
-  const job = jobs.get(requestId);
+function appendJobDelta(jobKey, text) {
+  const job = jobs.get(jobKey);
   if (!job || job.status !== "running" || !text) return;
   if (job.partialText.length < MAX_PARTIAL_CHARS) {
     job.partialText += text.slice(0, MAX_PARTIAL_CHARS - job.partialText.length);
@@ -76,30 +99,30 @@ function appendJobDelta(requestId, text) {
   job.updatedAt = Date.now();
 }
 
-function markClientDisconnected(requestId) {
-  const job = jobs.get(requestId);
+function markClientDisconnected(jobKey) {
+  const job = jobs.get(jobKey);
   if (!job) return;
   job.clientDisconnected = true;
   job.updatedAt = Date.now();
 }
 
-function isClientDisconnected(requestId) {
-  const job = jobs.get(requestId);
+function isClientDisconnected(jobKey) {
+  const job = jobs.get(jobKey);
   return Boolean(job && job.clientDisconnected);
 }
 
-function completeJob(requestId, result) {
-  const job = jobs.get(requestId);
-  if (!job) return;
+function completeJob(jobKey, result) {
+  const job = jobs.get(jobKey);
+  if (!job || job.status === "cancelled") return;
   job.status = "done";
   job.result = result;
   job.aborter = null;
   job.updatedAt = Date.now();
 }
 
-function failJob(requestId, code, message) {
-  const job = jobs.get(requestId);
-  if (!job) return;
+function failJob(jobKey, code, message) {
+  const job = jobs.get(jobKey);
+  if (!job || job.status === "cancelled") return;
   job.status = "error";
   job.errorCode = code || "llm_error";
   job.error = message || "LLM-Fehler — bitte erneut versuchen.";
@@ -108,9 +131,10 @@ function failJob(requestId, code, message) {
 }
 
 function cancelJob(requestId, userId) {
-  const job = jobs.get(requestId);
+  const uid = String(userId || "");
+  const job = jobs.get(makeJobKey(uid, requestId));
   if (!job) return false;
-  if (job.userId && String(userId || "") !== job.userId) return false;
+  if (job.userId !== uid) return false;
   job.status = "cancelled";
   job.updatedAt = Date.now();
   try { job.aborter?.abort(); } catch {}
@@ -119,9 +143,10 @@ function cancelJob(requestId, userId) {
 }
 
 function getJobSnapshot(requestId, userId) {
-  const job = jobs.get(String(requestId || ""));
+  const uid = String(userId || "");
+  const job = jobs.get(makeJobKey(uid, requestId));
   if (!job) return null;
-  if (job.userId && String(userId || "") !== job.userId) return null;
+  if (job.userId !== uid) return null;
   return {
     requestId: job.requestId,
     status: job.status,
@@ -138,6 +163,7 @@ function getJobSnapshot(requestId, userId) {
 }
 
 module.exports = {
+  makeJobKey,
   createJob,
   updateJobStage,
   appendJobInfo,

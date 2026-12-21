@@ -1,6 +1,7 @@
 // Daily Usage Summary Builder + 18:00 Europe/Berlin Admin Push Notifier
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const { ROOT_DIR, ADMIN_EMAILS } = require("../config.cjs");
 const pushService = require("./pushService.cjs");
 
@@ -88,10 +89,15 @@ function readTailJsonl(filePath, maxBytes = 2 * 1024 * 1024) {
     const stat = fs.statSync(filePath);
     const start = Math.max(0, stat.size - maxBytes);
     const fd = fs.openSync(filePath, "r");
-    const buf = Buffer.alloc(stat.size - start);
-    fs.readSync(fd, buf, 0, buf.length, start);
-    fs.closeSync(fd);
-    const raw = buf.toString("utf8");
+    let buf;
+    let bytesRead = 0;
+    try {
+      buf = Buffer.alloc(stat.size - start);
+      bytesRead = fs.readSync(fd, buf, 0, buf.length, start);
+    } finally {
+      fs.closeSync(fd);
+    }
+    const raw = buf.subarray(0, bytesRead).toString("utf8");
     const lines = (start > 0 ? raw.slice(raw.indexOf("\n") + 1) : raw).split("\n").filter(Boolean);
     const out = [];
     for (const l of lines) {
@@ -118,7 +124,8 @@ function buildDailySummary(dateStr) {
   const newUsers = histDb && histDb.ok()
     ? histDb.adminNewUsersRange(bounds.startIso, bounds.endIso)
     : [];
-  const allUsers = histDb && histDb.ok() ? histDb.adminListUsers(200) : [];
+  const dbStats = histDb && histDb.ok() ? histDb.stats() : null;
+  const usersTotal = Number(dbStats?.users || 0);
 
   // Pair user questions with Fred's replies inside SQLite messages
   const byUser = new Map();
@@ -210,7 +217,7 @@ function buildDailySummary(dateStr) {
     timezone: BERLIN_TZ,
     generatedAt: new Date().toISOString(),
     totals: {
-      usersTotal: allUsers.length,
+      usersTotal,
       newUsersToday: newUsers.length,
       activeUsersToday: userList.length,
       activeColleaguesToday: colleagueUsers.length,
@@ -238,7 +245,7 @@ function saveDailySummary(summary) {
   try {
     if (!fs.existsSync(DAILY_DIR)) fs.mkdirSync(DAILY_DIR, { recursive: true });
     const file = path.join(DAILY_DIR, `summary-${summary.date}.json`);
-    const tmp = `${file}.tmp`;
+    const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(summary, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, file);
     return file;
@@ -281,7 +288,7 @@ function formatSummaryPushBody(summary) {
   return `${t.activeColleaguesToday} Kollegen (${names}${more}): ${t.colleagueQuestionsToday} Fragen${voiceTxt}${newTxt} · ${t.errorsToday || 0} Fehler.`;
 }
 
-async function runDailySummaryAndNotify(dateStr, { sendPush = true } = {}) {
+async function runDailySummaryAndNotify(dateStr, { sendPush = true, forwardInternalSse = true } = {}) {
   const summary = buildDailySummary(dateStr);
   saveDailySummary(summary);
   let pushSent = 0;
@@ -300,10 +307,11 @@ async function runDailySummaryAndNotify(dateStr, { sendPush = true } = {}) {
             requestId: `daily-${summary.date}`,
             url: "/?admin=reports",
           });
-          // Also forward to any connected Desktop Tray SSE clients in the live server process
-          const internalKey = process.env.ADMIN_KEY || process.env.APP_KEY || "";
+          // When running in a standalone cron process (daily_summary_push.cjs), also forward
+          // to live Desktop Tray SSE clients in the main server process via dedicated ADMIN_KEY.
+          const internalKey = (process.env.INTERNAL_KEY || process.env.ADMIN_KEY || "").trim();
           const port = process.env.PORT || 3002;
-          if (internalKey) {
+          if (forwardInternalSse && internalKey) {
             const r = await fetch(`http://127.0.0.1:${port}/api/push/internal-sse`, {
               method: "POST",
               headers: { "Content-Type": "application/json", "x-internal-key": internalKey },
@@ -314,6 +322,7 @@ async function runDailySummaryAndNotify(dateStr, { sendPush = true } = {}) {
                 requestId: `daily-${summary.date}`,
                 url: "/?admin=reports",
               }),
+              signal: AbortSignal.timeout(5000),
             }).catch(() => null);
             if (r && r.ok) {
               const j = await r.json().catch(() => null);

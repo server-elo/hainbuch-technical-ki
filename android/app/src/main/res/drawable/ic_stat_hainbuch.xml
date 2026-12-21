@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Monochrome white-on-transparent HAINBUCH 3-segment hexagonal TOPlus collet mark -->
+    <!-- Top-right segment -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12.9,2.2 L19.8,6.2 L19.8,11.1 L16.3,11.1 L16.3,8.2 L12.9,6.2 Z" />
+    <!-- Bottom segment -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M19.8,12.9 L19.8,17.8 L12.0,22.3 L4.2,17.8 L7.2,16.0 L12.0,18.8 L16.3,16.3 L16.3,12.9 Z" />
+    <!-- Top-left segment -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M11.1,2.2 L11.1,6.2 L7.7,8.2 L7.7,14.5 L4.2,16.5 L4.2,6.2 Z" />
+</vector>

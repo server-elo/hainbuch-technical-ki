@@ -32,13 +32,16 @@ server.listen(PORT, HOST, () => {
 });
 
 let histDb = null;
+let pushService = null;
 try { histDb = require("./lib/db.cjs"); } catch {}
+try { pushService = require("./server/services/pushService.cjs"); } catch {}
 
 let shuttingDown = false;
 function gracefulShutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`[server] ${signal} received — draining active connections…`);
+  try { if (pushService && pushService.closeAllSseClients) pushService.closeAllSseClients(); } catch {}
   const closeDb = () => {
     try { if (histDb && histDb.close) histDb.close(); } catch {}
   };

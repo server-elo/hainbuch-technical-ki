@@ -164,7 +164,8 @@ async function transcribeDrawingStructured(messages, signal) {
       };
     }
     return { structured: null, transcript: raw, dimensions: [] };
-  } catch {
+  } catch (err) {
+    if (signal?.aborted) throw err;
     return { structured: null, transcript: "", dimensions: [] };
   }
 }

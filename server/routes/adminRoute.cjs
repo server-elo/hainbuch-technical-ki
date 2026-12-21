@@ -18,8 +18,9 @@ const {
   RATE_PER_DAY,
 } = require("../config.cjs");
 const { isLoopback } = require("../middleware/rateLimiter.cjs");
-const { sendJson, sendError, requireAppKey, readJsonBody } = require("../utils/http.cjs");
+const { sendJson, sendError, requireAppKey, timingSafeMatch, readJsonBody } = require("../utils/http.cjs");
 const { getStorageHealth } = require("../services/storageHealthService.cjs");
+const pushService = require("../services/pushService.cjs");
 const {
   formatBerlinDate,
   isAdminEmail,
@@ -39,12 +40,16 @@ const FEEDBACK_FILE = path.join(ROOT_DIR, "feedback.jsonl");
 const PUSH_SUBS_FILE = path.join(ROOT_DIR, "data", "push_subscriptions.json");
 
 function authorizeAdminKey(req, res) {
-  if (ADMIN_KEY) {
-    if (req.headers["x-admin-key"] !== ADMIN_KEY) {
+  const configuredKey = (process.env.ADMIN_KEY || ADMIN_KEY || "").trim();
+  if (configuredKey) {
+    if (!timingSafeMatch(req.headers["x-admin-key"], configuredKey)) {
       sendError(req, res, req.headers["x-admin-key"] ? 401 : 403, "localhost only");
       return false;
     }
-  } else if (!isLoopback(req)) {
+    return true;
+  }
+  // Fail closed for any proxied/non-loopback traffic when ADMIN_KEY is unset
+  if (!isLoopback(req)) {
     sendError(req, res, 403, "localhost only");
     return false;
   }
@@ -78,16 +83,7 @@ async function requireAdminSession(req, res) {
 }
 
 function countPushSubscriptions() {
-  try {
-    if (!fs.existsSync(PUSH_SUBS_FILE)) return { users: 0, devices: 0 };
-    const parsed = JSON.parse(fs.readFileSync(PUSH_SUBS_FILE, "utf8"));
-    if (!parsed || typeof parsed !== "object") return { users: 0, devices: 0 };
-    const entries = Object.values(parsed);
-    const devices = entries.reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0), 0);
-    return { users: entries.length, devices };
-  } catch {
-    return { users: 0, devices: 0 };
-  }
+  return pushService.getGlobalChannelStats();
 }
 
 async function handleAdmin(req, res, rawUrl) {
@@ -154,7 +150,12 @@ async function handleAdmin(req, res, rawUrl) {
   if (req.method === "GET" && rawUrl.startsWith("/api/admin/conversation/")) {
     const session = await requireAdminSession(req, res);
     if (!session) return;
-    const convId = decodeURIComponent(rawUrl.slice("/api/admin/conversation/".length)).trim();
+    let convId;
+    try {
+      convId = decodeURIComponent(rawUrl.slice("/api/admin/conversation/".length)).trim();
+    } catch {
+      return sendError(req, res, 400, "invalid conversation id");
+    }
     if (!convId || !histDb || !histDb.ok()) {
       return sendError(req, res, 404, "conversation not found");
     }
@@ -186,7 +187,7 @@ async function handleAdmin(req, res, rawUrl) {
     const body = await readJsonBody(req, 16 * 1024).catch(() => ({}));
     const dateArg = body && /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || "")) ? String(body.date) : undefined;
     const sendPush = Boolean(body && body.sendPush);
-    const { summary, pushSent } = await runDailySummaryAndNotify(dateArg, { sendPush });
+    const { summary, pushSent } = await runDailySummaryAndNotify(dateArg, { sendPush, forwardInternalSse: false });
     return sendJson(req, res, 200, { ok: true, summary, pushSent });
   }
 

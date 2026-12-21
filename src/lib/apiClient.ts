@@ -405,7 +405,7 @@ export async function streamNdjson(
       headers: mergedHeaders,
       signal: streamAc.signal,
       timeoutMs: 0,
-      retryTransient: true,
+      retryTransient: init.retryTransient ?? false,
     });
 
     const responseReqId = res.headers.get('x-request-id') || reqId;

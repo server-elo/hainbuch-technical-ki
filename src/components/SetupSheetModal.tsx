@@ -2,6 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { X, Printer, Download, ShieldCheck, Layers, Gauge, ExternalLink, Copy, Check, Mail } from 'lucide-react';
 import { T, type UiLang } from '../i18n';
 import { resolveImgUrl } from '../utils';
+import { copyTextSafe } from '../lib/clipboard';
+
+function safeHainbuchShopUrl(rawUrl: string | undefined, fallbackQuery: string): string {
+  if (typeof rawUrl === 'string' && /^https:\/\/(shop|www)\.hainbuch\.com\//i.test(rawUrl.trim())) {
+    return rawUrl.trim();
+  }
+  return `https://shop.hainbuch.com/search?q=${encodeURIComponent(fallbackQuery)}`;
+}
 
 export interface SetupSheetData {
   title: string;
@@ -65,7 +73,7 @@ export default function SetupSheetModal({ isOpen, onClose, data, uiLang = 'de', 
   const csvCell = (v: string | number) => {
     const s = String(v ?? '');
     const q = s.replace(/"/g, '""');
-    return (/^[=+\-@]/.test(s) ? `"'"${q}"` : `"${q}"`);
+    return (/^[=+\-@]/.test(s) ? `"'${q}"` : `"${q}"`);
   };
 
   const handleExportCsv = () => {
@@ -101,9 +109,12 @@ export default function SetupSheetModal({ isOpen, onClose, data, uiLang = 'de', 
   };
 
   const handleCopyInquiry = () => {
-    navigator.clipboard.writeText(buildInquiryText());
-    setCopiedReq(true);
-    setTimeout(() => setCopiedReq(false), 1800);
+    void copyTextSafe(buildInquiryText()).then((ok) => {
+      if (ok) {
+        setCopiedReq(true);
+        setTimeout(() => setCopiedReq(false), 1800);
+      }
+    });
   };
 
   const mailSubject = isDe
@@ -331,7 +342,7 @@ export default function SetupSheetModal({ isOpen, onClose, data, uiLang = 'de', 
                         <td className="py-2 px-3 text-right font-bold">{b.qty}x</td>
                         <td className="py-2 px-3 text-right print:hidden">
                           <a
-                            href={b.shopUrl || `https://shop.hainbuch.com/search?q=${encodeURIComponent(b.matNr || b.name)}`}
+                            href={safeHainbuchShopUrl(b.shopUrl, b.matNr || b.name)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-red-600 hover:text-red-800 hover:underline"

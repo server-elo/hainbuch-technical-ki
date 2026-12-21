@@ -46,6 +46,18 @@ const MAX_VOICE_CHAT_CONTEXT_CHARS = 10_000;
 const MAX_VOICE_DISPATCH_SUMMARY_CHARS = 12_000;
 
 const sessionHitsByIp = new Map();
+const usedVoiceNonces = new Map(); // nonce -> expSec (single-use ticket replay guard)
+
+setInterval(() => {
+  const nowMs = Date.now();
+  const nowSec = Math.floor(nowMs / 1000);
+  for (const [ip, entry] of sessionHitsByIp.entries()) {
+    if (!entry || nowMs >= entry.resetAt) sessionHitsByIp.delete(ip);
+  }
+  for (const [nonce, expSec] of usedVoiceNonces.entries()) {
+    if (nowSec > expSec + 60) usedVoiceNonces.delete(nonce);
+  }
+}, 10 * 60 * 1000).unref?.();
 
 /**
  * Fix frequent German/English speech-to-text misspellings of HAINBUCH brand names
@@ -164,7 +176,15 @@ function parseVoiceTicket(token) {
       uid = "";
     }
   }
-  return { valid: true, uid, exp };
+  return { valid: true, uid, exp, nonce: parts[2] };
+}
+
+function consumeVoiceTicket(token) {
+  const parsed = parseVoiceTicket(token);
+  if (!parsed) return null;
+  if (usedVoiceNonces.has(parsed.nonce)) return null;
+  usedVoiceNonces.set(parsed.nonce, parsed.exp);
+  return parsed;
 }
 
 function verifyVoiceTicket(token) {
@@ -576,6 +596,18 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
   // (NEVER keyed by IP, because corporate users behind office NAT share one IP).
   const activeSessionsByUid = new Map();
 
+  const allActiveSessions = new Set();
+
+  const safeUpstreamSend = (ws, data) => {
+    if (!ws || ws.readyState !== 1) return false;
+    try {
+      ws.send(data);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   server.on("upgrade", (req, socket, head) => {
     let urlObj;
     try {
@@ -598,8 +630,15 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
       return;
     }
 
-    const token = urlObj.searchParams.get("token") || String(req.headers["x-voice-token"] || "");
-    const ticket = isVoiceConfigured() ? parseVoiceTicket(token) : null;
+    // Accept ticket from header, Sec-WebSocket-Protocol (hb-voice.<token>), or legacy ?token= query param
+    let protoToken = "";
+    const rawProto = String(req.headers["sec-websocket-protocol"] || "");
+    if (rawProto) {
+      const match = rawProto.split(",").map((s) => s.trim()).find((p) => p.startsWith("hb-voice."));
+      if (match) protoToken = match.slice("hb-voice.".length);
+    }
+    const token = protoToken || String(req.headers["x-voice-token"] || "") || urlObj.searchParams.get("token") || "";
+    const ticket = isVoiceConfigured() ? consumeVoiceTicket(token) : null;
     if (!ticket) {
       socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
       socket.destroy();
@@ -655,15 +694,21 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
     let setupDone = false;
     let triedFallback = false;
     let closed = false;
+    let setupTimer = null;
+    let clientAlive = true;
     const pendingDispatches = new Map();
+    const cancelledCallIds = new Set();
 
     const cleanup = () => {
       if (closed) return;
       closed = true;
+      allActiveSessions.delete(cleanup);
       if (uid && activeSessionsByUid.get(uid)?.sessionId === sessionId) {
         activeSessionsByUid.delete(uid);
       }
       clearTimeout(sessionTimer);
+      clearTimeout(setupTimer);
+      clearInterval(pingTimer);
       for (const entry of pendingDispatches.values()) {
         clearTimeout(entry.timer);
         entry.resolve(null);
@@ -707,6 +752,20 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
       cleanup();
     }, MAX_SESSION_MS);
 
+    allActiveSessions.add(cleanup);
+    clientWs.on("pong", () => { clientAlive = true; });
+    const pingTimer = setInterval(() => {
+      if (closed) return;
+      if (!clientAlive) {
+        sessionError = "Client WebSocket heartbeat timeout";
+        cleanup();
+        return;
+      }
+      clientAlive = false;
+      try { clientWs.ping(); } catch { cleanup(); }
+    }, 30_000);
+    pingTimer.unref?.();
+
     if (uid) {
       const prev = activeSessionsByUid.get(uid);
       if (prev && prev.sessionId !== sessionId) {
@@ -744,18 +803,33 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
 
     function connectUpstream(targetModel) {
       if (closed) return;
+      clearTimeout(setupTimer);
       activeModel = targetModel;
       setupDone = false;
       const upstreamUrl = `${GEMINI_LIVE_WS_BASE}?key=${encodeURIComponent(apiKey)}`;
       const ws = new WebSocket(upstreamUrl);
       upstreamWs = ws;
 
+      setupTimer = setTimeout(() => {
+        if (closed || setupDone || ws !== upstreamWs) return;
+        if (!triedFallback && fallbackModel && fallbackModel !== targetModel) {
+          triedFallback = true;
+          try { ws.close(); } catch {}
+          connectUpstream(fallbackModel);
+          return;
+        }
+        sessionError = "Upstream Gemini Live handshake timed out";
+        sendClientJson(clientWs, { type: "error", error: sessionError });
+        cleanup();
+      }, 12_000);
+
       ws.onopen = () => {
-        if (closed) {
+        if (closed || ws !== upstreamWs) {
           try { ws.close(); } catch {}
           return;
         }
-        ws.send(
+        safeUpstreamSend(
+          ws,
           JSON.stringify({
             setup: {
               model: targetModel,
@@ -779,7 +853,7 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
       };
 
       ws.onmessage = async (ev) => {
-        if (closed) return;
+        if (closed || ws !== upstreamWs) return;
         let raw;
         try {
           raw =
@@ -798,6 +872,7 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
 
         if (msg.setupComplete) {
           setupDone = true;
+          clearTimeout(setupTimer);
           const counts = getCounts();
           sendClientJson(clientWs, {
             type: "ready",
@@ -809,6 +884,20 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
               shop: counts.shop,
             },
           });
+          return;
+        }
+
+        // Handle Gemini Live barge-in toolCallCancellation cleanly
+        if (msg.toolCallCancellation && Array.isArray(msg.toolCallCancellation.ids)) {
+          for (const id of msg.toolCallCancellation.ids) {
+            cancelledCallIds.add(id);
+            const pending = pendingDispatches.get(id);
+            if (pending) {
+              clearTimeout(pending.timer);
+              pendingDispatches.delete(id);
+              pending.resolve(null);
+            }
+          }
           return;
         }
 
@@ -912,8 +1001,9 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
             }
           }
 
-          if (!closed && ws.readyState === 1) {
-            ws.send(JSON.stringify({ toolResponse: { functionResponses } }));
+          const validResponses = functionResponses.filter((fr) => !cancelledCallIds.has(fr.id));
+          if (!closed && ws === upstreamWs && ws.readyState === 1 && validResponses.length > 0) {
+            safeUpstreamSend(ws, JSON.stringify({ toolResponse: { functionResponses: validResponses } }));
             if (!hasOnlyHangup) {
               sendClientJson(clientWs, {
                 type: "tool",
@@ -969,7 +1059,8 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
       };
 
       ws.onclose = (ev) => {
-        if (closed) return;
+        if (closed || ws !== upstreamWs) return;
+        clearTimeout(setupTimer);
         if (!setupDone && !triedFallback && fallbackModel && fallbackModel !== targetModel) {
           triedFallback = true;
           connectUpstream(fallbackModel);
@@ -985,7 +1076,8 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
       };
 
       ws.onerror = () => {
-        if (closed) return;
+        if (closed || ws !== upstreamWs) return;
+        clearTimeout(setupTimer);
         if (!setupDone && !triedFallback && fallbackModel && fallbackModel !== targetModel) {
           triedFallback = true;
           try { ws.close(); } catch {}
@@ -1027,7 +1119,8 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
       if (!upstreamWs || upstreamWs.readyState !== 1 || !setupDone) return;
       if (msg.type === "chat_context" && typeof msg.summary === "string" && msg.summary.trim()) {
         hadChatContext = true;
-        upstreamWs.send(
+        safeUpstreamSend(
+          upstreamWs,
           JSON.stringify({
             clientContent: {
               turns: [
@@ -1047,7 +1140,8 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
           })
         );
       } else if (msg.type === "audio" && typeof msg.data === "string" && msg.data.length > 0) {
-        upstreamWs.send(
+        safeUpstreamSend(
+          upstreamWs,
           JSON.stringify({
             realtimeInput: {
               audio: {
@@ -1058,13 +1152,17 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
           })
         );
       } else if (msg.type === "audioEnd") {
-        upstreamWs.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+        safeUpstreamSend(upstreamWs, JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+      } else if (msg.type === "interrupt") {
+        // Explicit client tap-to-interrupt: signal user activity start so upstream stops current speech turn
+        safeUpstreamSend(upstreamWs, JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
       } else if (msg.type === "text" && typeof msg.text === "string" && msg.text.trim()) {
         const txt = msg.text.trim().slice(0, 2000);
         breakNextTurn = true;
         appendTurnChunk("user", txt);
         breakNextTurn = true;
-        upstreamWs.send(
+        safeUpstreamSend(
+          upstreamWs,
           JSON.stringify({
             clientContent: {
               turns: [{ role: "user", parts: [{ text: txt }] }],
@@ -1086,9 +1184,10 @@ function attachVoiceWebSocket(server, isOriginAllowed) {
   });
 
   server.on("close", () => {
-    for (const entry of activeSessionsByUid.values()) {
-      try { entry.cleanup(); } catch {}
+    for (const fn of Array.from(allActiveSessions)) {
+      try { fn(); } catch {}
     }
+    allActiveSessions.clear();
     activeSessionsByUid.clear();
   });
 

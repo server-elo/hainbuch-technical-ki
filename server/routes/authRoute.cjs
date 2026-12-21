@@ -10,6 +10,7 @@ const {
 } = require("../config.cjs");
 const { sendJson, sendError, requireAppKey, readJsonBody } = require("../utils/http.cjs");
 const { checkAuthLimit } = require("../middleware/rateLimiter.cjs");
+const pushService = require("../services/pushService.cjs");
 
 let histDb = null;
 let histAuth = null;
@@ -73,7 +74,7 @@ function isMicrosoftRedirectAllowed(redirectUri) {
       ALLOWED_ORIGINS.includes("*") ||
       ALLOWED_ORIGINS.includes(origin) ||
       /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
-      /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin);
+      (process.env.ALLOW_TUNNEL_ORIGINS === "1" && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin));
     if (!originOk) return false;
     return u.pathname === "/auth/microsoft/callback" || u.pathname === "/";
   } catch {
@@ -98,7 +99,7 @@ async function loadMicrosoftJwks(forceRefresh = false) {
 }
 
 /** Cryptographically verify Microsoft OIDC RS256 id_token against Microsoft JWKS. */
-async function verifyMicrosoftIdToken(idToken, expectedAud) {
+async function verifyMicrosoftIdToken(idToken, expectedAud, expectedTenant = "common") {
   if (!idToken || !expectedAud) return null;
   const parts = String(idToken).split(".");
   if (parts.length !== 3) return null;
@@ -110,6 +111,15 @@ async function verifyMicrosoftIdToken(idToken, expectedAud) {
   if (!payload.exp || payload.exp * 1000 < Date.now() - 30_000) return null;
   if (typeof payload.iss !== "string" || !/^https:\/\/login\.microsoftonline\.com\/[^/]+\/v2\.0$/i.test(payload.iss)) {
     return null;
+  }
+  const cleanTenant = String(expectedTenant || "common").trim().toLowerCase();
+  if (cleanTenant && !["common", "organizations", "consumers"].includes(cleanTenant)) {
+    const tokenTid = String(payload.tid || "").trim().toLowerCase();
+    const issMatch = payload.iss.match(/^https:\/\/login\.microsoftonline\.com\/([^/]+)\/v2\.0$/i);
+    const issTid = issMatch ? issMatch[1].toLowerCase() : "";
+    if (issTid !== cleanTenant || (tokenTid && tokenTid !== cleanTenant)) {
+      return null;
+    }
   }
   try {
     let keys = await loadMicrosoftJwks(false);
@@ -126,7 +136,7 @@ async function verifyMicrosoftIdToken(idToken, expectedAud) {
     if (!v.verify(pub, sig)) return null;
     const email = String(payload.email || payload.preferred_username || payload.upn || "").trim();
     const displayName = String(payload.name || "").trim();
-    return { email, displayName, sub: String(payload.sub || payload.oid || "") };
+    return { email, displayName, sub: String(payload.oid || payload.sub || "") };
   } catch {
     return null;
   }
@@ -183,15 +193,16 @@ async function handleAuthSync(req, res) {
     if (!password || password.length < 6) {
       return sendError(req, res, 400, "password-too-short");
     }
-    if (prev && prev.password_hash) {
+    if (prev) {
+      // Never allow unauthenticated registration to overwrite an existing (including OAuth/passwordless) account
       return sendError(req, res, 409, "already-registered");
     }
-    if ((!prev || !prev.consent_terms_at) && !p.consentTerms) {
+    if (!p.consentTerms) {
       return sendError(req, res, 400, "terms-required");
     }
   }
 
-  const userId = prev ? (password && !prev.password_hash ? (histDb.upsertUser({ email, password }) || {}).id : prev.id) : (histDb.upsertUser({
+  const userId = prev ? prev.id : (histDb.upsertUser({
     email,
     password,
     displayName: String(p.displayName || "").slice(0, 80),
@@ -265,6 +276,8 @@ async function handlePasswordChange(req, res) {
   if (!token) {
     return sendError(req, res, 500, "password update failed");
   }
+  // Force existing SSE streams to re-authenticate with the rotated session token
+  pushService.disconnectUserSse(user.id);
 
   return sendJson(req, res, 200, { ok: true, token });
 }
@@ -331,7 +344,7 @@ async function handleMicrosoftAuth(req, res) {
     return sendError(req, res, 502, "microsoft-unreachable");
   }
 
-  const verified = await verifyMicrosoftIdToken(tokenPayload && tokenPayload.id_token, clientId);
+  const verified = await verifyMicrosoftIdToken(tokenPayload && tokenPayload.id_token, clientId, tenant);
   const email = verified ? histDb.normalizeEmail(verified.email) : "";
   if (!verified || !email) {
     return sendError(req, res, 401, "microsoft-token-invalid");
@@ -390,8 +403,10 @@ async function handleAuthLogout(req, res) {
   const h = req.headers || {};
   const bearer = typeof h.authorization === "string" && h.authorization.startsWith("Bearer ")
     ? h.authorization.slice(7).trim() : "";
-  if (bearer && histDb && histDb.ok() && histDb.revokeSession) {
-    histDb.revokeSession(bearer);
+  if (bearer && histDb && histDb.ok()) {
+    const user = histDb.getUserByToken ? histDb.getUserByToken(bearer) : null;
+    if (histDb.revokeSession) histDb.revokeSession(bearer);
+    if (user && user.id) pushService.disconnectUserSse(user.id);
   }
   return sendJson(req, res, 200, { ok: true });
 }
@@ -405,6 +420,7 @@ async function handleAccountDelete(req, res) {
   if (!auth || !auth.uid) {
     return sendError(req, res, 401, "login required");
   }
+  pushService.removeAllUserPushChannels(auth.uid);
   const ok = histDb.deleteUserAccount ? histDb.deleteUserAccount(auth.uid) : false;
   return ok ? sendJson(req, res, 200, { ok: true }) : sendError(req, res, 404, "not found");
 }

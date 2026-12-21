@@ -175,6 +175,8 @@ export function FredAvatar({
   }, [mood]);
 
   // 60fps real-time syllable-accurate lip-sync + organic breathing & conversational head motion
+  // Pauses cleanly when document.hidden to save CPU/battery, and drives aura via DOM ref (zero 15Hz React re-renders).
+  const auraRef = useRef<HTMLSpanElement | null>(null);
   useEffect(() => {
     let rafId = 0;
     let freqBuf: Uint8Array<ArrayBuffer> | null = null;
@@ -187,10 +189,13 @@ export function FredAvatar({
     let adaptivePeak = 0.09; // Adapts automatically to voice loudness
     let smoothNod = 0;
     let smoothTilt = 0;
-    let lastUiEnergyPush = 0;
     let happySince = 0;
 
     const tick = (now: number) => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        rafId = 0;
+        return;
+      }
       const curMood = moodRef.current;
       const node = analyserRef.current;
       const uLevel = userLevelRef.current;
@@ -269,9 +274,14 @@ export function FredAvatar({
         adaptivePeak = Math.max(0.08, adaptivePeak * 0.995);
       }
 
-      if (now - lastUiEnergyPush > 65) {
-        lastUiEnergyPush = now;
-        setSpeechEnergy(env);
+      if (auraRef.current) {
+        const aScale =
+          curMood === 'speaking'
+            ? 1 + env * 0.09
+            : curMood === 'explaining'
+              ? 1.035
+              : 1 + Math.min(0.06, uLevel * 0.08);
+        auraRef.current.style.transform = `scale(${aScale.toFixed(3)})`;
       }
 
       // Decide target mouth shape
@@ -402,8 +412,27 @@ export function FredAvatar({
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const startLoop = () => {
+      if (!rafId && (typeof document === 'undefined' || !document.hidden)) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    const onVis = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
+    startLoop();
+    return () => {
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // Independent Eye Overlay (never disturbs mouth!)
@@ -444,6 +473,7 @@ export function FredAvatar({
     >
       {/* Reactive outer aura ring */}
       <span
+        ref={auraRef}
         aria-hidden="true"
         style={{ transform: `scale(${auraScale.toFixed(3)})` }}
         className={`pointer-events-none absolute -inset-1 ${radiusClass} transition-transform duration-75 ${

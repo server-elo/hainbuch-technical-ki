@@ -33,11 +33,24 @@ export function useHistoryManager({
   const [histQuery, setHistQuery] = useState('');
 
   const reqSeqRef = useRef(0);
+  const openSeqRef = useRef(0);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
   const queryRef = useRef(histQuery);
   queryRef.current = histQuery;
 
-  const refreshHistList = async (qOverride?: string) => {
-    if (!profile.email && !profile.token) return;
+  // Invalidate any in-flight conversation loads whenever auth token changes (logout / account switch)
+  useEffect(() => {
+    openSeqRef.current += 1;
+    if (profile.token) {
+      void refreshHistList('');
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile.token]);
+
+  const refreshHistList = async (qOverride?: string, force = false) => {
+    const cur = profileRef.current;
+    if (!force && !cur.email && !cur.token) return;
     const seq = ++reqSeqRef.current;
     const q = qOverride !== undefined ? qOverride : queryRef.current;
     setHistLoading(true);
@@ -55,7 +68,8 @@ export function useHistoryManager({
 
   const loadMoreHist = async () => {
     if (histLoading || histLoadingMore || !histHasMore) return;
-    if (!profile.email && !profile.token) return;
+    const cur = profileRef.current;
+    if (!cur.email && !cur.token) return;
     const seq = reqSeqRef.current;
     const q = queryRef.current;
     setHistLoadingMore(true);
@@ -93,8 +107,9 @@ export function useHistoryManager({
   };
 
   const openConversation = async (id: string) => {
+    const openSeq = ++openSeqRef.current;
     const c = await getHist(id);
-    if (!c) return;
+    if (openSeq !== openSeqRef.current || !c || !profileRef.current.token) return;
     const msgs: ChatMessage[] = [{ role: 'model', parts: [{ text: '' }] }];
     for (const m of c.messages || []) {
       if (m.role === 'user') {
