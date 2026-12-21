@@ -41,3 +41,8 @@ ios/App/Pods/
 ios/App/App/public/
 desktop/node_modules/
 src-tauri/target/
+
+# Firebase / FCM secrets
+android/app/google-services.json
+data/fcm-service-account.json
+data/fcm_tokens.json

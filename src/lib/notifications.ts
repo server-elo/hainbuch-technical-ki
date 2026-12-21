@@ -1,4 +1,4 @@
-import { apiJson } from './apiClient';
+import { apiFetch, apiJson } from './apiClient';
 
 export type NotifState = 'granted' | 'denied' | 'default' | 'unsupported';
 
@@ -28,6 +28,15 @@ function isCapacitorNative(): boolean {
   }
 }
 
+function getCapacitorPlatform(): 'android' | 'ios' {
+  try {
+    const p = String((window as any).Capacitor?.getPlatform?.() || 'android').toLowerCase();
+    return p === 'ios' ? 'ios' : 'android';
+  } catch {
+    return 'android';
+  }
+}
+
 function isAppBackgrounded(): boolean {
   if (typeof document === 'undefined') return false;
   if (document.hidden) return true;
@@ -36,6 +45,11 @@ function isAppBackgrounded(): boolean {
 }
 
 let capChannelCreated = false;
+let capPushListenersAttached = false;
+let cachedFcmToken: string | null = null;
+let lastRegisteredFcmToken: string | null = null;
+let isCurrentlyAuthenticated = false;
+
 async function getCapLocalNotifications() {
   try {
     const mod = await import('@capacitor/local-notifications');
@@ -45,24 +59,249 @@ async function getCapLocalNotifications() {
   }
 }
 
+async function getCapPushNotifications() {
+  try {
+    const mod = await import('@capacitor/push-notifications');
+    return mod.PushNotifications;
+  } catch {
+    return null;
+  }
+}
+
 async function ensureCapacitorChannel(): Promise<void> {
   if (capChannelCreated || !isCapacitorNative()) return;
   try {
     const ln = await getCapLocalNotifications();
-    if (!ln || typeof ln.createChannel !== 'function') return;
-    await ln.createChannel({
-      id: 'fred-replies',
-      name: 'Fred Antworten',
-      description: 'Benachrichtigungen, wenn Fred eine Antwort im Hintergrund fertigstellt',
-      importance: 4,
-      visibility: 1,
-      vibration: true,
-    });
+    if (ln && typeof ln.createChannel === 'function') {
+      await ln.createChannel({
+        id: 'fred-replies',
+        name: 'HAINBUCH Fred',
+        description: 'Push-Benachrichtigungen für Antworten & Berichte von Fred',
+        importance: 4,
+        visibility: 1,
+        vibration: true,
+        sound: 'default',
+      });
+    }
+    const pn = await getCapPushNotifications();
+    if (pn && typeof pn.createChannel === 'function') {
+      await pn.createChannel({
+        id: 'fred-replies',
+        name: 'HAINBUCH Fred',
+        description: 'Push-Benachrichtigungen für Antworten & Berichte von Fred',
+        importance: 4,
+        visibility: 1,
+        vibration: true,
+        sound: 'default',
+      });
+    }
     capChannelCreated = true;
   } catch {
-    // createChannel is Android-only; safely ignored on iOS
     capChannelCreated = true;
   }
+}
+
+async function uploadFcmTokenToServer(token: string): Promise<boolean> {
+  const clean = String(token || '').trim();
+  if (!clean || !isCurrentlyAuthenticated) return false;
+  try {
+    await apiJson('/api/push/register-device', {
+      method: 'POST',
+      body: JSON.stringify({ token: clean, platform: getCapacitorPlatform() }),
+      timeoutMs: 8000,
+      retryTransient: true,
+    });
+    lastRegisteredFcmToken = clean;
+    return true;
+  } catch (err) {
+    console.warn('[push/fcm] register-device failed:', err);
+    return false;
+  }
+}
+
+async function attachCapacitorPushListeners(): Promise<void> {
+  if (capPushListenersAttached || !isCapacitorNative()) return;
+  const pn = await getCapPushNotifications();
+  if (!pn) return;
+  capPushListenersAttached = true;
+
+  try {
+    await pn.addListener('registration', (token) => {
+      if (token?.value) {
+        cachedFcmToken = token.value;
+        void uploadFcmTokenToServer(token.value);
+      }
+    });
+
+    await pn.addListener('registrationError', (err) => {
+      console.warn('[push/fcm] registrationError:', err);
+    });
+
+    await pn.addListener('pushNotificationReceived', (notification) => {
+      // Show a crisp local banner even when user has the app open in foreground
+      const title = notification?.title || 'HAINBUCH Fred';
+      const body = notification?.body || '';
+      const convId = (notification?.data as any)?.conversationId || null;
+      if (body) {
+        void fireNativeOrWebNotification(title, body, { force: true, conversationId: convId });
+      }
+    });
+
+    await pn.addListener('pushNotificationActionPerformed', (action) => {
+      const data = (action?.notification?.data || {}) as Record<string, string>;
+      const url = data.url || (data.conversationId ? `/?conv=${encodeURIComponent(data.conversationId)}` : '');
+      if (url && typeof window !== 'undefined' && url.startsWith('/')) {
+        try {
+          if (window.location.pathname + window.location.search !== url) {
+            window.location.href = url;
+          }
+        } catch {}
+      }
+    });
+  } catch (err) {
+    console.warn('[push/fcm] listener setup error:', err);
+  }
+}
+
+async function registerCapacitorPush(requestPermission: boolean): Promise<NotifState> {
+  if (!isCapacitorNative()) return 'unsupported';
+  await ensureCapacitorChannel();
+  await attachCapacitorPushListeners();
+
+  const pn = await getCapPushNotifications();
+  const ln = await getCapLocalNotifications();
+
+  try {
+    if (pn) {
+      let perm = await pn.checkPermissions();
+      if (perm.receive !== 'granted' && requestPermission) {
+        perm = await pn.requestPermissions();
+      }
+      if (perm.receive === 'granted') {
+        // Also ensure local notification permission is granted for foreground banners
+        if (ln) {
+          const lperm = await ln.checkPermissions().catch(() => null);
+          if (lperm && lperm.display !== 'granted' && requestPermission) {
+            await ln.requestPermissions().catch(() => {});
+          }
+        }
+        await pn.register();
+        if (cachedFcmToken && cachedFcmToken !== lastRegisteredFcmToken) {
+          await uploadFcmTokenToServer(cachedFcmToken);
+        } else if (cachedFcmToken) {
+          void uploadFcmTokenToServer(cachedFcmToken);
+        }
+        return 'granted';
+      }
+      return perm.receive === 'denied' ? 'denied' : 'default';
+    }
+  } catch (err) {
+    console.warn('[push/fcm] register failed, falling back to local notifications:', err);
+  }
+
+  // Fallback to LocalNotifications only if PushNotifications unavailable
+  if (!ln) return 'unsupported';
+  try {
+    let status = await ln.checkPermissions();
+    if (status.display !== 'granted' && requestPermission) {
+      status = await ln.requestPermissions();
+    }
+    if (status.display === 'granted') return 'granted';
+    return status.display === 'denied' ? 'denied' : 'default';
+  } catch {
+    return 'default';
+  }
+}
+
+// --- Desktop Native (Tauri 2) Live SSE Push Stream ---
+let desktopSseAbort: AbortController | null = null;
+let desktopSseTimer: number | null = null;
+let desktopSseRunning = false;
+
+export function stopDesktopPushStream(): void {
+  desktopSseRunning = false;
+  if (desktopSseTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(desktopSseTimer);
+    desktopSseTimer = null;
+  }
+  if (desktopSseAbort) {
+    try { desktopSseAbort.abort(); } catch {}
+    desktopSseAbort = null;
+  }
+}
+
+export function startDesktopPushStream(): void {
+  if (!isTauriDesktop() && !getDesktopBridge()) return;
+  if (desktopSseRunning || !isCurrentlyAuthenticated) return;
+  desktopSseRunning = true;
+
+  let backoffMs = 3000;
+
+  const connect = async () => {
+    if (!desktopSseRunning || !isCurrentlyAuthenticated) return;
+    const ac = new AbortController();
+    desktopSseAbort = ac;
+    try {
+      const resp = await apiFetch('/api/push/stream', {
+        method: 'GET',
+        headers: { Accept: 'text/event-stream' },
+        timeoutMs: 0,
+        retryTransient: false,
+        signal: ac.signal,
+      });
+      if (!resp.ok || !resp.body) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      backoffMs = 3000;
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let currentEvent = 'message';
+
+      while (desktopSseRunning && !ac.signal.aborted) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let idx: number;
+        while ((idx = buf.indexOf('\n')) !== -1) {
+          const line = buf.slice(0, idx).replace(/\r$/, '');
+          buf = buf.slice(idx + 1);
+          if (!line) {
+            currentEvent = 'message';
+            continue;
+          }
+          if (line.startsWith(':')) continue;
+          if (line.startsWith('event:')) {
+            currentEvent = line.slice(6).trim();
+          } else if (line.startsWith('data:') && currentEvent === 'notification') {
+            try {
+              const payload = JSON.parse(line.slice(5).trim());
+              if (payload?.title || payload?.body) {
+                await fireNativeOrWebNotification(
+                  payload.title || 'HAINBUCH Fred',
+                  payload.body || '',
+                  { force: true, conversationId: payload.conversationId || null }
+                );
+              }
+            } catch {}
+          }
+        }
+      }
+    } catch {
+      // Transient drop / sleep / reconnect
+    } finally {
+      if (desktopSseAbort === ac) desktopSseAbort = null;
+      if (desktopSseRunning && isCurrentlyAuthenticated && typeof window !== 'undefined') {
+        desktopSseTimer = window.setTimeout(() => {
+          desktopSseTimer = null;
+          void connect();
+        }, backoffMs);
+        backoffMs = Math.min(30_000, Math.round(backoffMs * 1.6));
+      }
+    }
+  };
+
+  void connect();
 }
 
 export function isNotificationSupported(): boolean {
@@ -96,6 +335,13 @@ export async function getNotificationPermissionAsync(): Promise<NotifState> {
   if (getDesktopBridge()) return 'granted';
   if (isCapacitorNative()) {
     try {
+      const pn = await getCapPushNotifications();
+      if (pn) {
+        const st = await pn.checkPermissions();
+        if (st.receive === 'granted') return 'granted';
+        if (st.receive === 'denied') return 'denied';
+        return 'default';
+      }
       const ln = await getCapLocalNotifications();
       if (!ln) return 'unsupported';
       const status = await ln.checkPermissions();
@@ -176,10 +422,8 @@ async function fireNativeOrWebNotification(
       if (granted) {
         notif.sendNotification({ title, body });
       }
-      if (!force) {
-        const core = await import('@tauri-apps/api/core');
-        void core.invoke('request_window_attention').catch(() => {});
-      }
+      const core = await import('@tauri-apps/api/core');
+      void core.invoke('request_window_attention').catch(() => {});
     } catch (err) {
       console.warn('[tauri-notif] failed:', err);
     }
@@ -188,14 +432,13 @@ async function fireNativeOrWebNotification(
 
   const desktop = getDesktopBridge();
 
-  // 1. Native Desktop (Windows / macOS / Linux via Electron)
+  // 1. Native Desktop (Electron legacy bridge)
   if (desktop) {
     if (!force && !isAppBackgrounded()) return;
     if (typeof desktop.notify === 'function') {
       desktop.notify({ title, body, force });
       return;
     }
-    // Fallback for older Electron builds without preload notify()
     if ('Notification' in window) {
       try {
         const n = new Notification(title, { body, icon: '/icon-192.png', tag: 'fred-reply' });
@@ -270,16 +513,32 @@ async function fireNativeOrWebNotification(
   } catch { /* ignore */ }
 }
 
+async function triggerServerTestPush(lang?: string): Promise<boolean> {
+  if (!isCurrentlyAuthenticated) return false;
+  try {
+    const res = await apiJson<{ ok: boolean; sent: number }>('/api/push/test', {
+      method: 'POST',
+      body: JSON.stringify({ lang: lang || 'de' }),
+      timeoutMs: 8000,
+      retryTransient: false,
+    });
+    return Boolean(res?.ok && res.sent > 0);
+  } catch {
+    return false;
+  }
+}
+
 export async function enableNotifications(
   isAuthenticated: boolean,
   options?: { sendTest?: boolean; lang?: string }
 ): Promise<NotifState> {
+  isCurrentlyAuthenticated = Boolean(isAuthenticated);
   const sendTest = Boolean(options?.sendTest);
   const isDe = !options?.lang || options.lang === 'de';
-  const testTitle = isDe ? 'HAINBUCH Fred — Benachrichtigungen aktiv' : 'HAINBUCH Fred — Notifications active';
+  const testTitle = isDe ? 'HAINBUCH Fred — Push aktiv' : 'HAINBUCH Fred — Push active';
   const testBody = isDe
-    ? 'Du wirst automatisch benachrichtigt, sobald Fred eine Antwort im Hintergrund fertigstellt.'
-    : 'You will be notified automatically whenever Fred finishes an answer in the background.';
+    ? 'Echte Benachrichtigungen sind aktiv — du wirst auch im Hintergrund automatisch informiert.'
+    : 'Real notifications are active — you will be notified automatically even in the background.';
 
   // 0. Tauri 2 Desktop (Windows / macOS / Linux)
   if (isTauriDesktop()) {
@@ -290,8 +549,16 @@ export async function enableNotifications(
         const res = await notif.requestPermission();
         granted = res === 'granted';
       }
-      if (granted && sendTest) {
-        await fireNativeOrWebNotification(testTitle, testBody, { force: true });
+      if (granted) {
+        if (isAuthenticated) startDesktopPushStream();
+        if (sendTest) {
+          // Give SSE 400ms to attach on first click, then test real server round-trip
+          await new Promise((r) => setTimeout(r, 400));
+          const serverSent = await triggerServerTestPush(options?.lang);
+          if (!serverSent) {
+            await fireNativeOrWebNotification(testTitle, testBody, { force: true });
+          }
+        }
       }
       return granted ? 'granted' : 'denied';
     } catch {
@@ -299,34 +566,27 @@ export async function enableNotifications(
     }
   }
 
-  // 1. Electron Desktop (Windows / macOS / Linux)
+  // 1. Electron Desktop (legacy)
   if (getDesktopBridge()) {
+    if (isAuthenticated) startDesktopPushStream();
     if (sendTest) {
       await fireNativeOrWebNotification(testTitle, testBody, { force: true });
     }
     return 'granted';
   }
 
-  // 2. Capacitor Native (Android / iOS)
+  // 2. Capacitor Native (Android FCM / iOS APNs)
   if (isCapacitorNative()) {
-    try {
-      const ln = await getCapLocalNotifications();
-      if (!ln) return 'unsupported';
-      let status = await ln.checkPermissions();
-      if (status.display !== 'granted') {
-        status = await ln.requestPermissions();
+    const state = await registerCapacitorPush(true);
+    if (state === 'granted' && sendTest) {
+      // Wait briefly for FCM registration token callback on very first enable
+      if (!cachedFcmToken) await new Promise((r) => setTimeout(r, 900));
+      const serverSent = await triggerServerTestPush(options?.lang);
+      if (!serverSent) {
+        await fireNativeOrWebNotification(testTitle, testBody, { force: true });
       }
-      if (status.display === 'granted') {
-        await ensureCapacitorChannel();
-        if (sendTest) {
-          await fireNativeOrWebNotification(testTitle, testBody, { force: true });
-        }
-        return 'granted';
-      }
-      return status.display === 'denied' ? 'denied' : 'default';
-    } catch {
-      return 'default';
     }
+    return state;
   }
 
   // 3. Web / PWA
@@ -344,15 +604,37 @@ export async function enableNotifications(
       await subscribeWebPushIfPossible();
     }
     if (sendTest) {
-      await fireNativeOrWebNotification(testTitle, testBody, { force: true });
+      const serverSent = await triggerServerTestPush(options?.lang);
+      if (!serverSent) {
+        await fireNativeOrWebNotification(testTitle, testBody, { force: true });
+      }
     }
   }
   return perm as NotifState;
 }
 
 export async function syncPushSubscriptionIfGranted(isAuthenticated: boolean): Promise<void> {
-  if (isTauriDesktop() || getDesktopBridge() || isCapacitorNative()) return;
-  if (!isAuthenticated || !isNotificationSupported()) return;
+  isCurrentlyAuthenticated = Boolean(isAuthenticated);
+  if (!isAuthenticated) {
+    stopDesktopPushStream();
+    return;
+  }
+  if (isTauriDesktop() || getDesktopBridge()) {
+    startDesktopPushStream();
+    return;
+  }
+  if (isCapacitorNative()) {
+    let shouldRequest = false;
+    try {
+      if (window.localStorage.getItem('hb_cap_push_prompted_v1') !== '1') {
+        window.localStorage.setItem('hb_cap_push_prompted_v1', '1');
+        shouldRequest = true;
+      }
+    } catch {}
+    await registerCapacitorPush(shouldRequest);
+    return;
+  }
+  if (!isNotificationSupported()) return;
   if (Notification.permission !== 'granted') return;
   await subscribeWebPushIfPossible();
 }

@@ -1,7 +1,10 @@
-// Web Push (VAPID) notification service so Fred can notify users even when the
-// browser / PWA / mobile app is backgrounded or closed.
+// Unified Push Notification Service:
+// 1. Web Push (VAPID) for browsers & PWAs
+// 2. Firebase Cloud Messaging (FCM HTTP v1, zero-dependency JWT) for native Android / iOS apps (works even when app is closed!)
+// 3. Live SSE Push Stream for native Desktop Tray apps (Windows / macOS / Linux Tauri 2)
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const { ROOT_DIR } = require("../config.cjs");
 
 let webpush = null;
@@ -14,10 +17,25 @@ try {
 const DATA_DIR = path.join(ROOT_DIR, "data");
 const VAPID_PATH = path.join(DATA_DIR, "vapid.json");
 const SUBS_PATH = path.join(DATA_DIR, "push_subscriptions.json");
+const FCM_TOKENS_PATH = path.join(DATA_DIR, "fcm_tokens.json");
+const FCM_SA_PATH = process.env.FCM_SERVICE_ACCOUNT_PATH || path.join(DATA_DIR, "fcm-service-account.json");
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || "mailto:advisor@hainbuch.de";
+const FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
 
 let vapidKeys = null;
 let subsByUser = {}; // { [userId]: Array<{ endpoint, keys: { p256dh, auth }, updatedAt }> }
+let subsMtimeMs = 0;
+
+let fcmTokensByUser = {}; // { [userId]: Array<{ token, platform, updatedAt }> }
+let fcmTokensMtimeMs = 0;
+
+let fcmServiceAccount = null;
+let fcmSaChecked = false;
+let fcmAccessToken = null;
+let fcmAccessTokenExpMs = 0;
+
+// Connected Desktop/Web SSE clients: Map<userId, Set<http.ServerResponse>>
+const sseClientsByUser = new Map();
 
 function ensureDataDir() {
   try {
@@ -56,14 +74,18 @@ function loadOrCreateVapid() {
   return vapidKeys;
 }
 
-function loadSubscriptions() {
+function loadSubscriptions(force = false) {
   try {
-    if (fs.existsSync(SUBS_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(SUBS_PATH, "utf8"));
-      if (parsed && typeof parsed === "object") subsByUser = parsed;
+    if (!fs.existsSync(SUBS_PATH)) return;
+    const stat = fs.statSync(SUBS_PATH);
+    if (!force && stat.mtimeMs === subsMtimeMs) return;
+    const parsed = JSON.parse(fs.readFileSync(SUBS_PATH, "utf8"));
+    if (parsed && typeof parsed === "object") {
+      subsByUser = parsed;
+      subsMtimeMs = stat.mtimeMs;
     }
   } catch {
-    subsByUser = {};
+    if (force) subsByUser = {};
   }
 }
 
@@ -73,20 +95,122 @@ function persistSubscriptions() {
     const tmp = `${SUBS_PATH}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(subsByUser, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, SUBS_PATH);
+    subsMtimeMs = fs.statSync(SUBS_PATH).mtimeMs;
   } catch (e) {
     console.warn("[push] failed to persist subscriptions:", e.message);
   }
 }
 
-loadSubscriptions();
+function loadFcmTokens(force = false) {
+  try {
+    if (!fs.existsSync(FCM_TOKENS_PATH)) return;
+    const stat = fs.statSync(FCM_TOKENS_PATH);
+    if (!force && stat.mtimeMs === fcmTokensMtimeMs) return;
+    const parsed = JSON.parse(fs.readFileSync(FCM_TOKENS_PATH, "utf8"));
+    if (parsed && typeof parsed === "object") {
+      fcmTokensByUser = parsed;
+      fcmTokensMtimeMs = stat.mtimeMs;
+    }
+  } catch {
+    if (force) fcmTokensByUser = {};
+  }
+}
+
+function persistFcmTokens() {
+  ensureDataDir();
+  try {
+    const tmp = `${FCM_TOKENS_PATH}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(fcmTokensByUser, null, 2), { mode: 0o600 });
+    fs.renameSync(tmp, FCM_TOKENS_PATH);
+    fcmTokensMtimeMs = fs.statSync(FCM_TOKENS_PATH).mtimeMs;
+  } catch (e) {
+    console.warn("[push] failed to persist fcm_tokens.json:", e.message);
+  }
+}
+
+function loadFcmServiceAccount() {
+  if (fcmServiceAccount) return fcmServiceAccount;
+  if (fcmSaChecked && !fs.existsSync(FCM_SA_PATH)) return null;
+  fcmSaChecked = true;
+  try {
+    if (!fs.existsSync(FCM_SA_PATH)) return null;
+    const parsed = JSON.parse(fs.readFileSync(FCM_SA_PATH, "utf8"));
+    if (parsed && parsed.project_id && parsed.client_email && parsed.private_key) {
+      fcmServiceAccount = parsed;
+      return fcmServiceAccount;
+    }
+  } catch (e) {
+    console.warn("[push] failed to read FCM service account:", e.message);
+  }
+  return null;
+}
+
+function b64url(input) {
+  return Buffer.from(input)
+    .toString("base64")
+    .replace(/=/g, "")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+}
+
+async function getFcmAccessToken() {
+  const sa = loadFcmServiceAccount();
+  if (!sa) return null;
+  const now = Date.now();
+  if (fcmAccessToken && now < fcmAccessTokenExpMs - 60_000) {
+    return fcmAccessToken;
+  }
+  const iat = Math.floor(now / 1000);
+  const exp = iat + 3600;
+  const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claim = b64url(
+    JSON.stringify({
+      iss: sa.client_email,
+      scope: FCM_SCOPE,
+      aud: sa.token_uri || "https://oauth2.googleapis.com/token",
+      iat,
+      exp,
+    })
+  );
+  const unsigned = `${header}.${claim}`;
+  const signer = crypto.createSign("RSA-SHA256");
+  signer.update(unsigned);
+  const sig = b64url(signer.sign(sa.private_key));
+  const assertion = `${unsigned}.${sig}`;
+
+  const tokenUri = sa.token_uri || "https://oauth2.googleapis.com/token";
+  const resp = await fetch(tokenUri, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${encodeURIComponent(assertion)}`,
+  });
+  if (!resp.ok) {
+    const txt = await resp.text().catch(() => "");
+    throw new Error(`FCM OAuth token error HTTP ${resp.status}: ${txt.slice(0, 160)}`);
+  }
+  const data = await resp.json();
+  if (!data?.access_token) throw new Error("FCM OAuth token response missing access_token");
+  fcmAccessToken = data.access_token;
+  fcmAccessTokenExpMs = now + Number(data.expires_in || 3600) * 1000;
+  return fcmAccessToken;
+}
+
+loadSubscriptions(true);
+loadFcmTokens(true);
 loadOrCreateVapid();
+loadFcmServiceAccount();
 
 function getPublicKey() {
   const keys = loadOrCreateVapid();
   return keys ? keys.publicKey : null;
 }
 
+function isFcmEnabled() {
+  return Boolean(loadFcmServiceAccount());
+}
+
 function saveSubscription(userId, sub) {
+  loadSubscriptions();
   const uid = String(userId || "").trim();
   if (!uid || !sub || typeof sub.endpoint !== "string" || !sub.keys?.p256dh || !sub.keys?.auth) {
     return false;
@@ -108,6 +232,7 @@ function saveSubscription(userId, sub) {
 }
 
 function removeSubscription(userId, endpoint) {
+  loadSubscriptions();
   const uid = String(userId || "").trim();
   if (!uid || !endpoint || !Array.isArray(subsByUser[uid])) return false;
   const next = subsByUser[uid].filter((s) => s.endpoint !== endpoint);
@@ -115,6 +240,80 @@ function removeSubscription(userId, endpoint) {
   else subsByUser[uid] = next;
   persistSubscriptions();
   return true;
+}
+
+function saveDeviceToken(userId, token, platform = "android") {
+  loadFcmTokens();
+  const uid = String(userId || "").trim();
+  const tok = String(token || "").trim();
+  if (!uid || tok.length < 20 || tok.length > 4096) return false;
+  const cleanPlat = ["android", "ios"].includes(String(platform).toLowerCase())
+    ? String(platform).toLowerCase()
+    : "android";
+
+  // Ensure a physical device token belongs only to the latest logged-in user
+  for (const existingUid of Object.keys(fcmTokensByUser)) {
+    if (existingUid === uid) continue;
+    const arr = fcmTokensByUser[existingUid];
+    if (Array.isArray(arr) && arr.some((d) => d.token === tok)) {
+      const rem = arr.filter((d) => d.token !== tok);
+      if (rem.length === 0) delete fcmTokensByUser[existingUid];
+      else fcmTokensByUser[existingUid] = rem;
+    }
+  }
+
+  const list = Array.isArray(fcmTokensByUser[uid]) ? fcmTokensByUser[uid] : [];
+  const filtered = list.filter((d) => d.token !== tok).slice(-9);
+  filtered.push({ token: tok, platform: cleanPlat, updatedAt: Date.now() });
+  fcmTokensByUser[uid] = filtered;
+  persistFcmTokens();
+  return true;
+}
+
+function removeDeviceToken(userId, token) {
+  loadFcmTokens();
+  const uid = String(userId || "").trim();
+  const tok = String(token || "").trim();
+  if (!uid || !tok || !Array.isArray(fcmTokensByUser[uid])) return false;
+  const next = fcmTokensByUser[uid].filter((d) => d.token !== tok);
+  if (next.length === 0) delete fcmTokensByUser[uid];
+  else fcmTokensByUser[uid] = next;
+  persistFcmTokens();
+  return true;
+}
+
+function registerSseClient(userId, res) {
+  const uid = String(userId || "").trim();
+  if (!uid || !res) return () => {};
+  if (!sseClientsByUser.has(uid)) sseClientsByUser.set(uid, new Set());
+  const set = sseClientsByUser.get(uid);
+  set.add(res);
+  return () => {
+    set.delete(res);
+    if (set.size === 0) sseClientsByUser.delete(uid);
+  };
+}
+
+function emitSseToUser(userId, payloadObj) {
+  const uid = String(userId || "").trim();
+  const set = sseClientsByUser.get(uid);
+  if (!set || set.size === 0) return 0;
+  const frame = `event: notification\ndata: ${JSON.stringify(payloadObj)}\n\n`;
+  let sent = 0;
+  for (const res of Array.from(set)) {
+    try {
+      if (res.writableEnded || res.destroyed) {
+        set.delete(res);
+        continue;
+      }
+      res.write(frame);
+      sent++;
+    } catch {
+      set.delete(res);
+    }
+  }
+  if (set.size === 0) sseClientsByUser.delete(uid);
+  return sent;
 }
 
 function stripMarkdownForNotification(text) {
@@ -127,49 +326,176 @@ function stripMarkdownForNotification(text) {
     .slice(0, 180);
 }
 
+async function sendFcmToUser(uid, payloadObj) {
+  loadFcmTokens();
+  const list = Array.isArray(fcmTokensByUser[uid]) ? fcmTokensByUser[uid] : [];
+  if (!list.length) return 0;
+  const sa = loadFcmServiceAccount();
+  if (!sa) return 0;
+
+  let accessToken = null;
+  try {
+    accessToken = await getFcmAccessToken();
+  } catch (e) {
+    console.warn("[push/fcm] auth failed:", e.message);
+    return 0;
+  }
+  if (!accessToken) return 0;
+
+  const endpoint = `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`;
+  let sent = 0;
+  const deadTokens = new Set();
+
+  await Promise.allSettled(
+    list.map(async (entry) => {
+      try {
+        const message = {
+          token: entry.token,
+          notification: {
+            title: payloadObj.title,
+            body: payloadObj.body,
+          },
+          data: {
+            title: String(payloadObj.title || ""),
+            body: String(payloadObj.body || ""),
+            conversationId: String(payloadObj.conversationId || ""),
+            requestId: String(payloadObj.requestId || ""),
+            url: String(payloadObj.url || "/"),
+          },
+          android: {
+            priority: "HIGH",
+            ttl: "3600s",
+            notification: {
+              channel_id: "fred-replies",
+              color: "#D40511",
+              sound: "default",
+              default_sound: true,
+              default_vibrate_timings: true,
+              notification_priority: "PRIORITY_HIGH",
+            },
+          },
+          apns: {
+            headers: { "apns-priority": "10" },
+            payload: {
+              aps: {
+                sound: "default",
+                badge: 1,
+              },
+            },
+          },
+        };
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ message }),
+        });
+        if (resp.ok) {
+          sent++;
+        } else {
+          const txt = await resp.text().catch(() => "");
+          if (resp.status === 404 || /UNREGISTERED|INVALID_ARGUMENT|NOT_FOUND/i.test(txt)) {
+            deadTokens.add(entry.token);
+          } else {
+            console.warn("[push/fcm] send failed:", resp.status, txt.slice(0, 160));
+          }
+        }
+      } catch (err) {
+        console.warn("[push/fcm] network error:", err?.message || err);
+      }
+    })
+  );
+
+  if (deadTokens.size > 0) {
+    const next = list.filter((d) => !deadTokens.has(d.token));
+    if (next.length === 0) delete fcmTokensByUser[uid];
+    else fcmTokensByUser[uid] = next;
+    persistFcmTokens();
+  }
+  return sent;
+}
+
 async function notifyUser(userId, { title, body, conversationId, requestId, url } = {}) {
   const uid = String(userId || "").trim();
-  if (!uid || !webpush || !loadOrCreateVapid()) return 0;
-  const list = Array.isArray(subsByUser[uid]) ? subsByUser[uid] : [];
-  if (!list.length) return 0;
+  if (!uid) return 0;
 
-  const payload = JSON.stringify({
+  const payloadObj = {
     title: title || "HAINBUCH Fred",
     body: stripMarkdownForNotification(body) || "Deine Antwort ist fertig.",
     conversationId: conversationId || null,
     requestId: requestId || null,
     url: url || (conversationId ? `/?conv=${encodeURIComponent(conversationId)}` : "/"),
-  });
+    ts: Date.now(),
+  };
 
   let sent = 0;
-  const expiredEndpoints = new Set();
-  await Promise.allSettled(
-    list.map(async (sub) => {
-      try {
-        await webpush.sendNotification(sub, payload, { TTL: 300, urgency: "high" });
-        sent++;
-      } catch (err) {
-        const status = Number(err?.statusCode || 0);
-        if (status === 404 || status === 410) {
-          expiredEndpoints.add(sub.endpoint);
-        } else {
-          console.warn("[push] send failed:", status || err?.message);
-        }
-      }
-    })
-  );
 
-  if (expiredEndpoints.size > 0) {
-    subsByUser[uid] = list.filter((s) => !expiredEndpoints.has(s.endpoint));
-    if (subsByUser[uid].length === 0) delete subsByUser[uid];
-    persistSubscriptions();
+  // 1. Live Desktop / Tray SSE clients (instant, zero latency)
+  sent += emitSseToUser(uid, payloadObj);
+
+  // 2. Native Android / iOS FCM Push (wakes closed app & shows on lockscreen)
+  try {
+    sent += await sendFcmToUser(uid, payloadObj);
+  } catch (e) {
+    console.warn("[push/fcm] notifyUser error:", e?.message || e);
   }
+
+  // 3. Web Push (VAPID) for browsers & PWAs
+  loadSubscriptions();
+  if (webpush && loadOrCreateVapid()) {
+    const list = Array.isArray(subsByUser[uid]) ? subsByUser[uid] : [];
+    if (list.length) {
+      const payload = JSON.stringify(payloadObj);
+      const expiredEndpoints = new Set();
+      await Promise.allSettled(
+        list.map(async (sub) => {
+          try {
+            await webpush.sendNotification(sub, payload, { TTL: 300, urgency: "high" });
+            sent++;
+          } catch (err) {
+            const status = Number(err?.statusCode || 0);
+            if (status === 404 || status === 410) {
+              expiredEndpoints.add(sub.endpoint);
+            } else {
+              console.warn("[push] send failed:", status || err?.message);
+            }
+          }
+        })
+      );
+      if (expiredEndpoints.size > 0) {
+        subsByUser[uid] = list.filter((s) => !expiredEndpoints.has(s.endpoint));
+        if (subsByUser[uid].length === 0) delete subsByUser[uid];
+        persistSubscriptions();
+      }
+    }
+  }
+
   return sent;
+}
+
+function getUserChannelStats(userId) {
+  loadSubscriptions();
+  loadFcmTokens();
+  const uid = String(userId || "").trim();
+  return {
+    webPush: Array.isArray(subsByUser[uid]) ? subsByUser[uid].length : 0,
+    fcmDevices: Array.isArray(fcmTokensByUser[uid]) ? fcmTokensByUser[uid].length : 0,
+    desktopSse: sseClientsByUser.get(uid)?.size || 0,
+    fcmEnabled: isFcmEnabled(),
+  };
 }
 
 module.exports = {
   getPublicKey,
+  isFcmEnabled,
   saveSubscription,
   removeSubscription,
+  saveDeviceToken,
+  removeDeviceToken,
+  registerSseClient,
+  emitSseToUser,
+  getUserChannelStats,
   notifyUser,
 };

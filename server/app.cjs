@@ -197,11 +197,11 @@ function createServer() {
       return res.end(JSON.stringify({ ok: true, cancelled }));
     }
 
-    // 3c. Web Push Notifications (VAPID key + user subscriptions)
+    // 3c. Unified Push Notifications (VAPID Web Push + Native Android/iOS FCM + Desktop Tray SSE)
     if (req.method === "GET" && rawUrl === "/api/push/vapid-public-key") {
       const publicKey = pushService.getPublicKey();
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-      return res.end(JSON.stringify({ publicKey: publicKey || null }));
+      return res.end(JSON.stringify({ publicKey: publicKey || null, fcmEnabled: pushService.isFcmEnabled() }));
     }
 
     if (req.method === "POST" && (rawUrl === "/api/push/subscribe" || rawUrl === "/api/push/unsubscribe")) {
@@ -216,6 +216,91 @@ function createServer() {
         : pushService.removeSubscription(auth.uid, body?.endpoint || body?.subscription?.endpoint);
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
       return res.end(JSON.stringify({ ok }));
+    }
+
+    if (req.method === "POST" && (rawUrl === "/api/push/register-device" || rawUrl === "/api/push/unregister-device")) {
+      if (!requireAppKey(req, res, APP_KEY)) return;
+      const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
+      if (!auth || !auth.uid) {
+        return sendError(req, res, 401, "login required");
+      }
+      const body = await readJsonBody(req, 16 * 1024);
+      const ok = rawUrl.endsWith("/register-device")
+        ? pushService.saveDeviceToken(auth.uid, body?.token, body?.platform || "android")
+        : pushService.removeDeviceToken(auth.uid, body?.token);
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(JSON.stringify({ ok, stats: pushService.getUserChannelStats(auth.uid) }));
+    }
+
+    if (req.method === "POST" && rawUrl === "/api/push/test") {
+      if (!requireAppKey(req, res, APP_KEY)) return;
+      const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
+      if (!auth || !auth.uid) {
+        return sendError(req, res, 401, "login required");
+      }
+      const body = await readJsonBody(req, 8 * 1024).catch(() => ({}));
+      const isDe = !body?.lang || String(body.lang).toLowerCase().startsWith("de");
+      const sent = await pushService.notifyUser(auth.uid, {
+        title: isDe ? "HAINBUCH Fred — Push aktiv" : "HAINBUCH Fred — Push active",
+        body: isDe
+          ? "Echte Server-Benachrichtigungen funktionieren! Du wirst auch im Hintergrund benachrichtigt."
+          : "Real server push notifications are active! You will be notified even in the background.",
+        requestId: `test-${Date.now()}`,
+        url: "/",
+      });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(JSON.stringify({ ok: true, sent, stats: pushService.getUserChannelStats(auth.uid) }));
+    }
+
+    if (req.method === "GET" && rawUrl === "/api/push/stream") {
+      if (!requireAppKey(req, res, APP_KEY)) return;
+      const auth = histAuth ? await histAuth.getAuth(req).catch(() => null) : null;
+      if (!auth || !auth.uid) {
+        return sendError(req, res, 401, "login required");
+      }
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+        "X-Accel-Buffering": "no",
+      });
+      res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, ts: Date.now() })}\n\n`);
+      const unregister = pushService.registerSseClient(auth.uid, res);
+      const keepalive = setInterval(() => {
+        try {
+          if (!res.writableEnded && !res.destroyed) res.write(": ping\n\n");
+        } catch {}
+      }, 25_000);
+      keepalive.unref?.();
+      const cleanup = () => {
+        clearInterval(keepalive);
+        unregister();
+      };
+      req.on("close", cleanup);
+      req.on("aborted", cleanup);
+      res.on("close", cleanup);
+      return;
+    }
+
+    if (req.method === "POST" && rawUrl === "/api/push/internal-sse") {
+      const ra = String(req.socket?.remoteAddress || "");
+      const isLoopback = ra === "127.0.0.1" || ra === "::1" || ra === "::ffff:127.0.0.1";
+      const key = String(req.headers["x-internal-key"] || "");
+      const expected = String(process.env.ADMIN_KEY || APP_KEY || "");
+      if (!isLoopback || !expected || key !== expected) {
+        return sendError(req, res, 403, "forbidden");
+      }
+      const body = await readJsonBody(req, 16 * 1024);
+      const sent = pushService.emitSseToUser(body?.userId, {
+        title: body?.title || "HAINBUCH Fred",
+        body: body?.body || "",
+        conversationId: body?.conversationId || null,
+        requestId: body?.requestId || null,
+        url: body?.url || "/",
+        ts: Date.now(),
+      });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(JSON.stringify({ ok: true, sent }));
     }
 
     // 4. Feedback

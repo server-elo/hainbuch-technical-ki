@@ -170,11 +170,9 @@ export function useChatStream({
   }, [messages, isAuthenticated]);
   const lastRequestRef = useRef<ChatMessage[] | null>(null);
 
-  // Sync existing Web Push subscription whenever user is authenticated & granted
+  // Sync Web Push, Native Android FCM, or Desktop Tray SSE stream with auth state
   useEffect(() => {
-    if (isAuthenticated) {
-      void syncPushSubscriptionIfGranted(true);
-    }
+    void syncPushSubscriptionIfGranted(isAuthenticated);
   }, [isAuthenticated]);
 
   const appendResultMessage = (result: any) => {

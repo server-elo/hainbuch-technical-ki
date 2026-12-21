@@ -300,6 +300,26 @@ async function runDailySummaryAndNotify(dateStr, { sendPush = true } = {}) {
             requestId: `daily-${summary.date}`,
             url: "/?admin=reports",
           });
+          // Also forward to any connected Desktop Tray SSE clients in the live server process
+          const internalKey = process.env.ADMIN_KEY || process.env.APP_KEY || "";
+          const port = process.env.PORT || 3002;
+          if (internalKey) {
+            const r = await fetch(`http://127.0.0.1:${port}/api/push/internal-sse`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-internal-key": internalKey },
+              body: JSON.stringify({
+                userId: user.id,
+                title,
+                body,
+                requestId: `daily-${summary.date}`,
+                url: "/?admin=reports",
+              }),
+            }).catch(() => null);
+            if (r && r.ok) {
+              const j = await r.json().catch(() => null);
+              if (j && j.sent) pushSent += Number(j.sent);
+            }
+          }
         } catch {}
       }
     }
